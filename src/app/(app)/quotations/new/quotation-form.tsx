@@ -11,10 +11,10 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
-import type { Product } from "@/lib/data/types";
+import type { Product, Quotation } from "@/lib/data/types";
 import { formatINR, formatNumber } from "@/lib/format";
 import { toMT, unitLabel } from "@/lib/sales";
-import { createQuotationAction } from "../actions";
+import { createQuotationAction, updateQuotationAction } from "../actions";
 
 type Client = { id: string; name: string; place?: string; gstin?: string; mobile?: string; email?: string };
 type Line = { key: number; productId: string; qty: string; rate: string };
@@ -27,29 +27,34 @@ export function QuotationForm({
   today,
   quoteNo,
   terms: defaultTerms,
+  initial,
 }: {
   clients: Client[];
   products: Product[];
   today: string;
   quoteNo: string;
   terms: string[];
+  /** Editing: the saved quotation, filled in. */
+  initial?: Quotation;
 }) {
   const id = useId();
   const toast = useToast();
-  const [clientId, setClientId] = useState("");
-  const [clientName, setClientName] = useState("");
-  const [gstin, setGstin] = useState("");
-  const [site, setSite] = useState("");
-  const [contact, setContact] = useState("");
-  const [email, setEmail] = useState("");
-  const [date, setDate] = useState(today);
+  const [clientId, setClientId] = useState(initial?.partyId && clients.some((c) => c.id === initial.partyId) ? initial.partyId : "");
+  const [clientName, setClientName] = useState(initial?.clientName ?? "");
+  const [gstin, setGstin] = useState(initial?.clientGstin ?? "");
+  const [site, setSite] = useState(initial?.site ?? "");
+  const [contact, setContact] = useState(initial?.contact ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [date, setDate] = useState(initial?.date ?? today);
   // No item picked for you: "Add item" asks the category, brand and item.
-  const [lines, setLines] = useState<Line[]>([]);
-  const [nextKey, setNextKey] = useState(1);
+  const [lines, setLines] = useState<Line[]>(
+    () => initial?.lines.map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: String(l.rate) })) ?? [],
+  );
+  const [nextKey, setNextKey] = useState((initial?.lines.length ?? 0) + 1);
   // Items added here, so they can be picked straight away.
   const [added, setAdded] = useState<Product[]>([]);
   const allProducts = [...products, ...added.filter((a) => !products.some((p) => p.id === a.id))];
-  const [terms, setTerms] = useState(defaultTerms.join("\n"));
+  const [terms, setTerms] = useState((initial?.terms ?? defaultTerms).join("\n"));
 
   const product = (pid: string) => allProducts.find((p) => p.id === pid);
   const total = lines.reduce((s, l) => s + num(l.qty) * num(l.rate), 0);
@@ -79,18 +84,20 @@ export function QuotationForm({
       .filter((l) => l.productId && num(l.qty) > 0)
       .map((l) => {
         const p = product(l.productId);
+        // An item no longer in the list keeps the name it was saved with.
+        const before = initial?.lines.find((x) => x.productId === l.productId);
         const unit = p?.unit ?? "bag";
         const unitTxt = unitLabel[unit] || unit;
         return {
           productId: l.productId,
-          description: p?.name ?? "Item",
+          description: p?.name ?? before?.description ?? "Item",
           qty: num(l.qty),
           qtyLabel: `${formatNumber(num(l.qty))} ${unitTxt}${toMT(num(l.qty), unit) > 0 ? ` (${formatNumber(toMT(num(l.qty), unit), 3)} MT)` : ""}`,
           rate: num(l.rate),
         };
       });
 
-    const result = await createQuotationAction({
+    const input = {
       quoteNo,
       date,
       clientName: clientName.trim(),
@@ -98,17 +105,20 @@ export function QuotationForm({
       site: site.trim() || undefined,
       contact: contact.trim() || undefined,
       email: email.trim() || undefined,
-      status: "sent",
+      // Written first, sent after: it stays a draft until it goes on WhatsApp or into their account.
+      status: initial?.status ?? ("draft" as const),
+      partyId: clientId || undefined,
       lines: validLines,
       terms: terms.split("\n").map((t) => t.trim()).filter(Boolean),
-    });
+    };
+    const result = initial ? await updateQuotationAction(initial.id, input) : await createQuotationAction(input);
     setSaving(false);
     if (!result.ok) {
       toast(result.error ?? "Failed to save quotation");
       return;
     }
-    toast(`Quotation ${quoteNo} saved successfully`);
-    router.push("/quotations");
+    toast(initial ? `Quotation ${quoteNo} updated` : `Quotation ${quoteNo} saved. Send it from here.`);
+    router.push(`/quotations/${result.quotation.id}`);
   }
 
   return (
@@ -235,7 +245,7 @@ export function QuotationForm({
         </Field>
       </section>
 
-      <SubmitBar label="Save quotation" disabled={Boolean(missing)} hint={missing} summary={{ label: "Grand total", value: formatINR(total) }} onSubmit={save} />
+      <SubmitBar label={initial ? "Save changes" : "Save quotation"} disabled={Boolean(missing)} hint={missing} summary={{ label: "Grand total", value: formatINR(total) }} onSubmit={save} />
     </form>
   );
 }

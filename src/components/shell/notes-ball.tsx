@@ -170,7 +170,7 @@ function Panel({
   return (
     <div className="fixed inset-0 z-50 print:hidden" role="dialog" aria-modal="true" aria-label="Notes and shortcuts">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/25" onClick={onClose} />
-      <div className="animate-fade-up absolute left-1/2 top-1/2 flex max-h-[min(600px,calc(100dvh-96px))] w-[min(400px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-[24px] bg-card p-4 shadow-raised">
+      <div className="animate-fade-up absolute left-1/2 top-1/2 flex max-h-[min(600px,calc(100dvh-96px))] w-[min(400px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-sheet border border-hairline bg-card p-4 shadow-raised">
         <div className="mb-3 flex items-center gap-2">
           <Segmented
             label="Show"

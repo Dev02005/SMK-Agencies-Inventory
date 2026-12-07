@@ -76,7 +76,9 @@ export function ConfirmRequest({
       toast(result.error ?? "Failed to approve sale");
       return;
     }
-    toast(`Bill #${bill} approved and finalized successfully`);
+    toast(`Bill #${bill} approved. Send the customer the message below.`);
+    // Reopens the bill with its customer message brought into view (see customer-message.tsx).
+    router.replace(`/sales/${saleId}?approved=1`, { scroll: false });
     router.refresh();
   }
 

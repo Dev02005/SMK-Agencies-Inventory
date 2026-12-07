@@ -19,7 +19,7 @@ import {
   getPurchases,
   getSales,
   getStockBalances,
-  getSuspenseLoads,
+  getVehicleLoads,
   getToday,
   getTransfers,
   getVehicles,
@@ -65,7 +65,7 @@ async function getNotifications(): Promise<Notice[]> {
       getTransfers(),
       getCashSummary(),
       getDeliveries(),
-      getSuspenseLoads(),
+      getVehicleLoads(),
       getPurchases(),
       getPolicies(),
       getProfiles(),
@@ -198,17 +198,19 @@ async function getNotifications(): Promise<Notice[]> {
   for (const t of transfers.filter((x) => x.status === "in_transit")) {
     notices.push({ id: `transfer-${t.id}`, kind: "stock", title: `Transfer ${t.transferNo} on the way to ${t.toName}`, body: `From ${t.fromName} on ${t.vehicle}. Mark it received when it arrives.`, href: "/stock/transfers", date: t.date, tone: "neutral", roles: ["office", "godown"] });
   }
-  const waiting = suspense.filter((s) => !s.assigned);
+  const waiting = suspense.filter((s) => !s.assigned && !s.cancelled);
   if (waiting.length) {
     notices.push({
       id: `suspense-${waiting.map((s) => s.id).join("-")}`,
       kind: "stock",
       title: `${waiting.length} suspense ${waiting.length === 1 ? "load needs" : "loads need"} a buyer`,
-      body: waiting.map((s) => `${formatNumber(s.qty)} ${s.product.unit === "bag" ? "bags" : "kg"} ${s.product.name} on ${s.vehicle}`).join(" · "),
-      href: "/stock/suspense",
+      body: waiting
+        .map((s) => `Load #${s.loadNo} on ${s.vehicleNo}: ${s.items.map((i) => `${formatNumber(i.qty)} ${i.unit === "bag" ? "bags" : i.unit} ${i.name}`).join(", ")}`)
+        .join(" · "),
+      href: "/sales/suspense",
       date: waiting[0].date,
       tone: "warning",
-      roles: ["owner", "office"],
+      roles: ["owner"],
     });
   }
 

@@ -41,7 +41,7 @@ export function ProfileMenu({ user, role }: { user: Profile; role: Role }) {
         <Avatar person={user} className="size-9 bg-hairline text-[13px] text-ink-secondary" />
       </button>
       {open && (
-        <div role="menu" className="surface animate-fade-up absolute right-0 top-11 z-40 w-72 p-2">
+        <div role="menu" className="surface animate-pop-in absolute right-0 top-11 z-40 w-72 p-2 shadow-raised">
           <div className="flex items-center gap-3 px-3 pb-3 pt-2">
             <Avatar person={user} className="size-11 bg-accent-soft text-[15px] text-accent" />
             <div className="min-w-0">

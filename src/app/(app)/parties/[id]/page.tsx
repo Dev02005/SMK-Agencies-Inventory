@@ -8,7 +8,8 @@ import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { SampleActionButton } from "@/components/ui/sample-action";
 import { cn } from "@/lib/cn";
-import { getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { formatBalance, formatINR } from "@/lib/format";
 import { partyKindLabels } from "@/lib/labels";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -34,7 +35,18 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
   const { id } = await params;
   const party = await getParty(id);
   if (!party) notFound();
-  const [ledger, ageing, staff] = await Promise.all([getPartyLedger(id), getPartyAgeing(id), getProfile(party.assignedTo)]);
+  const [ledger, ageing, staff, firm, wa] = await Promise.all([
+    getPartyLedger(id),
+    getPartyAgeing(id),
+    getProfile(party.assignedTo),
+    getFirm(),
+    getWhatsAppConfig(),
+  ]);
+  // How to pay, from Settings › WhatsApp; each part is left out when it isn't filled in there.
+  const payBy = [
+    wa.accountNo && `${wa.bankName ? `${wa.bankName} ` : ""}ఖాతా ${wa.accountNo}${wa.ifsc ? ` (IFSC: ${wa.ifsc})` : ""}`,
+    wa.upiId && `UPI ID: ${wa.upiId}`,
+  ].filter(Boolean).join(" లేదా ");
 
   const isSupplier = party.kind === "company" || party.kind === "lorry_owner";
   const limit = party.creditLimit;
@@ -124,8 +136,8 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
                 party.mobile
                   ? `https://wa.me/91${party.mobile}?text=${encodeURIComponent(
                       party.balance > 0
-                        ? `నమస్కారం ${party.name} గారు, Sri Kameswari Agencies (Polaki) నుండి. మీ ఖాతా బకాయి మొత్తం ₹${formatINR(party.balance)}. దయచేసి Axis Bank ఖాతా 924020054321001 (IFSC: UTIB0000456) లేదా UPI ID: kameshpotnuru@okaxis ద్వారా చెల్లించగలరు. ధన్యవాదాలు! - Kamesh Potnuru (9441117278)`
-                        : `నమస్కారం ${party.name} గారు, Sri Kameswari Agencies (Polaki) నుండి. మీ ఖాతాలో ఎలాంటి బకాయి లేదు. ధన్యవాదాలు!`,
+                        ? `Dear ${party.name}, from ${firm.name}. Your balance with us is ${formatINR(party.balance)}. Please pay${payBy ? ` by ${payBy.replaceAll("ఖాతా", "A/c").replaceAll(" లేదా ", " or ")}` : ""}. Thank you!\n\nనమస్కారం ${party.name} గారు, ${firm.name} నుండి. మీ ఖాతా బకాయి మొత్తం ${formatINR(party.balance)}. దయచేసి ${payBy ? `${payBy} ద్వారా ` : ""}చెల్లించగలరు. ధన్యవాదాలు!${firm.phone ? `\n📞 ${firm.phone}` : ""}`
+                        : `Dear ${party.name}, from ${firm.name}. You have no dues with us. Thank you!\n\nనమస్కారం ${party.name} గారు, ${firm.name} నుండి. మీ ఖాతాలో ఎలాంటి బకాయి లేదు. ధన్యవాదాలు!`,
                     )}`
                   : undefined
               }

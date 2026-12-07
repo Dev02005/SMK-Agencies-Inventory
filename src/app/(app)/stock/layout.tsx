@@ -10,7 +10,6 @@ export default function StockLayout({ children }: { children: ReactNode }) {
           { href: "/stock", label: "Godown stock" },
           { href: "/stock/lorries", label: "Lorry stock", roles: ["owner"] },
           { href: "/stock/transfers", label: "Transfers" },
-          { href: "/stock/suspense", label: "Suspense loads" },
         ]}
       />
       {children}

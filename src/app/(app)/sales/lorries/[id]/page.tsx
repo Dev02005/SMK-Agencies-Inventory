@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getLorries, getNextBillNo, getParties, getProducts, getToday } from "@/lib/data";
 import { isSavedLorry } from "@/lib/lorries";
 import { LorrySaleForm } from "./lorry-sale-form";
+import { isBuyer } from "@/lib/party-kinds";
 
 export const metadata: Metadata = { title: "Update lorry sale" };
 
@@ -39,7 +40,7 @@ async function Lorry({ params }: { params: PageProps<"/sales/lorries/[id]">["par
   if (!lorry) notFound();
 
   const parties = allParties
-    .filter((p) => p.kind === "cash" || p.kind === "customer" || p.kind === "sub_dealer")
+    .filter((p) => p.kind === "cash" || isBuyer(p.kind))
     .map((p) => ({
       id: p.id,
       name: p.name,

@@ -3,11 +3,13 @@
 import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
-import { Segmented } from "@/components/ui/segmented";
+import { FilterChips } from "@/components/ui/filters";
 import { createCustomer } from "./actions";
 import type { SaleParty } from "./new-sale-form";
+import { partyKindLabels } from "@/lib/labels";
+import { buyerKinds, isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
-const kindLabel = { customer: "Customer", sub_dealer: "Sub-dealer" } as const;
+const kinds: { value: BuyerKind; label: string }[] = buyerKinds.map((k) => ({ value: k, label: partyKindLabels[k] }));
 
 /**
  * New sale › New customer. Whatever was typed in the party search fills the name (or the mobile number, if it was
@@ -38,7 +40,7 @@ export function NewCustomer({
   const [name, setName] = useState(typedIsNumber ? "" : typed);
   const [mobile, setMobile] = useState(typedIsNumber ? typedDigits.slice(-10) : (typedMobile ?? ""));
   const [place, setPlace] = useState("");
-  const [kind, setKind] = useState<"customer" | "sub_dealer">("customer");
+  const [kind, setKind] = useState<BuyerKind>("customer");
   const [problem, setProblem] = useState<string | null>(null);
   const [existing, setExisting] = useState<SaleParty | null>(null);
   const [pending, startTransition] = useTransition();
@@ -46,22 +48,14 @@ export function NewCustomer({
   const q = name.trim().toLowerCase();
   const digits = mobile.replace(/\D/g, "");
   const matches = parties
-    .filter((p) => p.kind === "customer" || p.kind === "sub_dealer" || p.kind === "cash")
+    .filter((p) => p.kind === "cash" || isBuyer(p.kind))
     .filter((p) => (q.length >= 2 && p.name.toLowerCase().includes(q)) || (digits.length >= 4 && (p.mobile ?? "").includes(digits)))
     .slice(0, 3);
 
   return (
     <section aria-label="New customer" className="space-y-4 rounded-2xl border border-accent/30 bg-accent-soft/40 p-4">
       <h3 className="text-[16px] font-semibold text-ink">New customer</h3>
-      <Segmented
-        label="Customer or sub-dealer"
-        value={kind}
-        onChange={setKind}
-        options={[
-          { value: "customer", label: kindLabel.customer },
-          { value: "sub_dealer", label: kindLabel.sub_dealer },
-        ]}
-      />
+      <FilterChips label="Party type" value={kind} onChange={setKind} options={kinds} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Name" htmlFor={`${id}-name`}>
           <input id={`${id}-name`} className={inputClass} value={name} onChange={(e) => (setName(e.target.value), onDraft?.({ name: e.target.value, mobile }))} maxLength={80} autoCapitalize="words" autoFocus={!typedIsNumber} />
@@ -134,7 +128,7 @@ export function NewCustomer({
             });
           }}
         >
-          {pending ? "Adding…" : `Add ${kindLabel[kind].toLowerCase()}`}
+          {pending ? "Adding…" : `Add ${partyKindLabels[kind].toLowerCase()}`}
         </Button>
       </div>
     </section>

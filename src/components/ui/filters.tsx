@@ -57,7 +57,7 @@ export function FilterChips<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+    <div role="radiogroup" aria-label={label} data-filter className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
       {options.map((o) => {
         const selected = o.value === value;
         return (
@@ -66,6 +66,7 @@ export function FilterChips<T extends string>({
             type="button"
             role="radio"
             aria-checked={selected}
+            data-filter-label={o.label}
             onClick={() => onChange(o.value)}
             className={cn(
               "h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[14px] transition-colors",

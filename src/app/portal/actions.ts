@@ -1,0 +1,68 @@
+"use server";
+
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { requireCustomer } from "@/lib/auth";
+import { checkCustomerPin, setCustomerPin } from "@/lib/customer-pins";
+import { CUSTOMER_COOKIE, newCustomerSession } from "@/lib/customer-session";
+import { findBuyerByMobile, getParty } from "@/lib/data";
+import { customerPinProblem } from "@/lib/password-rules";
+
+// Wrong attempts per mobile number in the last 15 minutes, so a PIN can't be guessed by trying many.
+const attempts = new Map<string, number[]>();
+const ATTEMPT_LIMIT = 8;
+const ATTEMPT_WINDOW = 15 * 60_000;
+
+const slow = () => new Promise((resolve) => setTimeout(resolve, 600));
+
+export type CustomerSignInResult = { ok: true } | { ok: false; problem: string };
+
+/**
+ * Portal sign-in: the mobile number saved on the party and their PIN. The first time, the PIN is the same mobile
+ * number; once they set their own, only that works.
+ */
+export async function customerSignIn(mobileInput: string, pinInput: string): Promise<CustomerSignInResult> {
+  const mobile = typeof mobileInput === "string" ? mobileInput.replace(/\D/g, "").slice(-10) : "";
+  const pin = typeof pinInput === "string" ? pinInput.replace(/\D/g, "").slice(0, 10) : "";
+  if (mobile.length !== 10) return { ok: false, problem: "Enter your 10-digit mobile number." };
+  if (!pin) return { ok: false, problem: "Enter your PIN. The first time, it is your mobile number." };
+
+  const now = Date.now();
+  const recent = (attempts.get(mobile) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
+  if (recent.length >= ATTEMPT_LIMIT) return { ok: false, problem: "Too many wrong tries. Please wait 15 minutes, or call us." };
+
+  const party = await findBuyerByMobile(mobile);
+  if (!party || !checkCustomerPin(party, pin)) {
+    attempts.set(mobile, [...recent, now]);
+    await slow();
+    return { ok: false, problem: "That mobile number and PIN don't match an account. The first time, your PIN is your mobile number." };
+  }
+  attempts.delete(mobile);
+  const session = newCustomerSession(party.id);
+  (await cookies()).set(CUSTOMER_COOKIE, session.value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires: session.expires,
+  });
+  return { ok: true };
+}
+
+/** The first-sign-in popup: saves the party's own 6-digit PIN. */
+export async function setMyPin(pinInput: string, confirmInput: string): Promise<CustomerSignInResult> {
+  const { partyId } = await requireCustomer();
+  const party = await getParty(partyId);
+  if (!party) return { ok: false, problem: "We couldn't find your account. Please sign in again." };
+  const pin = typeof pinInput === "string" ? pinInput : "";
+  const problem = customerPinProblem(pin, party.mobile);
+  if (problem) return { ok: false, problem };
+  if (pin !== confirmInput) return { ok: false, problem: "The two PINs don't match." };
+  await setCustomerPin(partyId, pin);
+  return { ok: true };
+}
+
+export async function customerSignOut() {
+  (await cookies()).delete(CUSTOMER_COOKIE);
+  redirect("/portal/login");
+}

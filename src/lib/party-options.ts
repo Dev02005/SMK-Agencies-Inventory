@@ -1,11 +1,11 @@
 import type { SelectOption } from "@/components/ui/select";
 import type { Party } from "@/lib/data/types";
 
-const groupOf: Partial<Record<Party["kind"], string>> = { customer: "Customers", sub_dealer: "Sub-dealers" };
-const order: Party["kind"][] = ["cash", "customer", "sub_dealer"];
+const groupOf: Partial<Record<Party["kind"], string>> = { customer: "Customers", sub_dealer: "Sub-dealers", contractor: "Contractors", builder: "Builders" };
+const order: Party["kind"][] = ["cash", "customer", "sub_dealer", "contractor", "builder"];
 
 /**
- * Party picker rows: Cash customer first, then "Customers" and "Sub-dealers" as groups that open when tapped.
+ * Party picker rows: Cash customer first, then "Customers", "Sub-dealers", "Contractors" and "Builders" as groups that open when tapped.
  * Other kinds (companies, lorry owners) are left out; `label` lets a form show more than the name.
  */
 export function partyOptions(

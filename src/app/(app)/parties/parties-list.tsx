@@ -10,12 +10,14 @@ import type { PartyWithBalance } from "@/lib/data";
 import { formatBalance, formatINR } from "@/lib/format";
 import { partyKindLabels } from "@/lib/labels";
 
-type KindFilter = "all" | "customers" | "sub_dealers" | "suppliers";
+type KindFilter = "all" | "customers" | "sub_dealers" | "contractors" | "builders" | "suppliers";
 
 const matchesKind: Record<KindFilter, (p: PartyWithBalance) => boolean> = {
   all: () => true,
   customers: (p) => p.kind === "customer" || p.kind === "cash",
   sub_dealers: (p) => p.kind === "sub_dealer",
+  contractors: (p) => p.kind === "contractor",
+  builders: (p) => p.kind === "builder",
   suppliers: (p) => p.kind === "company" || p.kind === "lorry_owner",
 };
 
@@ -60,6 +62,8 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
             { value: "all", label: "All", count: count("all") },
             { value: "customers", label: "Customers", count: count("customers") },
             { value: "sub_dealers", label: "Sub-dealers", count: count("sub_dealers") },
+            { value: "contractors", label: "Contractors", count: count("contractors") },
+            { value: "builders", label: "Builders", count: count("builders") },
             { value: "suppliers", label: "Suppliers", count: count("suppliers") },
           ]}
         />

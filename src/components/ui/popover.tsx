@@ -102,7 +102,7 @@ export function PopoverPanel({ popover, title, children }: { popover: PopoverSta
       pos && (
         <div
           ref={popupRef}
-          className="animate-fade-up fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-raised"
+          className="animate-pop-in fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-raised"
           style={{ top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
         >
           {children}

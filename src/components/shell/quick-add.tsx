@@ -20,7 +20,7 @@ export function QuickAdd({ role, onClose }: { role: Role; onClose: () => void })
   return (
     <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Add new">
       <button type="button" aria-label="Close" className="absolute inset-0 bg-black/20" onClick={onClose} />
-      <div className="animate-sheet-up absolute inset-x-0 bottom-0 rounded-t-sheet bg-card p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet md:animate-fade-up md:inset-x-auto md:bottom-auto md:right-8 md:top-16 md:w-96 md:rounded-card md:shadow-raised">
+      <div className="animate-sheet-up absolute inset-x-0 bottom-0 rounded-t-sheet bg-card p-5 pb-[calc(20px+env(safe-area-inset-bottom))] shadow-sheet md:animate-pop-in md:inset-x-auto md:bottom-auto md:right-8 md:top-16 md:w-96 md:rounded-card md:shadow-raised">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[20px] font-semibold tracking-[-0.3px] text-ink">Quick add</h2>
           <button

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ListSkeleton, SampleChip, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import { StopClick } from "@/components/ui/stop-click";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getGodowns, getProducts, getPurchases } from "@/lib/data";
@@ -66,9 +67,9 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
           subtitle: `Receipt #${p.purchaseNo} · ${formatShortDate(p.invoiceDate)} · ${describeQuantities(p.lines, products)}`,
           value: formatINR(p.total),
           meta: (
-            <div onClick={(e) => e.stopPropagation()} className="inline-flex justify-end">
+            <StopClick>
               <DeletePurchaseButton purchaseId={p.id} what={`Purchase #${p.purchaseNo}`} compact />
-            </div>
+            </StopClick>
           ),
         })}
         columns={[
@@ -86,9 +87,9 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
             header: "",
             className: "w-10 text-right",
             cell: (p) => (
-              <div onClick={(e) => e.stopPropagation()} className="inline-flex justify-end">
+              <StopClick>
                 <DeletePurchaseButton purchaseId={p.id} what={`Purchase #${p.purchaseNo}`} compact />
-              </div>
+              </StopClick>
             ),
           },
         ]}

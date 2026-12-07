@@ -55,6 +55,16 @@ export type VehicleChoice = {
   driver?: { name: string; mobile?: string };
 };
 
+/** A suspense load waiting for a buyer, to bill from this form (Sales › Suspense loads). */
+export type LoadChoice = {
+  id: string;
+  label: string;
+  godownId: string;
+  rented: boolean;
+  vehicleId?: string;
+  lines: { productId: string; qty: number }[];
+};
+
 const num = (value: string) => {
   const n = parseFloat(value);
   return Number.isFinite(n) ? n : 0;
@@ -79,6 +89,8 @@ export function NewSaleForm({
   destinations,
   ownDrivers,
   today,
+  loads = [],
+  fromLoad,
 }: {
   /** The owner's firms. A sale is billed from the primary firm unless it is changed for this one bill. */
   firms: FirmChoice[];
@@ -101,6 +113,10 @@ export function NewSaleForm({
   ownDrivers: { id: string; name: string }[];
   /** "YYYY-MM-DD", worked out on the server so it matches between server and browser. */
   today: string;
+  /** Suspense loads still without a buyer (the owner's), to pick one and bill it here. */
+  loads?: LoadChoice[];
+  /** The suspense load being billed: its godown, items and vehicle fill the form. */
+  fromLoad?: LoadChoice;
 }) {
   const id = useId();
   const [role] = useViewAs();
@@ -126,7 +142,7 @@ export function NewSaleForm({
   // What the chosen godown has: only its brands and types can be billed from it, never more than it holds.
   const stockAt = (godownId: string, productId: string) => stock.find((s) => s.godownId === godownId && s.productId === productId)?.qty ?? 0;
   const stockedAt = (godownId: string) => allProducts.filter((p) => stockAt(godownId, p.id) > 0);
-  const [loadFrom, setLoadFrom] = useState(godowns[0]?.id ?? "");
+  const [loadFrom, setLoadFrom] = useState(fromLoad?.godownId ?? godowns[0]?.id ?? "");
   const loadFromKnown = godowns.some((g) => g.id === loadFrom);
   const currentGodown = godowns.find((g) => g.id === loadFrom);
 
@@ -150,7 +166,11 @@ export function NewSaleForm({
   const godownEmpty = loadFromKnown && godownAllowedProducts.length === 0;
   const initialProduct = godownAllowedProducts[0] ?? allProducts[0];
   const [lines, setLines] = useState<Line[]>(() =>
-    initialProduct ? [{ key: 1, productId: initialProduct.id, qty: "", rate: "" }] : []
+    fromLoad
+      ? fromLoad.lines.map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: "" }))
+      : initialProduct
+        ? [{ key: 1, productId: initialProduct.id, qty: "", rate: "" }]
+        : []
   );
 
   // When godown changes, update any line whose product is not linked to this godown
@@ -172,12 +192,13 @@ export function NewSaleForm({
     });
   }, [godownAllowedProducts]);
 
-  const [nextKey, setNextKey] = useState(2);
+  const [nextKey, setNextKey] = useState((fromLoad?.lines.length ?? 1) + 1);
   const [discountMode, setDiscountMode] = useState<DiscountMode>("amount");
   const [discountValue, setDiscountValue] = useState("");
-  const [transportMode, setTransportMode] = useState<TransportMode>("FOR");
-  const [ownVehicleId, setOwnVehicleId] = useState("");
-  const [rentedVehicleId, setRentedVehicleId] = useState("");
+  // A suspense load goes on the vehicle it was loaded on: ours is FOR, a rented one is RENT.
+  const [transportMode, setTransportMode] = useState<TransportMode>(fromLoad?.rented ? "RENT" : "FOR");
+  const [ownVehicleId, setOwnVehicleId] = useState(fromLoad && !fromLoad.rented ? (fromLoad.vehicleId ?? "") : "");
+  const [rentedVehicleId, setRentedVehicleId] = useState(fromLoad?.rented ? (fromLoad.vehicleId ?? "") : "");
   // FOR: one of our drivers (the vehicle's usual driver to start with). RENT: the rented vehicle's own driver, which
   // comes with the vehicle and isn't chosen separately.
   const [ownDriverId, setOwnDriverId] = useState("");
@@ -393,6 +414,7 @@ export function NewSaleForm({
       remarks: remarks || (party?.kind === "cash" ? `Cash: ${cashName} (${cashMobile})` : undefined),
       status,
       lines: validLines,
+      suspenseLoadId: fromLoad?.id,
     });
     setSaving(false);
     if (!result.ok) {
@@ -452,6 +474,20 @@ export function NewSaleForm({
               setChangingFirm(false);
             }}
           />
+        )}
+
+        {(loads.length > 0 || fromLoad) && (
+          <section className={cn("surface space-y-2 p-5", fromLoad && "ring-2 ring-brand/40")}>
+            <Field label="Bill a suspense load" htmlFor={`${id}-load`} hint={fromLoad ? "Its godown, items and vehicle are filled in below. Choose who takes it." : "Pick a load on a vehicle to bill it to a party"}>
+              <Select
+                id={`${id}-load`}
+                label="Bill a suspense load"
+                value={fromLoad?.id ?? ""}
+                onChange={(next) => router.push(next ? `/sales/new?load=${next}` : "/sales/new")}
+                options={[{ value: "", label: "No, a new bill" }, ...loads.map((l) => ({ value: l.id, label: l.label }))]}
+              />
+            </Field>
+          </section>
         )}
 
         <section className="surface space-y-4 p-5">

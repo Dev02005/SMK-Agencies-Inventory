@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getMyGodowns, getParties, getProducts } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { OrderForm } from "./order-form";
+import { isBuyer } from "@/lib/party-kinds";
 
 export const metadata: Metadata = { title: "New order" };
 
@@ -25,7 +26,7 @@ async function FormForToday() {
   const [parties, products, godowns] = await Promise.all([getParties(), getProducts(), getMyGodowns()]);
   return (
     <OrderForm
-      parties={parties.filter((p) => p.kind === "customer" || p.kind === "sub_dealer").map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind }))}
+      parties={parties.filter((p) => isBuyer(p.kind)).map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind }))}
       products={products.filter((p) => p.active)}
       godowns={godowns.map((g) => ({ id: g.id, name: g.name, own: g.own, productIds: g.productIds, linkAllProducts: g.linkAllProducts }))}
       today={todayISO()}

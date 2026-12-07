@@ -18,6 +18,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { isSavedLorry, lorryCost, lorryLeft, lorrySaleValue, lorryState, type LorryState } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
 import { describeQuantities } from "@/lib/quantities";
+import { isBuyer } from "@/lib/party-kinds";
 
 export const metadata: Metadata = { title: "Lorry sales" };
 
@@ -56,7 +57,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/sales/lorri
   ]);
 
   const parties = allParties
-    .filter((p) => p.kind === "cash" || p.kind === "customer" || p.kind === "sub_dealer")
+    .filter((p) => p.kind === "cash" || isBuyer(p.kind))
     .map((p) => ({
       id: p.id,
       name: p.name,

@@ -1,14 +1,70 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addQuotation, type Quotation } from "@/lib/data";
+import {
+  addQuotation,
+  getCurrentUser,
+  markQuotationSentOnWhatsApp,
+  setQuotationInPortal,
+  updateQuotation,
+  type QuotationInput,
+} from "@/lib/data";
 
-export async function createQuotationAction(input: Omit<Quotation, "id">) {
+/** Quotations are for the owner, the office and sales staff (the same people who can open the screen). */
+async function allowed() {
+  const user = await getCurrentUser();
+  return user.role === "owner" || user.role === "office" || user.role === "field";
+}
+
+const failed = (err: unknown, fallback: string) => ({ ok: false as const, error: err instanceof Error ? err.message : fallback });
+
+function refresh(id?: string) {
+  revalidatePath("/quotations");
+  if (id) revalidatePath(`/quotations/${id}`);
+  revalidatePath("/portal");
+}
+
+export async function createQuotationAction(input: QuotationInput) {
+  if (!(await allowed())) return { ok: false as const, error: "Only the owner, office and sales staff can write quotations." };
   try {
     const quotation = await addQuotation(input);
-    revalidatePath("/quotations");
+    refresh();
     return { ok: true as const, quotation };
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Failed to save quotation" };
+    return failed(err, "Failed to save quotation");
+  }
+}
+
+export async function updateQuotationAction(id: string, input: QuotationInput) {
+  if (!(await allowed())) return { ok: false as const, error: "Only the owner, office and sales staff can change quotations." };
+  try {
+    const quotation = await updateQuotation(id, input);
+    refresh(id);
+    return { ok: true as const, quotation };
+  } catch (err) {
+    return failed(err, "Failed to save quotation");
+  }
+}
+
+/** Called once the PDF has gone to WhatsApp (or been handed to the share sheet). */
+export async function quotationSentOnWhatsAppAction(id: string) {
+  if (!(await allowed())) return { ok: false as const, error: "Not allowed." };
+  try {
+    await markQuotationSentOnWhatsApp(id);
+    refresh(id);
+    return { ok: true as const };
+  } catch (err) {
+    return failed(err, "Couldn't mark it as sent");
+  }
+}
+
+export async function quotationInPortalAction(id: string, show: boolean) {
+  if (!(await allowed())) return { ok: false as const, error: "Not allowed." };
+  try {
+    await setQuotationInPortal(id, show);
+    refresh(id);
+    return { ok: true as const };
+  } catch (err) {
+    return failed(err, "Couldn't change it");
   }
 }

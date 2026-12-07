@@ -26,11 +26,14 @@ export function PaymentForm({
   parties,
   staff,
   today,
+  firm,
 }: {
   kind: "receipt" | "payment";
   parties: PartyOption[];
   staff: { id: string; name: string }[];
   today: string;
+  /** For the receipt message sent on WhatsApp. */
+  firm: { name: string; phone: string; address?: string };
 }) {
   const id = useId();
   const toast = useToast();
@@ -240,6 +243,7 @@ export function PaymentForm({
           date={savedReceiptForWhatsApp.date}
           balanceAfter={savedReceiptForWhatsApp.balanceAfter}
           remarks={savedReceiptForWhatsApp.remarks}
+          firm={firm}
           onClose={() => {
             setSavedReceiptForWhatsApp(null);
             router.push("/money");

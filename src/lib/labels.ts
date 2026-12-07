@@ -16,6 +16,8 @@ export const partyKindLabels: Record<PartyKind, string> = {
   cash: "Cash",
   customer: "Customer",
   sub_dealer: "Sub-dealer",
+  contractor: "Contractor",
+  builder: "Builder",
   company: "Supplier company",
   lorry_owner: "Lorry owner",
 };

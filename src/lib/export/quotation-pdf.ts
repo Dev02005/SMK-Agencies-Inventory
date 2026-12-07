@@ -1,0 +1,261 @@
+import type { Quotation } from "@/lib/data/types";
+import { formatDate, formatINR, rupeesInWords } from "@/lib/format";
+import { pdfFromJpegs } from "./pdf";
+
+/**
+ * A quotation as an A4 PDF, drawn on the device in the same layout as the printed one (letterhead, details, items,
+ * terms), so it can be shared on WhatsApp or downloaded. Long quotations run onto more pages, with the item headings
+ * repeated.
+ */
+export type QuotationFirm = { name: string; address: string; gstin: string; phone: string };
+
+const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
+const INK = "#1d1d1f";
+const GREY = "#6e6e73";
+const LINE = "#d2d2d7";
+const SOFT = "#f5f5f7";
+const BLUE = "#0071e3";
+const W = 794; // A4 at 96 px per inch
+const H = 1123;
+const X = 48; // side margin
+const INNER = W - X * 2;
+const FOOT = 40; // footer band
+const SCALE = 2;
+
+const font = (size: number, weight: 400 | 600 | 700 = 400, italic = false) => `${italic ? "italic " : ""}${weight} ${size}px ${FONT}`;
+
+/** Splits text into lines that fit a width. */
+function wrap(ctx: CanvasRenderingContext2D, text: string, max: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line ? `${line} ${word}` : word;
+    if (ctx.measureText(next).width <= max || !line) line = next;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  return lines.length ? lines : [""];
+}
+
+function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
+  if (ctx.measureText(text).width <= max) return text;
+  let cut = text;
+  while (cut.length > 1 && ctx.measureText(`${cut}…`).width > max) cut = cut.slice(0, -1);
+  return `${cut}…`;
+}
+
+function toJpeg(canvas: HTMLCanvasElement) {
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not make the PDF."))), "image/jpeg", 0.92));
+}
+
+export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: string): Promise<Blob> {
+  const pages: HTMLCanvasElement[] = [];
+  let ctx!: CanvasRenderingContext2D;
+  let y = 0;
+
+  function newPage() {
+    const canvas = document.createElement("canvas");
+    canvas.width = W * SCALE;
+    canvas.height = H * SCALE;
+    const c = canvas.getContext("2d");
+    if (!c) throw new Error("This browser can't make PDFs.");
+    c.scale(SCALE, SCALE);
+    c.fillStyle = "#ffffff";
+    c.fillRect(0, 0, W, H);
+    c.textBaseline = "alphabetic";
+    pages.push(canvas);
+    ctx = c;
+    y = 40;
+  }
+  /** Starts a new page when the next h pixels won't fit above the footer; true if it did. */
+  function room(h: number) {
+    if (y + h <= H - FOOT - 24) return false;
+    newPage();
+    return true;
+  }
+  function text(t: string, x: number, at: number, opts: { size?: number; weight?: 400 | 600 | 700; color?: string; align?: CanvasTextAlign; italic?: boolean } = {}) {
+    ctx.font = font(opts.size ?? 13, opts.weight ?? 400, opts.italic);
+    ctx.fillStyle = opts.color ?? INK;
+    ctx.textAlign = opts.align ?? "left";
+    ctx.fillText(t, x, at);
+  }
+  function rule(x1: number, y1: number, x2: number, y2: number, color = LINE) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+  }
+
+  newPage();
+
+  // Letterhead
+  ctx.fillStyle = BLUE;
+  ctx.beginPath();
+  ctx.roundRect(X, y, 56, 56, 12);
+  ctx.fill();
+  text("SKA", X + 28, y + 34, { size: 17, weight: 700, color: "#ffffff", align: "center" });
+  ctx.font = font(22, 700);
+  text(fit(ctx, firm.name.toUpperCase(), 420), X + 72, y + 24, { size: 22, weight: 700 });
+  ctx.font = font(12);
+  text(fit(ctx, `Wholesale dealers in cement & iron${firm.address ? ` · ${firm.address}` : ""}`, 420), X + 72, y + 44, { size: 12, color: GREY });
+  const right = W - X;
+  if (firm.gstin) text(`GSTIN ${firm.gstin}`, right, y + 14, { size: 12, align: "right" });
+  if (firm.phone) text(`Cell ${firm.phone}`, right, y + 32, { size: 12, align: "right" });
+  if (owner) text(`${owner}, Proprietor`, right, y + 50, { size: 12, weight: 600, align: "right" });
+  y += 72;
+  ctx.fillStyle = BLUE;
+  ctx.fillRect(0, y, W, 4);
+  y += 34;
+
+  text("QUOTATION", W / 2, y, { size: 15, weight: 700, align: "center" });
+  ctx.font = font(15, 700);
+  const tw = ctx.measureText("QUOTATION").width;
+  rule(W / 2 - tw / 2, y + 4, W / 2 + tw / 2, y + 4, INK);
+  y += 20;
+
+  // Details box
+  const labelW = 140;
+  const rows: [string, string, string?][] = [
+    ["Quote no.", q.quoteNo, formatDate(q.date)],
+    ["Client's name", [q.clientName, q.clientGstin].filter(Boolean).join("  ·  GSTIN ")],
+    ["Site address", q.site ?? ""],
+    ["Contact no.", q.contact ?? ""],
+    ["E-mail", q.email ?? ""],
+  ];
+  const shown = rows.filter(([label, value]) => label === "Quote no." || value);
+  const rowH = 32;
+  const top = y;
+  shown.forEach(([label, value, extra], i) => {
+    const ry = top + i * rowH;
+    text(label, X + 12, ry + 21, { size: 13, color: GREY });
+    ctx.font = font(13, label === "Client's name" || label === "Quote no." ? 600 : 400);
+    text(fit(ctx, value, INNER - labelW - (extra ? 150 : 24)), X + labelW + 12, ry + 21, { size: 13, weight: label === "Client's name" || label === "Quote no." ? 600 : 400 });
+    if (extra) text(extra, right - 12, ry + 21, { size: 13, align: "right" });
+    if (i > 0) rule(X, ry, right, ry);
+  });
+  ctx.strokeStyle = LINE;
+  ctx.strokeRect(X, top, INNER, shown.length * rowH);
+  rule(X + labelW, top, X + labelW, top + shown.length * rowH);
+  y = top + shown.length * rowH + 30;
+
+  // Letter
+  text("Dear Sir,", X, y);
+  y += 22;
+  ctx.font = font(13);
+  for (const line of wrap(
+    ctx,
+    "Thank you for contacting us. This is with reference to the prices of cement and steel selected by you. We hope you find our rates competitive and will oblige us with your valuable order.",
+    INNER,
+  )) {
+    text(line, X, y);
+    y += 20;
+  }
+  y += 14;
+
+  // Items
+  const cols = [
+    { label: "S.NO.", w: 56, align: "left" as const },
+    { label: "PRODUCT NAME", w: INNER - 56 - 150 - 110 - 120, align: "left" as const },
+    { label: "QUANTITY", w: 150, align: "right" as const },
+    { label: "PRICE", w: 110, align: "right" as const },
+    { label: "AMOUNT", w: 120, align: "right" as const },
+  ];
+  const cellX = (i: number) => X + cols.slice(0, i).reduce((s, c) => s + c.w, 0);
+  function head() {
+    ctx.fillStyle = SOFT;
+    ctx.fillRect(X, y, INNER, 30);
+    ctx.strokeStyle = LINE;
+    ctx.strokeRect(X, y, INNER, 30);
+    cols.forEach((c, i) => text(c.label, c.align === "right" ? cellX(i) + c.w - 10 : cellX(i) + 10, y + 19, { size: 11, weight: 600, color: GREY, align: c.align }));
+    y += 30;
+  }
+  head();
+  q.lines.forEach((l, i) => {
+    ctx.font = font(13);
+    const name = wrap(ctx, l.description, cols[1].w - 20);
+    const h = Math.max(32, name.length * 18 + 14);
+    if (room(h)) head();
+    const cells = [String(i + 1), "", l.qtyLabel, formatINR(l.rate), formatINR(l.qty * l.rate)];
+    cells.forEach((c, ci) => {
+      if (ci === 1) name.forEach((n, ni) => text(n, cellX(1) + 10, y + 21 + ni * 18));
+      else {
+        ctx.font = font(13);
+        text(fit(ctx, c, cols[ci].w - 20), cols[ci].align === "right" ? cellX(ci) + cols[ci].w - 10 : cellX(ci) + 10, y + 21, { align: cols[ci].align });
+      }
+    });
+    rule(X, y + h, right, y + h, "#e8e8ed");
+    rule(X, y, X, y + h);
+    rule(right, y, right, y + h);
+    y += h;
+  });
+  if (room(36)) head();
+  const total = q.lines.reduce((s, l) => s + l.qty * l.rate, 0);
+  text("GRAND TOTAL", X + (INNER - cols[4].w) / 2, y + 23, { size: 13, weight: 700, align: "center" });
+  text(formatINR(total), right - 10, y + 23, { size: 13, weight: 700, align: "right" });
+  ctx.strokeStyle = LINE;
+  ctx.strokeRect(X, y, INNER, 36);
+  y += 36 + 20;
+  ctx.font = font(12, 400, true);
+  for (const line of wrap(ctx, rupeesInWords(total), INNER)) {
+    room(18);
+    text(line, X, y, { size: 12, color: GREY, italic: true });
+    y += 18;
+  }
+  y += 18;
+
+  // Terms
+  if (q.terms.length) {
+    room(60);
+    text("TERMS AND CONDITIONS:", X, y, { size: 13, weight: 700 });
+    ctx.font = font(13, 700);
+    rule(X, y + 4, X + ctx.measureText("TERMS AND CONDITIONS:").width, y + 4, INK);
+    y += 24;
+    q.terms.forEach((t, i) => {
+      ctx.font = font(13);
+      const lines = wrap(ctx, t, INNER - 24);
+      room(lines.length * 19);
+      text(`${i + 1}.`, X, y);
+      lines.forEach((line) => {
+        text(line, X + 24, y);
+        y += 19;
+      });
+    });
+    y += 16;
+  }
+
+  // Sign-off
+  room(110);
+  text("Thanking you.", X, y);
+  text("Yours truly", X, y + 20);
+  text(`For ${firm.name.toUpperCase()}`, X, y + 64, { weight: 600 });
+  if (firm.phone) text(`Contact number: ${firm.phone}`, X, y + 84);
+
+  // Footer and page numbers on every page
+  const jpegs = [];
+  for (const [i, canvas] of pages.entries()) {
+    const c = canvas.getContext("2d")!;
+    c.fillStyle = SOFT;
+    c.fillRect(0, H - FOOT, W, FOOT);
+    c.font = font(11);
+    c.fillStyle = GREY;
+    c.textAlign = "center";
+    c.fillText("Assuring the best of our services · Wholesale dealers in cement & iron merchants", W / 2, H - FOOT / 2 + 4);
+    if (pages.length > 1) {
+      c.textAlign = "right";
+      c.fillText(`Page ${i + 1} of ${pages.length}`, W - X, H - FOOT / 2 + 4);
+    }
+    const blob = await toJpeg(canvas);
+    jpegs.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
+  }
+  return pdfFromJpegs(jpegs, [595.28, 841.89]);
+}
+
+/** File name for the quotation: "Quotation 05-2026-2027 Satya Builders". */
+export function quotationFileName(q: Quotation) {
+  return `Quotation ${q.quoteNo.replaceAll("/", "-")} ${q.clientName}`.replace(/[\\/:*?"<>|]+/g, " ").trim();
+}

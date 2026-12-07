@@ -1,7 +1,7 @@
 import "server-only";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { getFirm, getParties, getReceipts, getSales, getToday } from "@/lib/data";
+import { getFirm, getOwnerName, getParties, getReceipts, getSales, getToday } from "@/lib/data";
 import { mobileOf } from "@/lib/mobile";
 import {
   buildDailySummaryMessage,
@@ -33,11 +33,12 @@ const defaultConfig: WhatsAppConfig = {
   botAutoReply: true,
   sendReceiptsAutomatically: true,
   sendDailySummaryToOwner: true,
-  ownerMobile: "9441117278",
-  bankName: "Axis Bank, Srikakulam Branch",
-  accountNo: "924020054321001",
-  ifsc: "UTIB0000456",
-  upiId: "kameshpotnuru@okaxis",
+  // The owner's number and the bank and UPI details are entered in Settings › WhatsApp (saved on this computer, never in the code).
+  ownerMobile: "",
+  bankName: "",
+  accountNo: "",
+  ifsc: "",
+  upiId: "",
 };
 
 export async function getWhatsAppConfig(): Promise<WhatsAppConfig> {
@@ -248,7 +249,7 @@ export async function sendDailySummaryWhatsApp(overrideParams?: Partial<SendDail
     totalReceipts,
     lorryCount: 1,
     overdueTotal,
-    recipientMobile: config.ownerMobile || "9441117278",
+    recipientMobile: config.ownerMobile || firm.phone,
     ...overrideParams,
   };
 
@@ -256,7 +257,7 @@ export async function sendDailySummaryWhatsApp(overrideParams?: Partial<SendDail
 
   return sendWhatsAppMessage({
     recipientMobile: fullParams.recipientMobile!,
-    recipientName: "Kamesh Potnuru (Proprietor)",
+    recipientName: (await getOwnerName()) || "Owner",
     kind: "summary",
     body,
   });

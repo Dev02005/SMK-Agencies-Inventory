@@ -1,5 +1,7 @@
 import {
   getFirm,
+  getGodowns,
+  getOwnerName,
   getParties,
   getProducts,
   getReceipts,
@@ -63,11 +65,11 @@ export async function processInboundWhatsAppMessage(
         recipientName: senderName,
         replyText: `📊 *Today's Live Report (${today})*
 ━━━━━━━━━━━━━━━━━━━
-💰 *Sales Total:* ₹${formatINR(todaySales)}
-💵 *Collections:* ₹${formatINR(todayReceipts)}
+💰 *Sales Total:* ${formatINR(todaySales)}
+💵 *Collections:* ${formatINR(todayReceipts)}
 👤 *Requested by:* ${senderName} (${staff?.designation || staff?.role})
 
-_Sri Kameswari Agencies · Polaki_`,
+_${firm.name}_`,
       };
     }
 
@@ -98,7 +100,7 @@ _Detailed godown report available on dashboard._`,
         .slice(0, 5);
 
       const debtorLines = topDebtors.map(
-        (p, i) => `${i + 1}. *${p.name}* (${p.place || "Polaki"}): ₹${formatINR(p.balance)}`,
+        (p, i) => `${i + 1}. *${p.name}*${p.place ? ` (${p.place})` : ""}: ${formatINR(p.balance)}`,
       );
 
       return {
@@ -136,10 +138,10 @@ _Send reminders from Money › Ageing & Reminders screen._`,
     if (party) {
       const balanceStatus =
         party.balance > 0
-          ? `మీ ఖాతా బకాయి మొత్తం: *₹${formatINR(party.balance)}* (Pending Payment)`
+          ? `మీ ఖాతా బకాయి మొత్తం: *${formatINR(party.balance)}* (Pending Payment)`
           : party.balance === 0
             ? "మీ ఖాతాలో ఎలాంటి బకాయి లేదు. (No Pending Due - Thank you!)"
-            : `మీ ఖాతాలో అడ్వాన్స్ క్రెడిట్ ఉంది: *₹${formatINR(Math.abs(party.balance))}* (Advance)`;
+            : `మీ ఖాతాలో అడ్వాన్స్ క్రెడిట్ ఉంది: *${formatINR(Math.abs(party.balance))}* (Advance)`;
 
       return {
         recipientMobile: cleanPhone,
@@ -152,12 +154,12 @@ _Send reminders from Money › Ageing & Reminders screen._`,
 ${balanceStatus}
 
 • *Customer ID:* ${party.id}
-• *Location:* ${party.place || "Polaki"}
-${party.creditLimit ? `• *Credit Limit:* ₹${formatINR(party.creditLimit)}` : ""}
+• *Location:* ${party.place || "-"}
+${party.creditLimit ? `• *Credit Limit:* ${formatINR(party.creditLimit)}` : ""}
 
 దయచేసి క్రింది UPI / బ్యాంక్ ఖాతాకు చెల్లించగలరు:
-📱 *UPI ID:* \`${config.upiId || "kameshpotnuru@okaxis"}\`
-🏦 *A/C:* \`${config.accountNo || "924020054321001"}\` (${config.ifsc || "UTIB0000456"})
+${config.upiId ? `📱 *UPI ID:* \`${config.upiId}\`` : ""}
+${config.accountNo ? `🏦 *A/C:* \`${config.accountNo}\`${config.ifsc ? ` (${config.ifsc})` : ""}` : `📞 *${firm.phone}*`}
 
 ధన్యవాదాలు! 🙏`,
       };
@@ -191,9 +193,9 @@ ${party.creditLimit ? `• *Credit Limit:* ₹${formatINR(party.creditLimit)}` :
 
 • *Receipt No:* #${lastReceipt.receiptNo}
 • *Date:* ${lastReceipt.date}
-• *Amount:* *₹${formatINR(lastReceipt.amount)}*
+• *Amount:* *${formatINR(lastReceipt.amount)}*
 • *Mode:* ${lastReceipt.mode.toUpperCase()}
-• *Current Remaining Balance:* *₹${formatINR(party.balance)}*
+• *Current Remaining Balance:* *${formatINR(party.balance)}*
 
 ఏవైనా ప్రశ్నలుంటే ఆఫీస్‌ను సంప్రదించండి:
 📞 *${firm.phone}*`,
@@ -204,7 +206,7 @@ ${party.creditLimit ? `• *Credit Limit:* ₹${formatINR(party.creditLimit)}` :
         recipientMobile: cleanPhone,
         recipientName: senderName,
         replyText: `నమస్కారం *${party.name}* గారు! మీ ఖాతాలో ఇటీవల ఎలాంటి రసీదులు లేవు.
-ప్రస్తుత బాకీ: *₹${formatINR(party.balance)}*.`,
+ప్రస్తుత బాకీ: *${formatINR(party.balance)}*.`,
       };
     }
 
@@ -219,10 +221,10 @@ ${party.creditLimit ? `• *Credit Limit:* ₹${formatINR(party.creditLimit)}` :
   // Option 3: Bank & UPI details
   if (text === "3" || text.includes("bank") || text.includes("upi") || text.includes("qr") || text.includes("ఖాతా")) {
     const bankDetails = {
-      bankName: config.bankName || "Axis Bank, Srikakulam Branch",
-      accountNo: config.accountNo || "924020054321001",
-      ifsc: config.ifsc || "UTIB0000456",
-      upiId: config.upiId || "kameshpotnuru@okaxis",
+      bankName: config.bankName || "Ask us for the bank details",
+      accountNo: config.accountNo || "-",
+      ifsc: config.ifsc || "-",
+      upiId: config.upiId || "-",
     };
 
     return {
@@ -230,17 +232,17 @@ ${party.creditLimit ? `• *Credit Limit:* ₹${formatINR(party.creditLimit)}` :
       recipientName: senderName,
       replyText: `🏦 *Official Payment Bank Details / బ్యాంక్ ఖాతా*
 ━━━━━━━━━━━━━━━━━━━
-*${firm.name}*
-Polaki, Srikakulam Dist.
+*${firm.name}*${firm.address ? `
+${firm.address}` : ""}
 
-• *Account Name:* Sri Kameswari Agencies
+• *Account Name:* ${firm.name}
 • *Bank Name:* ${bankDetails.bankName}
 • *Account No:* \`${bankDetails.accountNo}\`
 • *IFSC Code:* \`${bankDetails.ifsc}\`
 • *UPI ID / GPay / PhonePe:* \`${bankDetails.upiId}\`
 
 _చెల్లించిన తర్వాత స్క్రీన్‌షాట్ లేదా రసీదు మెమో నంబర్ ఇక్కడ పంపగలరు._
-📞 *${firm.phone}* / 99636 84551`,
+📞 *${firm.phone}*`,
     };
   }
 
@@ -253,47 +255,49 @@ _చెల్లించిన తర్వాత స్క్రీన్‌�
     text.includes("steel") ||
     text.includes("ధరలు")
   ) {
+    // What we sell, from Settings › Products.
+    const products = (await getProducts()).filter((p) => p.active);
+    const listOf = (category: string) =>
+      [...new Set(products.filter((p) => p.category === category).map((p) => [p.brand, p.variant].filter(Boolean).join(" ")))]
+        .map((name) => `• ${name}`)
+        .join("\n");
+    const cement = listOf("cement");
+    const steel = listOf("steel");
     return {
       recipientMobile: cleanPhone,
       recipientName: senderName,
-      replyText: `🏗️ *Official Dealer Rates / నేటి ధరల సమాచారం*
+      replyText: `🏗️ *What we sell / మా వద్ద లభించే సరుకు*
 ━━━━━━━━━━━━━━━━━━━
-*${firm.name}*
-Polaki & Srikakulam Depots
-
+*${firm.name}*${firm.address ? `
+${firm.address}` : ""}
+${cement ? `
 🔹 *CEMENT (సిమెంట్):*
-• UltraTech Super / Weather Plus
-• Deccan PPC / OPC 53 Grade
-• Maha Cement
-• Sagar Super PPC
-
-🔹 *TMT STEEL & IRON (స్టీల్):*
-• Vishaka TMT 550D (8mm, 10mm, 12mm, 16mm)
-• MS Iron / Binding Wire
-
-_హోల్‌సేల్ ఆర్డర్లు & లారీ సైట్ డెలివరీల కోసం సంప్రదించండి:_
-📞 *${firm.phone}* / 99636 84551`,
+${cement}
+` : ""}${steel ? `
+🔹 *STEEL (స్టీల్):*
+${steel}
+` : ""}
+_For today's rates and lorry deliveries, call us. / నేటి ధరలు & లారీ డెలివరీల కోసం సంప్రదించండి:_
+📞 *${firm.phone}*`,
     };
   }
 
   // Option 5: Contact
   if (text === "5" || text.includes("contact") || text.includes("owner") || text.includes("phone")) {
+    const [owner, godowns] = await Promise.all([getOwnerName(), getGodowns()]);
+    const ownGodowns = godowns.filter((g) => g.own).map((g) => [g.name, g.place].filter(Boolean).join(", "));
     return {
       recipientMobile: cleanPhone,
       recipientName: senderName,
       replyText: `📞 *Contact Us / మమ్మల్ని సంప్రదించండి*
 ━━━━━━━━━━━━━━━━━━━
-*${firm.name}*
-Polaki - 532 429, Srikakulam Dist. (A.P.)
-
-• *Proprietor:* Kamesh Potnuru
-  📱 *Mobile:* 94411 17278 / 99636 84551
-• *Main Office / Godown:* Polaki
-• *Branch Depot:* Srikakulam Town
-• *Email:* contact@srikameswariagencies.com
-• *GSTIN:* 37AAAAA0000A1Z5
-
-_We are available Mon - Sat: 8:00 AM - 8:30 PM_`,
+*${firm.name}*${firm.address ? `
+${firm.address}` : ""}
+${owner ? `
+• *Proprietor / యజమాని:* ${owner}` : ""}
+  📱 *Mobile:* ${firm.phone}${ownGodowns.length ? `
+• *Godowns / గోడౌన్లు:* ${ownGodowns.join("; ")}` : ""}${firm.gstin ? `
+• *GSTIN:* ${firm.gstin}` : ""}`,
     };
   }
 

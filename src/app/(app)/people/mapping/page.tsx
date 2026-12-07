@@ -6,6 +6,7 @@ import { RoleGuard } from "@/components/ui/sub-nav";
 import { getEmployees, getParties } from "@/lib/data";
 import { MappingBoard } from "./mapping-board";
 import { OwnerPage } from "@/components/auth/owner-only";
+import { isBuyer } from "@/lib/party-kinds";
 
 export const metadata: Metadata = { title: "Sub-dealer mapping" };
 
@@ -31,7 +32,7 @@ async function MappingData() {
   return (
     <MappingBoard
       parties={parties
-        .filter((p) => p.kind === "customer" || p.kind === "sub_dealer")
+        .filter((p) => isBuyer(p.kind))
         .map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind, assignedTo: p.assignedTo ?? "", balance: p.balance }))}
       staff={staff.filter((s) => s.role === "field").map((s) => ({ id: s.id, name: s.fullName, areas: s.areas }))}
     />

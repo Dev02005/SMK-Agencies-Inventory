@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getParties, getProducts, getQuotations, getQuotationTerms } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { QuotationForm } from "./quotation-form";
+import { isBuyer } from "@/lib/party-kinds";
 
 export const metadata: Metadata = { title: "New quotation" };
 
@@ -35,7 +36,7 @@ async function FormForToday() {
   const used = quotations.filter((q) => q.quoteNo.endsWith(fy)).map((q) => Number(q.quoteNo.split("/")[0]));
   const nextQuoteNo = `${String(Math.max(0, ...used) + 1).padStart(2, "0")}/${fy}`;
   const clients = parties
-    .filter((p) => p.kind === "customer" || p.kind === "sub_dealer")
+    .filter((p) => isBuyer(p.kind))
     .map((p) => ({ id: p.id, name: p.name, place: p.place, gstin: p.gstin, mobile: p.mobile, email: p.email }));
 
   return (

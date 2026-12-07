@@ -20,8 +20,8 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     // Opening the app again (or a shortcut) reuses the window that is already open.
     launch_handler: { client_mode: "focus-existing" },
     prefer_related_applications: false,
-    background_color: "#f5f5f7",
-    theme_color: "#f5f5f7",
+    background_color: "#ffffff",
+    theme_color: "#ffffff",
     categories: ["business", "finance", "productivity"],
     icons: [
       { src: "/icon/192", sizes: "192x192", type: "image/png", purpose: "any" },

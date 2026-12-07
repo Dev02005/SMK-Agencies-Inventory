@@ -8,6 +8,7 @@ import { allRoles } from "@/lib/labels";
  */
 const access: [path: string, roles: Role[]][] = [
   ["/sales/lorries", ["owner"]],
+  ["/sales/suspense", ["owner"]],
   ["/sales", ["owner", "office", "field", "godown"]],
   ["/orders", ["owner", "office", "field", "godown"]],
   ["/quotations", ["owner", "office", "field"]],

@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { formatINR } from "@/lib/format";
+import { buildReceiptMessage } from "@/lib/whatsapp/templates";
 
 export function SendReceiptModal({
   receiptNo,
@@ -15,8 +16,7 @@ export function SendReceiptModal({
   date,
   balanceAfter,
   remarks,
-  firmName = "Sri Kameswari Agencies",
-  firmPhone = "9441117278",
+  firm,
   onClose,
 }: {
   receiptNo: number | string;
@@ -27,8 +27,8 @@ export function SendReceiptModal({
   date: string;
   balanceAfter: number;
   remarks?: string;
-  firmName?: string;
-  firmPhone?: string;
+  /** The firm as saved in Settings › Firms. */
+  firm: { name: string; phone: string; address?: string };
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -37,24 +37,10 @@ export function SendReceiptModal({
 
   const cleanPhone = mobile.replace(/\D/g, "").slice(-10);
 
-  const previewMessage = `🧾 *PAYMENT RECEIPT / చెల్లింపు రసీదు*
-━━━━━━━━━━━━━━━━━━━
-*${firmName}*
-Polaki, Srikakulam Dist.
-
-నమస్కారం *${partyName}* గారు,
-మీ నుండి చెల్లింపు అందినది. ధన్యవాదాలు! 🙏
-
-• *Receipt No:* #${receiptNo}
-• *Date:* ${date}
-• *Amount Received:* *₹${formatINR(amount)}*
-• *Payment Mode:* ${mode.toUpperCase()}${remarks ? `\n• *Remarks:* ${remarks}` : ""}
-• *Remaining Balance:* *₹${formatINR(balanceAfter)}*
-
-ఏవైనా సందేహాలుంటే మమ్మల్ని సంప్రదించండి:
-📞 *${firmPhone}* / 99636 84551
-━━━━━━━━━━━━━━━━━━━
-_Sri Kameswari Agencies · Polaki_`;
+  const previewMessage = buildReceiptMessage(
+    { receiptNo, partyId: "", partyName, partyMobile: mobile, amount, mode, date, balanceAfter, remarks },
+    firm,
+  );
 
   const waLink = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(previewMessage)}`;
 
