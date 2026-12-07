@@ -1,49 +1,62 @@
 @import "tailwindcss";
 
 /*
- * Design tokens from the "Design plan" tab of the project plan.
- * Light theme only: there are deliberately no dark-mode styles anywhere.
+ * SKA white theme.
+ * Paper-white pages, cement-grey lines, ledger-ink indigo for anything you can press, and the saffron of the SKA
+ * logo kept for the brand mark only (the active page marker and the gold icon tones). Light theme only: there are
+ * deliberately no dark-mode styles anywhere.
  */
 :root {
   color-scheme: light;
 
-  --page: #f5f5f7;
+  --page: #ffffff;
   --card: #ffffff;
-  --card-subtle: #fafafc;
-  --hairline: #e8e8ed;
-  --divider: #d2d2d7;
-  --text: #1d1d1f;
-  /* Greys, blue and green are a shade darker than Apple's web values so small text passes WCAG AA (4.5:1)
-     on white, the page grey and the tinted chip backgrounds. Checked in the F6 accessibility pass. */
-  --text-secondary: #636368;
-  --text-tertiary: #707075;
-  --accent: #0068d1;
-  --accent-soft: #e8f1fc;
-  --link: #0066cc;
-  --good: #1f7d37;
-  --good-soft: #e9f7ee;
-  --warning: #b25000;
-  --warning-soft: #fff4e5;
-  --danger: #d70015;
-  --danger-soft: #fdecee;
-  --teal: #0e7c86;
-  --teal-soft: #e3f3f4;
-  --purple: #8944ab;
-  --purple-soft: #f3ebf8;
+  --card-subtle: #f6f7f9;
+  /* The side panel: a step darker than the white page. */
+  --sidebar: #f1f3f7;
+  --hairline: #e7e9ee;
+  --divider: #d5d9e0;
+  --text: #171a21;
+  /* Greys checked for WCAG AA (4.5:1) on white and on the subtle grey. */
+  --text-secondary: #5a6170;
+  --text-tertiary: #6b7280;
+  --accent: #2747b5;
+  --accent-hover: #1f3b9a;
+  --accent-soft: #edf1fb;
+  --link: #2747b5;
+  --brand: #e07b0a;
+  --brand-soft: #fdf1e2;
+  --good: #16794a;
+  --good-soft: #e8f5ee;
+  --warning: #a34f00;
+  --warning-soft: #fdf3e6;
+  --danger: #c41230;
+  --danger-soft: #fcebee;
+  --teal: #0b7480;
+  --teal-soft: #e4f3f4;
+  --purple: #7a3fa0;
+  --purple-soft: #f3ecf8;
+
+  /* One easing for everything that moves: quick to start, soft to land. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 @theme inline {
   --color-page: var(--page);
   --color-card: var(--card);
   --color-card-subtle: var(--card-subtle);
+  --color-sidebar: var(--sidebar);
   --color-hairline: var(--hairline);
   --color-divider: var(--divider);
   --color-ink: var(--text);
   --color-ink-secondary: var(--text-secondary);
   --color-ink-tertiary: var(--text-tertiary);
   --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
   --color-accent-soft: var(--accent-soft);
   --color-link: var(--link);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-warning: var(--warning);
@@ -55,70 +68,70 @@
   --color-purple: var(--purple);
   --color-purple-soft: var(--purple-soft);
 
-  /* Icon Design System tokens (from ICON_STYLES.md) */
-  --color-gold-50: #fefce8;
-  --color-gold-100: #fef9c3;
-  --color-gold-200: #fef08a;
-  --color-gold-300: #fde047;
-  --color-gold-400: #facc15;
-  --color-gold-500: #eab308;
-  --color-gold-600: #ca8a04;
-  --color-gold-700: #a16207;
+  /* "Gold" icon tones follow the saffron of the SKA logo; 600 and 700 are dark enough for small text. */
+  --color-gold-50: #fdf6ec;
+  --color-gold-100: #fbead2;
+  --color-gold-200: #f5d2a3;
+  --color-gold-300: #f0b866;
+  --color-gold-400: #e99a2c;
+  --color-gold-500: #e07b0a;
+  --color-gold-600: #a8560a;
+  --color-gold-700: #844209;
 
-  --color-ink-900: #081528;
-  --color-ink-800: #0f1f38;
-  --color-ink-300: #94a3b8;
-  --color-ink-200: #cbd5e1;
-  --color-ink-100: #f1f5f9;
+  --color-ink-900: #171a21;
+  --color-ink-800: #252a34;
+  --color-ink-300: #9aa1ad;
+  --color-ink-200: #d5d9e0;
+  --color-ink-100: #f1f3f6;
 
-  --color-emerald-50: #ecfdf5;
-  --color-emerald-600: #059669;
-  --color-rose-50: #fff1f2;
-  --color-rose-600: #e11d48;
-  --color-sky-50: #f0f9ff;
-  --color-sky-600: #0284c7;
-  --color-amber-50: #fffbeb;
-  --color-amber-600: #d97706;
+  --color-emerald-50: #e8f5ee;
+  --color-emerald-600: #16794a;
+  --color-rose-50: #fcebee;
+  --color-rose-600: #c41230;
+  --color-sky-50: #edf1fb;
+  --color-sky-600: #2747b5;
+  --color-amber-50: #fdf3e6;
+  --color-amber-600: #a34f00;
 
   --font-sans: -apple-system, BlinkMacSystemFont, var(--font-inter), "Noto Sans Telugu", system-ui, sans-serif;
 
-  --radius-card: 24px;
-  --radius-sheet: 28px;
-  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.04);
-  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.08);
-  --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.08);
+  --radius-card: 16px;
+  --radius-sheet: 22px;
+  --shadow-card: 0 1px 2px rgba(23, 26, 33, 0.04);
+  --shadow-raised: 0 12px 32px -8px rgba(23, 26, 33, 0.14), 0 2px 6px rgba(23, 26, 33, 0.05);
+  --shadow-sheet: 0 -12px 32px -8px rgba(23, 26, 33, 0.12);
 }
 
-/* Apple-style frosted bar used for the top bar and the phone tab bar. */
+/* Bars over the page: white, slightly see-through, so scrolled content shows faintly underneath. */
 @utility frosted {
-  background-color: rgba(245, 245, 247, 0.8);
-  backdrop-filter: saturate(180%) blur(20px);
-  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: saturate(160%) blur(16px);
+  -webkit-backdrop-filter: saturate(160%) blur(16px);
 }
 
-/* OrbWeather-style white card: 24px corners, hairline border, near-invisible shadow. */
+/* A white card on the white page is drawn by its line, not by a shadow. */
 @utility surface {
   background-color: var(--card);
-  border: 1px solid rgba(15, 23, 42, 0.06);
+  border: 1px solid var(--hairline);
   border-radius: var(--radius-card);
   box-shadow: var(--shadow-card);
 }
 
 body {
-  /* A soft wash of the app's blue and teal behind the top of every page, fading into the page grey. */
-  background:
-    radial-gradient(1100px 440px at 0% -8%, rgba(0, 104, 209, 0.11), transparent 62%),
-    radial-gradient(900px 400px at 100% -6%, rgba(14, 124, 134, 0.1), transparent 60%),
-    var(--page);
-  background-repeat: no-repeat;
+  background: var(--page);
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 15px;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.15px;
   -webkit-tap-highlight-color: transparent;
   /* Keeps content clear of the notch when a phone is turned sideways (zero on every other screen). */
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
+}
+
+::selection {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 input,
@@ -148,10 +161,11 @@ textarea:focus-visible {
   }
 }
 
+/* The one moment of motion nobody asked for: each screen settles in as it opens. */
 @keyframes fade-up {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -168,39 +182,40 @@ textarea:focus-visible {
   }
 }
 
-/* Figure cards take turns at the app's colours (or follow their tone), with a coloured top edge and a light
-   tint, so a row of figures is easy to tell apart. Outside the layers, so they win over the surface utility. */
+/* Menus and pop-overs grow from where they were opened. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Figure cards: a small coloured dot by the label tells a row of figures apart; the tone, when there is one, is
+   meaning (good, warning, danger), not decoration. Outside the layers, so they win over the surface utility. */
 .stat-card {
   --stat: var(--accent);
-  --stat-soft: var(--accent-soft);
-  background-image: linear-gradient(150deg, var(--stat-soft) 0%, var(--card) 72%);
-  box-shadow:
-    inset 0 3px 0 var(--stat),
-    var(--shadow-card);
 }
 .stat-card:nth-child(4n + 2) {
   --stat: var(--teal);
-  --stat-soft: var(--teal-soft);
 }
 .stat-card:nth-child(4n + 3) {
-  --stat: var(--purple);
-  --stat-soft: var(--purple-soft);
+  --stat: var(--brand);
 }
 .stat-card:nth-child(4n + 4) {
-  --stat: var(--good);
-  --stat-soft: var(--good-soft);
+  --stat: var(--purple);
 }
 .stat-card[data-tone="good"] {
   --stat: var(--good);
-  --stat-soft: var(--good-soft);
 }
 .stat-card[data-tone="warning"] {
   --stat: var(--warning);
-  --stat-soft: var(--warning-soft);
 }
 .stat-card[data-tone="danger"] {
   --stat: var(--danger);
-  --stat-soft: var(--danger-soft);
 }
 
 /* Sideways-scrolling rows (tabs, chips, stat cards) swipe without showing a scrollbar. */
@@ -226,11 +241,101 @@ textarea:focus-visible {
 }
 
 @utility animate-fade-up {
-  animation: fade-up 300ms ease-out both;
+  animation: fade-up 280ms var(--ease-out) both;
 }
 
 @utility animate-sheet-up {
-  animation: sheet-up 300ms ease-out both;
+  animation: sheet-up 320ms var(--ease-out) both;
+}
+
+/* Sign-in page: the lights breathe, and the words and cards arrive once. Plain CSS,
+   so if animation is paused nothing is left hidden: without the animation the elements are simply visible. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes glow {
+  from {
+    opacity: 0.55;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+}
+@utility animate-rise {
+  animation: rise 700ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@utility animate-slide-in {
+  animation: slide-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@utility animate-glow {
+  animation: glow 8s ease-in-out infinite alternate;
+}
+
+/* Staff side: steel mesh, faint under the words and clearer towards the bottom right; a band of light crosses it. */
+@keyframes sheen {
+  from {
+    transform: translateX(0) skewX(-18deg);
+  }
+  to {
+    transform: translateX(420%) skewX(-18deg);
+  }
+}
+@utility animate-sheen {
+  animation: sheen 9s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  animation-delay: 1.2s;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@utility steel-fade {
+  mask-image: linear-gradient(to top left, #000 0%, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 0.06) 80%);
+  -webkit-mask-image: linear-gradient(to top left, #000 0%, rgba(0, 0, 0, 0.45) 40%, rgba(0, 0, 0, 0.06) 80%);
+}
+
+/* Customer side: the block stack floats a few pixels up and down. */
+@keyframes drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-10px);
+  }
+}
+@utility animate-drift {
+  animation: drift 6s ease-in-out infinite alternate;
+}
+
+/* Customer side: faint blueprint lines behind the block stack, fading out towards the words. */
+@utility blueprint-grid {
+  background-image:
+    linear-gradient(rgba(153, 246, 228, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(153, 246, 228, 0.07) 1px, transparent 1px);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(ellipse at 80% 85%, #000 20%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at 80% 85%, #000 20%, transparent 75%);
+}
+
+@utility animate-pop-in {
+  animation: pop-in 160ms var(--ease-out) both;
+  transform-origin: top;
 }
 
 /* Leaflet map labels in the app's type and colours. */

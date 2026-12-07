@@ -9,6 +9,7 @@ export default function SalesLayout({ children }: { children: ReactNode }) {
         items={[
           { href: "/sales", label: "Godown sales" },
           { href: "/sales/lorries", label: "Lorry sales", roles: ["owner"] },
+          { href: "/sales/suspense", label: "Suspense loads", roles: ["owner"] },
         ]}
       />
       {children}

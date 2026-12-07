@@ -13,7 +13,9 @@ import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { billName, saleStatus, transportLabels } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
 import { toMT, unitLabel } from "@/lib/sales";
+import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
 import { ConfirmRequest, type RequestLine } from "./confirm-request";
+import { CustomerMessage } from "./customer-message";
 import { CancelSaleButton } from "./cancel-sale-button";
 import { DeleteSaleButton } from "./delete-sale-button";
 
@@ -46,33 +48,28 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
   const status = saleStatus[sale.status];
   const pending = sale.status === "pending_approval";
 
-  const waBillItems = sale.lines
-    .map((l) => {
-      const p = products.find((prod) => prod.id === l.productId);
-      return `  ▫️ ${p?.name || "Item"}: ${l.qty} ${p?.unit ?? "bags"} @ ₹${l.rate} = ₹${formatINR(l.qty * l.rate)}`;
-    })
-    .join("\n");
-
-  const waBillText = `📦 *SALE BILL #${sale.billNo}*
-━━━━━━━━━━━━━━━━━━━
-*${firm.name}*
-Polaki, Srikakulam Dist.
-
-నమస్కారం *${sale.partyName}* గారు,
-మీ సేల్స్ బిల్లు వివరాలు:
-
-• *Bill No:* #${sale.billNo}
-• *Date:* ${sale.billDate}
-• *Items:*
-${waBillItems}
-• *Total Bill Amount:* *₹${formatINR(sale.total)}*
-
-📞 సంప్రదించండి: *${firm.phone}* / 99636 84551
-━━━━━━━━━━━━━━━━━━━`;
-
-  const waBillLink = party?.mobile
-    ? `https://wa.me/91${party.mobile}?text=${encodeURIComponent(waBillText)}`
-    : undefined;
+  // The customer's message for an approved bill: items with rates, discount, charges, total and their balance with us.
+  const customerMessage = buildApprovedBillMessage(
+    {
+      billNo: sale.billNo ?? "",
+      date: formatDate(sale.billDate),
+      partyName: sale.partyName,
+      items: sale.lines.map((l) => {
+        const product = products.find((p) => p.id === l.productId);
+        return { name: product?.name ?? "Item", qty: lineQty(l.qty, product), rate: l.rate, amount: l.qty * l.rate };
+      }),
+      discount: sale.discountAmount,
+      charges: [
+        { name: "Transport", amount: sale.transportCharge },
+        { name: "Unloading", amount: sale.unloadingCharge },
+        { name: "Other charges", amount: sale.otherCharge },
+      ],
+      total: sale.total,
+      balance: sale.partyId === "cash" || !party ? undefined : party.balance,
+    },
+    firm,
+  );
+  const waBillLink = party?.mobile ? `https://wa.me/91${party.mobile}?text=${encodeURIComponent(customerMessage)}` : undefined;
   const requestLines: RequestLine[] = sale.lines.map((l) => {
     const product = products.find((p) => p.id === l.productId);
     const unit = product?.unit ?? "bag";
@@ -217,6 +214,12 @@ ${waBillItems}
             </div>
           </SectionCard>
         </div>
+
+        {sale.status === "saved" && (
+          <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+            <CustomerMessage message={customerMessage} mobile={party?.mobile} billNo={sale.billNo} />
+          </RoleGuard>
+        )}
       </div>
     </>
   );

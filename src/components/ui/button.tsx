@@ -7,22 +7,22 @@ export type ButtonVariant = "primary" | "secondary" | "plain" | "ghost" | "dange
 export type ButtonSize = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-all cursor-pointer disabled:pointer-events-none disabled:opacity-40 active:scale-[0.99]";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-medium transition-[background-color,border-color,color,box-shadow,transform] duration-150 ease-[var(--ease-out)] cursor-pointer disabled:pointer-events-none disabled:opacity-40 active:scale-[0.98]";
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: "h-8 px-3.5 text-[13px] rounded-xl",
+  sm: "h-8 px-3.5 text-[13px] rounded-lg",
   md: "h-10 px-4.5 text-[15px] rounded-xl",
-  lg: "h-11 px-5 text-[16px] rounded-2xl",
+  lg: "h-11 px-5 text-[16px] rounded-xl",
 };
 
 const variants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-white hover:bg-[#005bb8] active:bg-[#004e9e] shadow-xs",
-  secondary: "bg-card text-accent border border-accent/40 hover:bg-accent-soft hover:border-accent shadow-xs",
+  primary: "bg-accent text-white hover:bg-accent-hover",
+  secondary: "bg-card text-accent border border-divider hover:bg-accent-soft hover:border-accent/40",
   plain: "h-auto px-0 text-[15px] text-link hover:underline bg-transparent",
-  ghost: "text-ink-secondary hover:bg-hairline hover:text-ink bg-transparent",
-  danger: "bg-danger text-white hover:bg-danger/90 shadow-xs",
-  gold: "bg-gold-50 text-gold-600 border border-gold-200 hover:bg-gold-100 shadow-xs",
-  outline: "border border-hairline bg-card text-ink hover:bg-hairline/60 shadow-xs",
+  ghost: "text-ink-secondary hover:bg-card-subtle hover:text-ink bg-transparent",
+  danger: "bg-danger text-white hover:bg-danger/90",
+  gold: "bg-gold-50 text-gold-700 border border-gold-200 hover:bg-gold-100",
+  outline: "border border-divider bg-card text-ink hover:bg-card-subtle",
 };
 
 function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize = "md", className?: string) {
@@ -85,13 +85,13 @@ export function ButtonLink({
 }
 
 const iconVariants: Record<ButtonVariant, string> = {
-  primary: "bg-accent text-white hover:bg-[#005bb8] active:bg-[#004e9e] shadow-xs",
-  secondary: "bg-card text-ink-secondary border border-hairline hover:bg-accent-soft hover:text-accent hover:border-accent/40 shadow-xs",
+  primary: "bg-accent text-white hover:bg-accent-hover",
+  secondary: "bg-card text-ink-secondary border border-hairline hover:bg-accent-soft hover:text-accent hover:border-accent/30",
   plain: "text-accent hover:bg-accent-soft bg-transparent",
-  ghost: "text-ink-tertiary hover:bg-hairline hover:text-ink bg-transparent",
+  ghost: "text-ink-tertiary hover:bg-card-subtle hover:text-ink bg-transparent",
   danger: "bg-danger-soft text-danger hover:bg-danger hover:text-white",
   gold: "bg-gold-50 text-gold-600 hover:bg-gold-100",
-  outline: "border border-hairline bg-card text-ink hover:bg-hairline/60 shadow-xs",
+  outline: "border border-divider bg-card text-ink hover:bg-card-subtle",
 };
 
 /** Signature squircle icon button */
@@ -185,7 +185,7 @@ export function TableActionButton({
       title={title}
       aria-label={title}
       className={cn(
-        "cursor-pointer rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-ink-900",
+        "cursor-pointer rounded-lg p-1.5 text-ink-tertiary transition-colors hover:bg-card-subtle hover:text-ink",
         className,
       )}
       {...props}

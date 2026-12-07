@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { canOpen } from "@/lib/access";
+import { CUSTOMER_COOKIE, readCustomerSession } from "@/lib/customer-session";
 import { readSession, SESSION_COOKIE } from "@/lib/session";
 
 /**
@@ -15,12 +16,19 @@ export function proxy(request: NextRequest) {
   const session = read && read.role !== "driver" ? read : null;
   const to = (path: string) => NextResponse.redirect(new URL(path, request.url));
 
+  // The customer portal has its own sign-in and session (lib/customer-session.ts); a staff session doesn't open it.
+  const customer = readCustomerSession(request.cookies.get(CUSTOMER_COOKIE)?.value);
+  if (pathname === "/portal/login") return customer ? to("/portal") : NextResponse.next();
+  if (pathname === "/portal" || pathname.startsWith("/portal/")) return customer ? NextResponse.next() : to("/portal/login");
+
   if (pathname === "/login") {
     // An open app sends itself here at midnight; that always ends the session, even if this device's clock runs fast.
     if (searchParams.get("reason") === "midnight") return clearSession(NextResponse.next(), token);
     return session ? to("/") : NextResponse.next();
   }
   if (session) return canOpen(session.role, pathname) ? NextResponse.next() : to("/");
+  // A signed-in customer who opens a staff page goes back to their own account.
+  if (customer) return to("/portal");
 
   const login = new URL("/login", request.url);
   if (pathname !== "/") login.searchParams.set("next", pathname + search);

@@ -2,9 +2,10 @@
 
 import { addParty, deleteParty, getCurrentUser, getParties, getProfiles } from "@/lib/data";
 import type { Party } from "@/lib/data/types";
+import { buyerKinds, isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
 export type PartyInput = {
-  kind: "customer" | "sub_dealer" | "company" | "lorry_owner";
+  kind: BuyerKind | "company" | "lorry_owner";
   name: string;
   place: string;
   mobile: string;
@@ -19,11 +20,11 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().repl
 // State code, PAN (5 letters, 4 digits, a letter), entity number, Z, check character: 37ABCDE1234F1Z5.
 const GSTIN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 
-/** Parties › New party: saves the party so it can be used straight away; field staff add customers and sub-dealers only. */
+/** Parties › New party: saves the party so it can be used straight away; field staff add only parties we sell to. */
 export async function createParty(input: PartyInput): Promise<{ ok: true; id: string } | { ok: false; problem: string }> {
   const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office" && user.role !== "field") return { ok: false, problem: "Only the owner, office and sales staff can add parties." };
-  const kinds: PartyInput["kind"][] = user.role === "field" ? ["customer", "sub_dealer"] : ["customer", "sub_dealer", "company"];
+  const kinds: PartyInput["kind"][] = user.role === "field" ? [...buyerKinds] : [...buyerKinds, "company"];
   const kind = kinds.includes(input?.kind) ? input.kind : null;
   if (!kind) return { ok: false, problem: "Choose what kind of party this is." };
   const name = text(input.name, 80);
@@ -34,7 +35,7 @@ export async function createParty(input: PartyInput): Promise<{ ok: true; id: st
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { ok: false, problem: "That email doesn't look right." };
   const gstin = text(input.gstin, 15).toUpperCase();
   if (gstin && !GSTIN.test(gstin)) return { ok: false, problem: "That GSTIN doesn't look right." };
-  const sellsToThem = kind === "customer" || kind === "sub_dealer";
+  const sellsToThem = isBuyer(kind);
   const creditLimit = sellsToThem ? Number(input.creditLimit) : null;
   if (sellsToThem && !(Number.isFinite(creditLimit) && (creditLimit ?? -1) >= 0)) return { ok: false, problem: "Set a credit limit (0 for cash only)." };
   const openingBalance = Number(input.openingBalance);

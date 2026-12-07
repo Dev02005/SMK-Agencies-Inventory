@@ -19,7 +19,7 @@ export function TopBar({
   onQuickAdd: () => void;
 }) {
   return (
-    <header className="frosted sticky top-0 z-30 border-b border-black/[0.05] pt-[env(safe-area-inset-top)] print:hidden">
+    <header className="frosted sticky top-0 z-30 border-b border-hairline pt-[env(safe-area-inset-top)] print:hidden">
       <div className="mx-auto flex h-14 max-w-[1200px] items-center gap-3 px-4 md:px-8">
         <Link href="/" className="flex items-center gap-2 md:hidden">
           <Image src="/logo.png" alt="Sri Kameswari Agencies" width={110} height={46} priority className="h-7 w-auto object-contain" />
@@ -35,7 +35,7 @@ export function TopBar({
             onClick={onQuickAdd}
             aria-label="Quick add"
             title="Quick add"
-            className="grid size-9 place-items-center rounded-xl bg-accent-soft text-accent transition-all hover:bg-accent hover:text-white shadow-xs active:scale-95 cursor-pointer"
+            className="grid size-9 cursor-pointer place-items-center rounded-xl bg-accent text-white transition-[background-color,transform] duration-150 hover:bg-accent-hover active:scale-95"
           >
             <Plus size={17} strokeWidth={2.25} aria-hidden />
           </button>

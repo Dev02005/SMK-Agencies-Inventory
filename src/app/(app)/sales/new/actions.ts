@@ -2,8 +2,9 @@
 
 import { addCustomer, addDestination, addRentDriver, getCurrentUser, getParties } from "@/lib/data";
 import type { SaleParty } from "./new-sale-form";
+import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
-export type NewCustomerInput = { name: string; mobile: string; place: string; kind: "customer" | "sub_dealer" };
+export type NewCustomerInput = { name: string; mobile: string; place: string; kind: BuyerKind };
 export type NewCustomerResult = { ok: true; party: SaleParty } | { ok: false; problem: string; existing?: SaleParty };
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -53,7 +54,7 @@ export async function createCustomer(input: NewCustomerInput): Promise<NewCustom
   const name = text(input?.name).replace(/\s+/g, " ");
   const mobile = text(input?.mobile).replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
   const place = text(input?.place);
-  const kind = input?.kind === "sub_dealer" ? "sub_dealer" : "customer";
+  const kind: BuyerKind = isBuyer(input?.kind) ? input.kind : "customer";
   if (name.length < 2 || name.length > 80) return { ok: false, problem: "Enter the customer's name." };
   if (mobile.length !== 10) return { ok: false, problem: "Enter a 10-digit mobile number." };
   if (place.length > 60) return { ok: false, problem: "That place name is too long." };

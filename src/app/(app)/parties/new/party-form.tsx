@@ -3,14 +3,16 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
+import { FilterChips } from "@/components/ui/filters";
 import { Segmented } from "@/components/ui/segmented";
 import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
+import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 import { createParty } from "../actions";
 
-type Kind = "customer" | "sub_dealer" | "company" | "lorry_owner";
+type Kind = BuyerKind | "company" | "lorry_owner";
 
 export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) {
   const id = useId();
@@ -29,7 +31,7 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
   const [assignedTo, setAssignedTo] = useState("");
   const [remarks, setRemarks] = useState("");
 
-  const sellsToThem = kind === "customer" || kind === "sub_dealer";
+  const sellsToThem = isBuyer(kind);
   const mobileError = mobile && !/^\d{10}$/.test(mobile) ? "Enter a 10-digit mobile number." : null;
   const gstinError = gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(gstin) ? "This doesn't look like a GSTIN." : null;
   const missing = !name.trim()
@@ -71,13 +73,15 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
       }}
     >
       <section className="surface space-y-4 p-5">
-        <Segmented
+        <FilterChips
           label="Party type"
           value={kind}
           onChange={setKind}
           options={[
             { value: "customer", label: "Customer" },
             { value: "sub_dealer", label: "Sub-dealer" },
+            { value: "contractor", label: "Contractor" },
+            { value: "builder", label: "Builder" },
             { value: "company", label: "Supplier" },
           ]}
         />

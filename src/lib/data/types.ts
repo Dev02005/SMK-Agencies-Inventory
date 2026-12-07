@@ -6,7 +6,7 @@ import type { TransportMode, Unit } from "@/lib/sales";
 export type { TransportMode, Unit };
 
 export type Role = "owner" | "office" | "godown" | "field" | "driver";
-export type PartyKind = "cash" | "customer" | "sub_dealer" | "company" | "lorry_owner";
+export type PartyKind = "cash" | "customer" | "sub_dealer" | "contractor" | "builder" | "company" | "lorry_owner";
 export type PaymentMode = "cash" | "upi" | "cheque" | "neft";
 export type SaleStatus = "saved" | "pending_approval" | "cancelled";
 export type StockSource = "godown" | "lorry" | "van";
@@ -89,6 +89,8 @@ export type SaleLine = { productId: string; qty: number; rate: number };
 
 export type Sale = {
   id: string;
+  /** Billed from a suspense load (Sales › Suspense loads): that load's id. */
+  suspenseLoadId?: string;
   /** A sample bill kept to try the screens (Sample tag): in lists, stock and reports, never in a party's ledger. */
   demo?: boolean;
   /** Which of the owner's firms the bill is under; the main (first) firm when missing. */
@@ -183,6 +185,12 @@ export type Quotation = {
   lines: { productId: string; description: string; qty: number; qtyLabel: string; rate: number }[];
   terms: string[];
   status: QuotationStatus;
+  /** The party it was written for, when picked from the list (needed to show it in their portal account). */
+  partyId?: string;
+  /** When it was last sent on WhatsApp as a PDF. */
+  whatsappSentAt?: string;
+  /** When it was put in the client's portal account; unset when taken back. */
+  portalSharedAt?: string;
 };
 
 export type LedgerEntry = {
@@ -519,6 +527,29 @@ export type SuspenseLoad = {
   qty: number;
   note: string;
   assigned?: { partyId: string; saleId?: string; date: string };
+};
+
+/**
+ * Sales › Suspense loads: goods put on one of our own vehicles or a rented one before the buyer is known, like a cart.
+ * The stock leaves the godown when it is loaded; later the load is picked in New sale and billed to whoever takes it
+ * (or cancelled, and the stock goes back).
+ */
+export type VehicleLoad = {
+  id: string;
+  /** 1, 2, 3… in the order they are loaded. */
+  loadNo: number;
+  date: string;
+  godownId: string;
+  /** One of our vehicles or a rented one, from Fleet; vehicleNo is shown either way. */
+  vehicleId?: string;
+  vehicleNo: string;
+  rented: boolean;
+  driver?: { name: string; mobile?: string };
+  lines: { productId: string; qty: number }[];
+  note?: string;
+  createdBy: string;
+  assigned?: { partyId: string; saleId: string; date: string };
+  cancelled?: { date: string };
 };
 
 export type VehicleKind = "van" | "lorry" | "car" | "bike";

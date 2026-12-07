@@ -48,7 +48,7 @@ export async function generateMetadata(): Promise<Metadata> {
 // Light theme only: tell the browser not to apply any dark styling.
 export const viewport: Viewport = {
   colorScheme: "light",
-  themeColor: "#f5f5f7",
+  themeColor: "#ffffff",
   // Lets the app use the full screen on phones with a notch or home bar; the bars pad themselves with the safe areas.
   viewportFit: "cover",
 };
@@ -56,8 +56,10 @@ export const viewport: Viewport = {
 /** Bare root: the app chrome lives in (app)/layout.tsx so the login screen stays clean. */
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${inter.variable} h-full antialiased`}>
-      <body className="min-h-full">
+    // Browser extensions (password managers, cursor and translate tools) add their own attributes to <html> and
+    // <body> before the app starts; this tells React to ignore those two tags' attributes only, not the page inside.
+    <html lang="en-IN" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
+      <body className="min-h-full" suppressHydrationWarning>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
       </body>

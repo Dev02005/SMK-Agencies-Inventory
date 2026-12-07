@@ -39,6 +39,8 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
 
   // Step 1 = Enter mobile number & fetch account; Step 2 = Display confirmed name & enter 6-digit PIN
   const [step, setStep] = useState<1 | 2>(1);
+  // Who to ask for help: the owner as saved in Settings › Users.
+  const ownerName = people.find((p) => p.role === "owner")?.fullName || "the owner";
 
   // Step 1 state: mobile number is primary
   const [mobileNumber, setMobileNumber] = useState("");
@@ -148,7 +150,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
         setProblem(
           result.reason === "too-many"
             ? "Too many attempts from this device. Please wait 10 minutes."
-            : `No staff account found for +91 ${trimmed}. Please check the number or contact Kamesh Potnuru.`,
+            : `No staff account found for +91 ${trimmed}. Please check the number or contact ${ownerName}.`,
         );
         mobileInputRef.current?.focus();
       }
@@ -237,7 +239,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
             <p className="font-semibold text-[#0f172a]">Sign-in PIN Help</p>
             <p className="mt-0.5 text-[12px] leading-relaxed text-[#475569]">
               Default PIN for all accounts is <span className="font-mono font-bold text-[#0f172a]">000000</span>.
-              If you updated your PIN and forgot it, please contact the proprietor (Kamesh Potnuru) to reset it.
+              If you updated your PIN and forgot it, please contact {ownerName} to reset it.
             </p>
           </div>
           <button

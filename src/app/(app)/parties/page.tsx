@@ -14,7 +14,7 @@ export default function PartiesPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Parties"
-        subtitle="Customers, sub-dealers, supplier companies and lorry owners"
+        subtitle="Customers, sub-dealers, contractors, builders, supplier companies and lorry owners"
         actions={
           <>
             <DataOrigin of="parties" />

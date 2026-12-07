@@ -77,3 +77,28 @@
 - Chose: Cleared all deterministic sample purchases and sample sales from `src/lib/data/sample.ts`.
 - Chose: Godown sales, lorry sales, and godown purchases now start completely empty (0 sample records), preserving genuine business records entered by staff/owner.
 - Why: User requested a clean slate without mock/demo transaction records cluttering sales and purchase registers.
+
+## [2026-12-07] White theme
+- Chose: White pages and a white sidebar and bars; cards drawn by a cement-grey line (#e7e9ee) instead of a grey page and shadows. Ledger-ink indigo (#2747b5) for buttons, links and the open tab; the saffron of the SKA logo (#e07b0a) only as the brand mark (open-page marker, "gold" icon tones). All in the tokens at the top of `src/app/globals.css`.
+- Chose: Motion only where it means something: each screen settles in once as it opens (fade-up), menus and pop-overs grow from where they opened (pop-in), sheets slide up, buttons press in. No hover zooms. All of it stops under "reduce motion".
+- Over: The dark navy sidebar, the blue and teal wash behind pages, gradient bars under titles and tinted figure cards.
+- Why: The owner asked for the whole app in a white theme with better colours and animations. The sign-in page keeps its dark showcase panel on desktop, matching the owner's reference.
+
+## [2026-12-07] Dashboard as analytics, built from one activity read
+- Chose: `getActivity()` in `src/lib/data/index.ts` lists every godown bill, lorry bill, purchase, lorry purchase, receipt, payment and expense; the dashboard filters it in the browser by the shared date filter (Today by default), so figures, chart and list always agree.
+- Chose: CSS keyframes for the sign-in page motion (turning spirographs, staggered entrance) over adding GSAP: no new dependency, and nothing can stay hidden if animation pauses.
+- Why: The owner asked for a structured analytics dashboard showing everything that happened, and a different animation on the sign-in page.
+
+## [2026-12-07] One list of who we sell to
+- Chose: `buyerKinds` / `isBuyer()` in `src/lib/party-kinds.ts` (customer, sub-dealer, contractor, builder); every picker, receipt, order, quotation and ageing filter uses it instead of listing kinds.
+- Chose: firm details in messages and on the sign-in page are read from the records, never written in the code (the repository is public).
+- Why: The owner asked for Contractor and Builder parties that show up when selling, and for no hardcoded data.
+
+## [2026-12-07] Customer portal with its own session
+- Chose: a separate signed cookie (`ska-customer`, `src/lib/customer-session.ts`) holding only the party id, 30 days long; proxy.ts keeps /portal for it and sends a customer who opens a staff page back to /portal. A staff session never opens the portal and the other way round.
+- Chose: first PIN = the party's mobile number (the owner's request), then a popup that cannot be closed until they set their own 6-digit PIN; PINs are scrypt hashes in `customer-pins.json`, wrong tries limited to 8 per number per 15 minutes.
+- Why: the owner wanted parties to see their own account, signing in like staff do but on a separate page.
+
+## [2026-12-08] Suspense loads take the stock when loaded
+- Chose: a load's goods leave the godown when it is saved (stock movements of kind "suspense"); billing it counts them back and the bill takes what was actually sold, so a bill may sell less or more than was loaded. Cancelling puts the stock back. Billing reuses New sale (`?load=<id>`, `suspenseLoadId` on the sale), so prices, discount, approval and bill numbers work as for any bill.
+- Why: the owner wanted a cart-like load on a vehicle, picked later in sales and given to whoever takes it; the godown stock should show what is really still in the godown.

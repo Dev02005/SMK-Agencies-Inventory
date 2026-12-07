@@ -7,18 +7,20 @@ import { connection } from "next/server";
 import { cache } from "react";
 import { requireSession } from "@/lib/auth";
 import { todayISO } from "@/lib/format";
-import { billName } from "@/lib/labels";
-import { checkCredit, toMT } from "@/lib/sales";
+import { billName, expenseHeadLabels } from "@/lib/labels";
+import { checkCredit } from "@/lib/sales";
 import * as base from "./sample";
 import * as base2 from "./sample-phase2";
 import * as base3 from "./sample-phase3";
 import * as base4 from "./sample-phase4";
 import { loadFirms } from "./firms";
-import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale } from "./local-data";
+import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
 import { loadFleet } from "./sample-fleet";
 import * as phase5 from "./sample-phase5";
 import { saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashHolder, Chit, Expense, Godown, LedgerEntry, Lorry, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Sale, SaleLine, SaleStatus, StockMovement, StockSource, TransportMode } from "./types";
+import type { Ageing, BankEntry, CashHolder, Chit, Expense, Godown, LedgerEntry, Lorry, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Sale, SaleLine, SaleStatus, StockMovement, StockSource, TransportMode, VehicleLoad } from "./types";
+import { mobileOf } from "@/lib/mobile";
+import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
 export type * from "./types";
 
@@ -255,6 +257,12 @@ export async function getProfilePhoto(id: string): Promise<string | undefined> {
 export async function getProfiles() {
   await live();
   return base.profiles;
+}
+
+/** The owner's name as saved in Settings › Users, for the sign-in page and messages ("" if none is set). */
+export async function getOwnerName() {
+  await live();
+  return base.profiles.find((p) => p.role === "owner" && p.active)?.fullName ?? "";
 }
 
 export async function getProfile(id: string | undefined) {
@@ -521,7 +529,7 @@ export async function getParties(): Promise<PartyWithBalance[]> {
 }
 
 /** Adds a customer or sub-dealer (New sale › New customer); they can be billed straight away. No credit until the owner sets a limit. */
-export async function addCustomer(input: { name: string; mobile: string; place: string; kind: "customer" | "sub_dealer" }): Promise<PartyWithBalance> {
+export async function addCustomer(input: { name: string; mobile: string; place: string; kind: BuyerKind }): Promise<PartyWithBalance> {
   return addParty({ name: input.name, kind: input.kind, place: input.place || undefined, mobile: input.mobile, creditLimit: null, openingBalance: 0 });
 }
 
@@ -542,6 +550,36 @@ export async function getParty(id: string): Promise<PartyWithBalance | undefined
   await live();
   const party = sample.parties.find((p) => p.id === id);
   return party && withBalance(party);
+}
+
+// ── Customer portal (only ever one party's own account) ────────────────────────────────────────────────────
+
+/** The party we sell to (customer, sub-dealer, contractor or builder) with this mobile number, for portal sign-in. */
+export async function findBuyerByMobile(mobile: string): Promise<Party | undefined> {
+  await live();
+  const wanted = mobileOf(mobile);
+  if (wanted.length !== 10) return undefined;
+  return sample.parties.find((p) => isBuyer(p.kind) && mobileOf(p.mobile ?? "") === wanted);
+}
+
+/**
+ * Everything a signed-in party sees in the portal: their balance, ageing and statement (bills from the godown and off
+ * lorries, payments). Sample bills are never in it, and the links to staff pages are left out.
+ */
+export async function getCustomerAccount(partyId: string) {
+  await live();
+  const party = sample.parties.find((p) => p.id === partyId && isBuyer(p.kind));
+  if (!party) return undefined;
+  const ledger: LedgerEntry[] = ledgerFor(partyId).map((e) => ({
+    date: e.date,
+    kind: e.kind,
+    ref: e.ref,
+    narration: e.narration,
+    debit: e.debit,
+    credit: e.credit,
+    balance: e.balance,
+  }));
+  return { party: withBalance(party), ledger, ageing: ageingFor(partyId) };
 }
 
 export async function getPartyLedger(id: string) {
@@ -630,6 +668,8 @@ export type AddSaleInput = {
   remarks?: string;
   status: SaleStatus;
   lines: SaleLine[];
+  /** Billing a suspense load: its id. The load is marked billed and its stock is counted back before the bill takes it. */
+  suspenseLoadId?: string;
 };
 
 export type ApproveSaleInput = {
@@ -649,14 +689,40 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
     }
     const id = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
+    // From a suspense load: only one still waiting for a buyer, and only by the owner (who loads them).
+    const load = input.suspenseLoadId ? localVehicleLoads().find((l) => l.id === input.suspenseLoadId) : undefined;
+    if (input.suspenseLoadId) {
+      if (!load) throw new Error("That suspense load wasn't found.");
+      if (load.assigned) throw new Error(`Suspense load #${load.loadNo} has already been billed.`);
+      if (load.cancelled) throw new Error(`Suspense load #${load.loadNo} was cancelled.`);
+      if (user?.role !== "owner") throw new Error("Only the owner can bill a suspense load.");
+    }
+
     const sale: Sale = {
       ...input,
       id,
+      vehicleNo: input.vehicleNo ?? load?.vehicleNo,
       billNo: input.status === "saved" ? (billNo ?? nextBillNumberNow()) : undefined,
       createdBy: user?.id ?? "u-office",
     };
 
     saveLocalSale(sale);
+
+    if (load) {
+      // The load's stock left the godown when it was loaded: count it back, then the bill takes what was sold.
+      saveLocalStockMovements(
+        load.lines.map((l, i) => ({
+          id: `sm-load-${load.id}-back-${Date.now()}-${i}`,
+          date: sale.receivedDate || sale.billDate,
+          godownId: load.godownId,
+          productId: l.productId,
+          qty: Math.abs(l.qty),
+          kind: "suspense" as const,
+          ref: `Suspense load #${load.loadNo} billed`,
+        })),
+      );
+      saveLocalVehicleLoad({ ...load, assigned: { partyId: sale.partyId, saleId: sale.id, date: sale.billDate } });
+    }
 
     // If billed from a godown, deduct inventory via stock movement
     if (sale.godownId && sale.lines?.length) {
@@ -829,6 +895,75 @@ export async function addQuotation(input: Omit<Quotation, "id">): Promise<Quotat
     saveLocalQuotation(quotation);
     return quotation;
   });
+}
+
+/** Quotations written in the app can be changed; the kept samples can't. */
+export async function isOwnQuotation(id: string) {
+  await live();
+  return localQuotations().some((q) => q.id === id);
+}
+
+/** What the form sends: everything but the id and the sending history. */
+export type QuotationInput = Omit<Quotation, "id" | "whatsappSentAt" | "portalSharedAt">;
+
+export async function updateQuotation(id: string, input: QuotationInput): Promise<Quotation> {
+  return saving(() => {
+    const old = localQuotations().find((q) => q.id === id);
+    if (!old) throw new Error("This quotation can't be changed.");
+    // Keeps its number, how far it got (sent stays sent) and where it was sent.
+    return saveLocalQuotation({
+      ...input,
+      id,
+      quoteNo: old.quoteNo,
+      status: old.status === "draft" ? input.status : old.status,
+      whatsappSentAt: old.whatsappSentAt,
+      portalSharedAt: old.portalSharedAt,
+    });
+  });
+}
+
+/** The party a quotation belongs to: the one picked on the form, or else the buyer with its contact number. */
+async function quotationParty(q: Quotation) {
+  const picked = q.partyId ? sample.parties.find((p) => p.id === q.partyId && isBuyer(p.kind)) : undefined;
+  return picked ?? (q.contact ? await findBuyerByMobile(q.contact) : undefined);
+}
+
+export async function markQuotationSentOnWhatsApp(id: string): Promise<Quotation> {
+  return saving(() => {
+    const q = localQuotations().find((x) => x.id === id);
+    if (!q) throw new Error("This quotation can't be changed.");
+    return saveLocalQuotation({ ...q, status: q.status === "draft" ? "sent" : q.status, whatsappSentAt: new Date().toISOString() });
+  });
+}
+
+/** Puts the quotation in (or takes it out of) the client's portal account, where they can open and download it. */
+export async function setQuotationInPortal(id: string, show: boolean): Promise<Quotation> {
+  await live();
+  const q = localQuotations().find((x) => x.id === id);
+  if (!q) throw new Error("This quotation can't be changed.");
+  const party = show ? await quotationParty(q) : undefined;
+  if (show && !party) {
+    throw new Error("This client has no account. Pick them from Existing party (with a mobile number) on the quotation first.");
+  }
+  return saving(() => {
+    // Read again inside the save, in case it changed on another server meanwhile.
+    const now = localQuotations().find((x) => x.id === id);
+    if (!now) throw new Error("This quotation can't be changed.");
+    return saveLocalQuotation({
+      ...now,
+      partyId: party?.id ?? now.partyId,
+      status: show && now.status === "draft" ? "sent" : now.status,
+      portalSharedAt: show ? new Date().toISOString() : undefined,
+    });
+  });
+}
+
+/** Portal: the quotations put in this party's account, newest first. */
+export async function getCustomerQuotations(partyId: string): Promise<Quotation[]> {
+  await live();
+  return localQuotations()
+    .filter((q) => q.partyId === partyId && q.portalSharedAt)
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /** Standard terms printed on every new quotation; editable per quotation. */
@@ -1035,42 +1170,27 @@ export async function getStockMovements() {
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
+/** The dashboard's "right now" figures and the sales waiting for approval; notifications also read the personal dues. */
 export async function getDashboard() {
   await live();
-  const today = sample.SAMPLE_TODAY;
-  const allSales = [...localSales(), ...sample.sales];
-  const todays = allSales.filter((s) => s.billDate === today && s.status === "saved");
-  const lineQty = (category: "cement" | "steel") =>
-    todays
-      .flatMap((s) => s.lines)
-      .filter((l) => sample.products.find((p) => p.id === l.productId)?.category === category)
-      .reduce((sum, l) => sum + l.qty, 0);
-
   const parties = await getParties();
   const customers = parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner");
 
-  const pending = allSales.filter((s) => s.status === "pending_approval");
+  const pending = [...localSales(), ...sample.sales].filter((s) => s.status === "pending_approval");
   const approvals = pending.map((s) => {
-    const party = parties.find((p) => p.id === s.partyId)!;
-    const credit = checkCredit(party.creditLimit, party.balance, s.total);
+    const party = parties.find((p) => p.id === s.partyId);
+    const credit = party && checkCredit(party.creditLimit, party.balance, s.total);
     return {
       id: s.id,
-      title: `${party.name} · ${billName(s)}`,
+      title: `${party?.name ?? "Customer"} · ${billName(s)}`,
       detail: credit?.overLimit ? `Over credit limit by ₹${credit.over.toLocaleString("en-IN")}` : "Staff sale: add the bill no. and prices, then approve",
       href: `/sales/${s.id}`,
     };
   });
 
-  const cashWithStaff = (await getCashSummary())
-    .filter((h) => h.role === "field")
-    .map((h) => ({
-      id: h.holder,
-      name: h.name,
-      amount: h.closing,
-      collectedToday: h.collections,
-      handedOver: phase2.handovers.some((x) => x.date === today && x.from === h.holder && x.to === phase2.OFFICE),
-    }));
+  const cashWithStaff = (await getCashSummary()).filter((h) => h.role === "field").map((h) => ({ id: h.holder, name: h.name, amount: h.closing }));
 
+  // The owner's personal dues in the next week, for notifications.
   const upcoming = [
     ...(await getPolicies()).filter((p) => p.daysLeft >= 0 && p.daysLeft <= 7).map((p) => ({ id: p.id, title: `${p.title} insurance`, when: inDays(p.daysLeft), href: "/personal/insurance" })),
     ...(await getChits()).filter((c) => c.daysToDue >= 0 && c.daysToDue <= 7).map((c) => ({ id: c.id, title: "Chit instalment", when: inDays(c.daysToDue), href: "/personal/chits" })),
@@ -1078,14 +1198,6 @@ export async function getDashboard() {
   ];
 
   return {
-    date: today,
-    sales: {
-      amount: todays.reduce((s, x) => s + x.total, 0),
-      cementBags: lineQty("cement"),
-      steelMT: toMT(lineQty("steel"), "kg"),
-      bills: todays.length,
-    },
-    collected: sample.receipts.filter((r) => r.date === today).reduce((s, r) => s + r.amount, 0),
     outstanding: customers.reduce((s, p) => s + Math.max(p.balance, 0), 0),
     overdue30: customers.reduce((s, p) => s + p.overdue30, 0),
     approvals,
@@ -1096,6 +1208,61 @@ export async function getDashboard() {
 
 function inDays(days: number) {
   return days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`;
+}
+
+export type ActivityKind = "sale" | "lorry_sale" | "purchase" | "lorry_purchase" | "receipt" | "payment" | "expense";
+
+/** One thing that happened in the business, for the dashboard. */
+export type Activity = {
+  id: string;
+  date: string;
+  kind: ActivityKind;
+  title: string;
+  detail?: string;
+  amount: number;
+  /** "in": a sale or money received; "out": a purchase, a payment or an expense. */
+  flow: "in" | "out";
+  href: string;
+  /** A sale still waiting for the owner's prices and approval. */
+  pending?: boolean;
+  /** A kept sample record (tagged Sample on screen). */
+  sample?: boolean;
+};
+
+/**
+ * Everything that happened in the business, newest first: godown bills, bills from company lorries, godown and
+ * lorry purchases, money received and paid, and expenses. Cancelled sales are left out. Lorries are the owner's
+ * alone (getLorries gives nobody else any).
+ */
+export async function getActivity(): Promise<Activity[]> {
+  await live();
+  const [sales, purchases, receipts, payments, expenses, lorries] = await Promise.all([getSales(), getPurchases(), getReceipts(), getPayments(), getExpenses(), getLorries()]);
+  const items: Activity[] = [];
+  for (const s of sales) {
+    if (s.status === "cancelled") continue;
+    const pending = s.status === "pending_approval";
+    items.push({ id: `sale-${s.id}`, date: s.billDate, kind: "sale", title: pending ? "Sale waiting for approval" : `Bill #${s.billNo}`, detail: s.partyName, amount: s.total, flow: "in", href: `/sales/${s.id}`, pending, sample: s.demo });
+  }
+  for (const l of lorries) {
+    items.push({ id: `lorry-${l.id}`, date: l.invoiceDate, kind: "lorry_purchase", title: `Lorry ${l.lorryNo}`, detail: l.companyName, amount: l.invoiceValue ?? 0, flow: "out", href: `/sales/lorries/${l.id}`, sample: l.sample });
+    (l.sale?.bills ?? []).forEach((b, i) => {
+      const buyer = (b.partyId && sample.parties.find((p) => p.id === b.partyId)?.name) || b.soldTo || b.cashName;
+      items.push({ id: `lorry-${l.id}-bill-${i}`, date: b.date ?? l.sale!.updatedOn, kind: "lorry_sale", title: `Bill #${b.billNo}`, detail: [buyer, `from lorry ${l.lorryNo}`].filter(Boolean).join(", "), amount: b.amount, flow: "in", href: `/sales/lorries/${l.id}`, sample: l.sample });
+    });
+  }
+  for (const p of purchases) {
+    items.push({ id: `purchase-${p.id}`, date: p.invoiceDate, kind: "purchase", title: `Purchase #${p.purchaseNo}`, detail: p.companyName, amount: p.total, flow: "out", href: `/purchases/${p.id}`, sample: p.demo });
+  }
+  for (const r of receipts) {
+    items.push({ id: `receipt-${r.id}`, date: r.date, kind: "receipt", title: `Receipt #${r.receiptNo}`, detail: `${r.partyName}, ${r.mode.toUpperCase()}`, amount: r.amount, flow: "in", href: `/parties/${r.partyId}` });
+  }
+  for (const p of payments) {
+    items.push({ id: `payment-${p.id}`, date: p.date, kind: "payment", title: `Payment #${p.paymentNo}`, detail: `${p.partyName}, ${p.mode.toUpperCase()}`, amount: p.amount, flow: "out", href: `/parties/${p.partyId}` });
+  }
+  for (const e of expenses) {
+    items.push({ id: `expense-${e.id}`, date: e.date, kind: "expense", title: e.description || expenseHeadLabels[e.head], detail: `${expenseHeadLabels[e.head]}, ${e.paidFromLabel}`, amount: e.amount, flow: "out", href: "/money/expenses" });
+  }
+  return items.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 // ── Staff cash ───────────────────────────────────────────────────────────────
@@ -1301,7 +1468,7 @@ export async function getCommitment(id: string) {
 
 export async function getAgeingReport() {
   await live();
-  const parties = (await getParties()).filter((p) => p.kind === "customer" || p.kind === "sub_dealer");
+  const parties = (await getParties()).filter((p) => isBuyer(p.kind));
   return parties
     .map((p) => {
       const ageing = ageingFor(p.id);
@@ -1829,6 +1996,90 @@ export async function getSuspenseLoads() {
       assignedParty: s.assigned ? partyName(s.assigned.partyId) : undefined,
     }))
     .sort((a, b) => Number(Boolean(a.assigned)) - Number(Boolean(b.assigned)) || b.date.localeCompare(a.date));
+}
+
+// ── Sales › Suspense loads (the owner's; saved in suspense-loads.json) ──────
+
+export type VehicleLoadView = VehicleLoad & {
+  godownName: string;
+  items: { productId: string; qty: number; name: string; unit: string }[];
+  partyName?: string;
+};
+
+function loadView(l: VehicleLoad): VehicleLoadView {
+  return {
+    ...l,
+    godownName: godownName(l.godownId),
+    items: l.lines.map((x) => {
+      const p = sample.products.find((pr) => pr.id === x.productId);
+      return { ...x, name: p?.name ?? x.productId, unit: p?.unit ?? "bag" };
+    }),
+    partyName: l.assigned ? partyName(l.assigned.partyId) : undefined,
+  };
+}
+
+/** Waiting for a buyer first, then billed and cancelled ones; newest first within each. Owner only. */
+export async function getVehicleLoads(): Promise<VehicleLoadView[]> {
+  await live();
+  if ((await getCurrentUser()).role !== "owner") return [];
+  const waiting = (l: VehicleLoad) => (l.assigned || l.cancelled ? 1 : 0);
+  return [...localVehicleLoads()].sort((a, b) => waiting(a) - waiting(b) || b.date.localeCompare(a.date) || b.loadNo - a.loadNo).map(loadView);
+}
+
+export async function getVehicleLoad(id: string): Promise<VehicleLoadView | undefined> {
+  await live();
+  if ((await getCurrentUser()).role !== "owner") return undefined;
+  const load = localVehicleLoads().find((l) => l.id === id);
+  return load && loadView(load);
+}
+
+export type AddVehicleLoadInput = Pick<VehicleLoad, "date" | "godownId" | "vehicleId" | "vehicleNo" | "rented" | "driver" | "lines" | "note">;
+
+/** Loads the goods: the load is saved and its stock leaves the godown. */
+export async function addVehicleLoad(input: AddVehicleLoadInput): Promise<VehicleLoad> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can load a suspense load.");
+  return saving(() => {
+    const loadNo = Math.max(0, ...localVehicleLoads().map((l) => l.loadNo)) + 1;
+    const load: VehicleLoad = { ...input, id: `load-${Date.now().toString(36)}`, loadNo, createdBy: user.id };
+    saveLocalVehicleLoad(load);
+    saveLocalStockMovements(
+      load.lines.map((l, i) => ({
+        id: `sm-load-${load.id}-out-${i}`,
+        date: load.date,
+        godownId: load.godownId,
+        productId: l.productId,
+        qty: -Math.abs(l.qty),
+        kind: "suspense" as const,
+        ref: `Suspense load #${loadNo} (${load.vehicleNo})`,
+      })),
+    );
+    return load;
+  });
+}
+
+/** Cancels a load still waiting for a buyer: its stock goes back to the godown. */
+export async function cancelVehicleLoad(id: string, date: string): Promise<VehicleLoad> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can cancel a suspense load.");
+  return saving(() => {
+    const load = localVehicleLoads().find((l) => l.id === id);
+    if (!load) throw new Error("That suspense load wasn't found.");
+    if (load.assigned) throw new Error(`Suspense load #${load.loadNo} has already been billed.`);
+    if (load.cancelled) return load;
+    saveLocalStockMovements(
+      load.lines.map((l, i) => ({
+        id: `sm-load-${load.id}-cancel-${i}`,
+        date,
+        godownId: load.godownId,
+        productId: l.productId,
+        qty: Math.abs(l.qty),
+        kind: "suspense" as const,
+        ref: `Suspense load #${load.loadNo} cancelled`,
+      })),
+    );
+    return saveLocalVehicleLoad({ ...load, cancelled: { date } });
+  });
 }
 
 // ── Fleet ────────────────────────────────────────────────────────────────────

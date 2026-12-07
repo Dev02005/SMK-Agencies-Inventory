@@ -45,12 +45,10 @@ export function SectionCard({
         <div className="mb-3 flex items-center justify-between gap-3">
           {title && (
             <h2 className="flex items-center gap-3 text-[17px] font-semibold tracking-[-0.3px] text-ink">
-              {Icon ? (
+              {Icon && (
                 <span className={cn("grid h-9 w-9 place-items-center rounded-xl shrink-0", iconToneStyles[iconTone])}>
                   <Icon size={17} strokeWidth={2.2} aria-hidden />
                 </span>
-              ) : (
-                <span className="block h-[18px] w-1 shrink-0 rounded-full bg-[linear-gradient(180deg,var(--accent),var(--teal))]" />
               )}
               {title}
             </h2>
@@ -78,7 +76,10 @@ export function StatCard({
 }) {
   return (
     <section data-tone={tone} className={cn("surface stat-card min-w-0 p-3.5 md:p-5", className)}>
-      <h2 className="truncate text-[12px] font-medium text-[color:var(--stat)] md:text-[13px]">{label}</h2>
+      <h2 className="flex items-center gap-1.5 truncate text-[12px] font-medium text-ink-secondary md:text-[13px]">
+        <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[color:var(--stat)]" />
+        {label}
+      </h2>
       <p
         className={cn(
           "mt-1.5 truncate text-[15px] font-semibold tabular-nums tracking-[-0.2px] md:text-[22px]",

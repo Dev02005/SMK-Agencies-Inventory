@@ -46,7 +46,26 @@ function typed(text: string, kind: ExportKind): ExportValue {
   return text;
 }
 
-const textOf = (el: Element) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
+/** Controls in a cell (Delete, Edit, menus and their dialogs) are not part of the data, so a file leaves them out. */
+const NOT_DATA = "button, input, select, textarea, svg, dialog, [role=dialog], [data-export-skip]";
+
+/** A cell's words as shown, without its controls, and with tags ("Sample", "Waiting") kept apart from the name. */
+function textOf(el: Element) {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      parts.push(node.textContent ?? "");
+      return;
+    }
+    if (!(node instanceof Element) || node.matches(NOT_DATA)) return;
+    const tag = node.hasAttribute("data-chip");
+    if (tag) parts.push(" ");
+    node.childNodes.forEach(walk);
+    if (tag) parts.push(" ");
+  };
+  walk(el);
+  return parts.join("").replace(/\s+/g, " ").trim();
+}
 
 /** A row's cells, with a cell spanning several columns followed by blanks so columns stay lined up. */
 function cellsOf(row: HTMLTableRowElement) {
@@ -79,7 +98,8 @@ function readTable(table: HTMLTableElement): TableData {
   const foot = table.tFoot ? [...table.tFoot.rows].map(cellsOf) : [];
   const width = Math.max(head ? cellsOf(head).length : 0, ...body.map((r) => r.length), 0);
   const labels = head ? cellsOf(head) : [];
-  const keep = Array.from({ length: width }, (_, i) => i).filter((i) => labels[i] || body.some((r) => r[i]) || foot.some((r) => r[i]));
+  // Only columns with something in them: an empty Status column or a column of buttons is left out.
+  const keep = Array.from({ length: width }, (_, i) => i).filter((i) => body.some((r) => r[i]) || foot.some((r) => r[i]));
   const kinds = keep.map((i) => kindOf(body.map((r) => r[i] ?? "").filter(Boolean)));
   const pick = (row: string[]) => keep.map((i, k) => typed(row[i] ?? "", kinds[k]));
   return {
@@ -88,6 +108,26 @@ function readTable(table: HTMLTableElement): TableData {
     rows: body.map(pick),
     totals: foot.map(pick),
   };
+}
+
+/**
+ * The filters picked on the page besides the dates ("Status: Waiting", "Search “ravi”"), so a file says exactly
+ * which rows it holds. A filter left on its first choice ("All", "Any status") is not mentioned.
+ */
+export function filtersOnPage(): string[] {
+  const main = document.getElementById("main") ?? document.body;
+  const chips = [...main.querySelectorAll<HTMLElement>("[role=radiogroup][data-filter]")].flatMap((group) => {
+    const options = [...group.querySelectorAll<HTMLElement>("[role=radio]")];
+    const picked = options.find((o) => o.getAttribute("aria-checked") === "true");
+    if (!picked || picked === options[0]) return [];
+    const label = picked.dataset.filterLabel ?? textOf(picked);
+    const name = group.getAttribute("aria-label");
+    return [name ? `${name}: ${label}` : label];
+  });
+  const searches = [...main.querySelectorAll<HTMLInputElement>("input[type=search]")]
+    .filter((i) => !i.closest("[data-export-skip]") && i.value.trim())
+    .map((i) => `Search “${i.value.trim()}”`);
+  return [...chips, ...searches];
 }
 
 /** Every table on the page as it is shown now (filters applied), including columns hidden on small screens. */

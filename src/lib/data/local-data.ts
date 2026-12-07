@@ -1,7 +1,7 @@
 import "server-only";
 import { mobileOf } from "@/lib/mobile";
 import { readRecord, writeRecord } from "./store";
-import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StockMovement, VehicleKind } from "./types";
+import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StockMovement, VehicleKind, VehicleLoad } from "./types";
 
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
@@ -426,7 +426,7 @@ export function addLocalPersonalBank(account: Omit<BankAccount, "id" | "scope" |
 
 // ── Parties added in the app (Parties › New party, New sale › New customer): local-data/customers.json ────────────
 
-const addedKinds: Party["kind"][] = ["customer", "sub_dealer", "company", "lorry_owner"];
+const addedKinds: Party["kind"][] = ["customer", "sub_dealer", "contractor", "builder", "company", "lorry_owner"];
 
 function isCustomer(c: unknown): c is Party {
   const x = c as Partial<Party> | null;
@@ -656,6 +656,16 @@ export function saveLocalQuotation(quotation: Quotation): Quotation {
   else quotations.unshift(quotation);
   writeQuotations();
   return quotation;
+}
+
+let vehicleLoads: VehicleLoad[] = [];
+export const localVehicleLoads = () => vehicleLoads;
+export function saveLocalVehicleLoad(load: VehicleLoad): VehicleLoad {
+  const at = vehicleLoads.findIndex((l) => l.id === load.id);
+  if (at >= 0) vehicleLoads[at] = load;
+  else vehicleLoads.unshift(load);
+  writeRecord("suspense-loads.json", { about: "Suspense loads: goods on a vehicle before the buyer is known (Sales › Suspense loads).", loads: vehicleLoads });
+  return load;
 }
 
 let orders: Order[] = [];
@@ -1029,6 +1039,7 @@ export function loadLocal() {
   expenses = (listIn("expenses.json", "expenses") as Expense[]).filter((e) => e && isText(e.id));
   quotations = (listIn("quotations.json", "quotations") as Quotation[]).filter((q) => q && isText(q.id));
   orders = (listIn("orders.json", "orders") as Order[]).filter((o) => o && isText(o.id));
+  vehicleLoads = (listIn("suspense-loads.json", "loads") as VehicleLoad[]).filter((l) => l && isText(l.id) && Array.isArray(l.lines));
 }
 
 loadLocal();

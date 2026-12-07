@@ -70,7 +70,7 @@ export function AppShell({
         <SidebarForPath role={role} firmName={firmName} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
       </Suspense>
       <div className={cn("transition-all duration-200 print:pl-0", sidebarCollapsed ? "md:pl-[72px]" : "md:pl-[72px] lg:pl-64")}>
-        <Suspense fallback={<div className="frosted sticky top-0 z-30 h-14 border-b border-black/[0.05] pt-[env(safe-area-inset-top)] print:hidden" />}>
+        <Suspense fallback={<div className="frosted sticky top-0 z-30 h-14 border-b border-hairline pt-[env(safe-area-inset-top)] print:hidden" />}>
           <TopBarFor
             people={people}
             role={role}

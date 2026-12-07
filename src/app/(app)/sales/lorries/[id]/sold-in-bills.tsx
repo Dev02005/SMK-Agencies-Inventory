@@ -17,6 +17,7 @@ import { checkCredit, unitLabel } from "@/lib/sales";
 import { partyOptions } from "@/lib/party-options";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { NewCustomer } from "@/app/(app)/sales/new/new-customer";
+import { partyKindLabels } from "@/lib/labels";
 
 /**
  * One sale bill from the lorry, as typed: its date, who bought, how much of each item and the bill's amount.
@@ -305,7 +306,7 @@ export function SoldInBills({
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-ink text-[14.5px]">{party.name}</span>
                         <Chip tone={party.kind === "sub_dealer" ? "accent" : "neutral"} className="text-[11px] h-5 px-2">
-                          {party.kind === "sub_dealer" ? "Sub-dealer" : "Customer"}
+                          {partyKindLabels[party.kind] ?? "Customer"}
                         </Chip>
                       </div>
                       <Link

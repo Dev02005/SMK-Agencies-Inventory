@@ -7,7 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import { resolveDateFilter, type DatePreset } from "@/lib/date-filter";
 import { asFile, copyPicture, downloadFile, shareFile, type FileKind } from "@/lib/export/save";
-import { fileNameFor, tablesOnPage, type ExportDoc, type TableData } from "@/lib/export/table";
+import { fileNameFor, filtersOnPage, tablesOnPage, type ExportDoc, type TableData } from "@/lib/export/table";
 import { formatDate, todayISO } from "@/lib/format";
 
 type Props = {
@@ -89,7 +89,9 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
     const shownDates = dated
       ? resolveDateFilter(new URLSearchParams(window.location.search), today, Array.isArray(dated) ? dated : undefined).label
       : `As of ${formatDate(today)}`;
-    return { firmName: document.getElementById("main")?.dataset.firm || "SKA", title, subtitle: subtitle ?? shownDates, tables: found };
+    // The subtitle names every choice behind these rows: the dates and any other filter picked on the page.
+    const picked = [subtitle ?? shownDates, ...filtersOnPage()].join(", ");
+    return { firmName: document.getElementById("main")?.dataset.firm || "SKA", title, subtitle: picked, tables: found };
   }
 
   async function makeFile(kind: FileKind): Promise<Made | null> {
@@ -264,7 +266,7 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
 
 function MenuPanel({ alignRight, children }: { alignRight: boolean; children: ReactNode }) {
   return (
-    <div role="menu" className={cn("surface animate-fade-up absolute top-12 z-40 w-72 p-2 shadow-raised", alignRight ? "right-0" : "left-0")}>
+    <div role="menu" className={cn("surface animate-pop-in absolute top-12 z-40 w-72 p-2 shadow-raised", alignRight ? "right-0" : "left-0")}>
       {children}
     </div>
   );

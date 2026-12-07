@@ -39,13 +39,13 @@ export function WhatsAppCenter({
   const [pending, startTransition] = useTransition();
 
   // Test sender state
-  const [testMobile, setTestMobile] = useState("9441117278");
+  const [testMobile, setTestMobile] = useState("");
   const [testKind, setTestKind] = useState<"receipt" | "reminder" | "summary">("receipt");
   const [lastWaLink, setLastWaLink] = useState<string | null>(null);
 
   // Simulator state
   const [simQuery, setSimQuery] = useState("1");
-  const [simSenderPhone, setSimSenderPhone] = useState("9441117278");
+  const [simSenderPhone, setSimSenderPhone] = useState("");
   const [simReply, setSimReply] = useState<string | null>(null);
 
   // Copy helper
@@ -216,7 +216,7 @@ export function WhatsAppCenter({
                   Secret Staff &amp; Owner Keywords
                 </p>
                 <p className="text-ink-secondary">
-                  When <strong>Kamesh Potnuru</strong> or staff message the bot:
+                  When the owner or staff message the bot:
                 </p>
                 <ul className="list-disc list-inside text-[12.5px] text-ink space-y-1 font-mono">
                   <li><strong className="font-sans text-accent">today</strong> → Today&apos;s sales &amp; cash collections summary</li>
@@ -244,7 +244,7 @@ export function WhatsAppCenter({
                     id="sim-sender"
                     value={simSenderPhone}
                     onChange={(e) => setSimSenderPhone(e.target.value)}
-                    placeholder="9441117278"
+                    placeholder="10-digit mobile number"
                     className={inputClass}
                   />
                 </Field>
@@ -373,7 +373,7 @@ export function WhatsAppCenter({
                   <div>
                     <p className="text-[14px] font-semibold text-ink">Daily Summary to Proprietor</p>
                     <p className="text-[12.5px] text-ink-secondary">
-                      Send evening business sales &amp; collection summary to Kamesh Potnuru
+                      Send the evening sales &amp; collection summary to the owner
                     </p>
                   </div>
                   <input

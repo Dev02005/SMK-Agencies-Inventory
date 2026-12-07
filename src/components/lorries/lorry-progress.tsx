@@ -4,6 +4,7 @@ import { cn } from "@/lib/cn";
 import { formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
+import { partyKindLabels } from "@/lib/labels";
 
 export type SoldBill = {
   date?: string;
@@ -99,7 +100,7 @@ export function LorryProgress({
                       )}
                       {party?.kind && (
                         <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
-                          {party.kind === "sub_dealer" ? "Sub-dealer" : "Customer"}
+                          {partyKindLabels[party.kind] ?? "Customer"}
                         </span>
                       )}
                       {party && party.outstanding > 0 && (

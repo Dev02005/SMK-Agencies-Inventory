@@ -8,6 +8,7 @@ export async function createSaleAction(input: AddSaleInput) {
     const sale = await addSale(input);
     revalidatePath("/sales");
     revalidatePath("/sales/new");
+    revalidatePath("/sales/suspense");
     revalidatePath("/sales", "layout");
     revalidatePath("/stock");
     revalidatePath("/dashboard");

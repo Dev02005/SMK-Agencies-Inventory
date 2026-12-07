@@ -4,6 +4,13 @@ import { mobileOf } from "@/lib/mobile";
 import { isCode } from "@/lib/password-rules";
 import { checkPassword } from "@/lib/passwords";
 
+/** Other numbers the owner signs in with: OWNER_ALT_MOBILES, comma-separated, 10 digits each. */
+const ownerAltMobiles = () =>
+  (process.env.OWNER_ALT_MOBILES ?? "")
+    .split(",")
+    .map((m) => mobileOf(m))
+    .filter((m) => m.length === 10);
+
 /** The person a login ID belongs to: their mobile number (with or without +91) or their email. */
 async function personFor(loginId: string) {
   const id = loginId.trim();
@@ -17,8 +24,8 @@ async function personFor(loginId: string) {
       if (email) return p.email?.toLowerCase() === email;
       if (mobile && mobile.length === 10) {
         if (mobileOf(p.mobile) === mobile) return true;
-        // Kamesh Potnuru matches primary 9441117278 and secondary 9963684551
-        if ((p.id === "u-kamesh" || p.role === "owner") && (mobile === "9963684551" || mobile === "9441117278")) return true;
+        // The owner may also sign in with other numbers kept in OWNER_ALT_MOBILES (.env.local; never in the code).
+        if (p.role === "owner" && ownerAltMobiles().includes(mobile)) return true;
       }
       // Flexible matching for names and usernames
       const pName = p.fullName.toLowerCase();
