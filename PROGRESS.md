@@ -64,6 +64,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-08] Quick notes: reminders (date and time, with In 1 hour / This evening / Tomorrow 9 am picks), tick-off done, All / Reminders / Done views. A reminder toasts when it comes due while the app is open (or once on return within a day) and shows in the bell until ticked off.
 - [2026-12-08] Bad debts removed completely (page, sidebar item, access rule, data function, type and the ledger write-off line). Nothing had been saved there.
 - [2026-12-08] Godown stock: each godown shows one tile per product with a slowly turning 3D model (CSS 3D, no images): a cement bag printed with the brand and type, a tied bundle of steel rods with its size tag, a carton for anything else. Hover pauses it; reduced motion keeps it still. Low stock tiles are tinted.
+- [2026-12-08] Orders back in the sidebar's Sales group (Sales, Orders, Quotations, Purchases), as the owner asked.
 
 ## In progress
 - Nothing open. Last session ended after the demo data commit and the AI context kit.
