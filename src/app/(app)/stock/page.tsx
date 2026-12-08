@@ -9,7 +9,7 @@ import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getMyGodowns, getProducts, getProfiles, getStockBalances, getStockMovements } from "@/lib/data";
+import { getDamagedStock, getMyGodowns, getProducts, getProfiles, getStockBalances, getStockMovements } from "@/lib/data";
 import { inDateFilter, type DatePreset } from "@/lib/date-filter";
 import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
 import { pageDateFilter } from "@/lib/page-dates";
@@ -44,8 +44,9 @@ export default function StockPage({ searchParams }: PageProps<"/stock">) {
 }
 
 async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["searchParams"] }) {
-  const [balances, godowns, products, all, dates, profiles] = await Promise.all([
+  const [balances, damagedStock, godowns, products, all, dates, profiles] = await Promise.all([
     getStockBalances(),
+    getDamagedStock(),
     getMyGodowns(),
     getProducts(),
     getStockMovements(),
@@ -55,18 +56,24 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
   const inCharge = (ids: string[] = []) => ids.map((id) => profiles.find((p) => p.id === id)?.fullName).filter(Boolean).join(", ");
   const product = (id: string) => products.find((p) => p.id === id);
   const movements = all.filter((m) => inDateFilter(m.date, dates));
+  // "Maha PPC (Damaged)" for torn and clotted bags kept apart from the good stock.
+  const itemName = (m: { productId: string; damaged?: boolean }) => {
+    const name = product(m.productId)?.name ?? "Unknown product";
+    return m.damaged ? `${name} (Damaged)` : name;
+  };
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         {godowns.map((g) => {
           const rows = balances.filter((b) => b.godownId === g.id).sort((a, b) => a.productId.localeCompare(b.productId));
+          const damagedRows = damagedStock.filter((b) => b.godownId === g.id).sort((a, b) => a.productId.localeCompare(b.productId));
           const cementMT = rows.reduce((s, r) => s + (product(r.productId)?.unit === "bag" ? toMT(r.qty, "bag") : 0), 0);
           const steelMT = rows.reduce((s, r) => s + (product(r.productId)?.unit === "kg" ? toMT(r.qty, "kg") : 0), 0);
           return (
             <SectionCard key={g.id} title={g.name} action={<span className="text-[13px] text-ink-secondary">{formatNumber(cementMT)} MT cement · {formatNumber(steelMT)} MT steel</span>}>
               <p className="-mt-2 mb-1 text-[13px] text-ink-secondary">In-charge: {inCharge(g.inCharge) || "not assigned"}</p>
-              {rows.length === 0 && <p className="py-2.5 text-[14px] text-ink-tertiary">No stock here yet.</p>}
+              {rows.length === 0 && damagedRows.length === 0 && <p className="py-2.5 text-[14px] text-ink-tertiary">No stock here yet.</p>}
               {/* One tile per product, each with its own turning 3D model: a bag for cement, rods for steel, a box for the rest. */}
               <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
                 {rows.map((r) => {
@@ -89,6 +96,18 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
                     </li>
                   );
                 })}
+                {/* Torn and clotted bags from purchases: their own tile, not billed as good stock. */}
+                {damagedRows.map((r) => {
+                  const p = product(r.productId);
+                  return (
+                    <li key={`${r.productId}-damaged`} className="relative flex flex-col items-center rounded-2xl bg-danger-soft/40 px-2 pt-1 pb-3 text-center ring-1 ring-danger/20">
+                      <Chip tone="danger" className="absolute top-2 right-2 z-10">Damaged</Chip>
+                      {p && <ProductArt product={p} size={104} />}
+                      <span className="mt-0.5 line-clamp-2 text-[14px] leading-[18px] font-medium text-ink">{itemName({ productId: r.productId, damaged: true })}</span>
+                      <span className="mt-1 text-[17px] font-semibold tracking-[-0.2px] text-danger tabular-nums">{lineQty(r.qty, p)}</span>
+                    </li>
+                  );
+                })}
               </ul>
             </SectionCard>
           );
@@ -99,12 +118,12 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
         title="Stock now"
         columns={["Godown", "Product", "Quantity", "MT"]}
         rows={godowns.flatMap((g) =>
-          balances
+          [...balances.map((b) => ({ ...b, damaged: false })), ...damagedStock.map((b) => ({ ...b, damaged: true }))]
             .filter((b) => b.godownId === g.id)
-            .sort((a, b) => a.productId.localeCompare(b.productId))
+            .sort((a, b) => a.productId.localeCompare(b.productId) || Number(a.damaged) - Number(b.damaged))
             .map((b) => {
               const p = product(b.productId);
-              return [g.name, p?.name, lineQty(b.qty, p), p && toMT(b.qty, p.unit) > 0 ? formatNumber(toMT(b.qty, p.unit), 2) : "—"];
+              return [g.name, itemName(b), lineQty(b.qty, p), p && toMT(b.qty, p.unit) > 0 ? formatNumber(toMT(b.qty, p.unit), 2) : "—"];
             }),
         )}
       />
@@ -116,13 +135,13 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
         empty="No stock moved in these dates."
         rowKey={(m) => m.id}
         mobile={(m) => ({
-          title: product(m.productId)?.name,
+          title: itemName(m),
           subtitle: `${formatShortDate(m.date)} · ${godowns.find((g) => g.id === m.godownId)?.name} · ${m.ref}`,
           value: <span className={m.qty > 0 ? "text-good" : undefined}>{m.qty > 0 ? "+" : "−"} {lineQty(Math.abs(m.qty), product(m.productId))}</span>,
         })}
         columns={[
           { key: "date", header: "Date", cell: (m) => formatDate(m.date), className: "whitespace-nowrap" },
-          { key: "product", header: "Product", cell: (m) => product(m.productId)?.name },
+          { key: "product", header: "Product", cell: (m) => itemName(m) },
           { key: "godown", header: "Godown", cell: (m) => godowns.find((g) => g.id === m.godownId)?.name, className: "text-ink-secondary" },
           { key: "ref", header: "Against", cell: (m) => m.ref, className: "text-ink-secondary" },
           {

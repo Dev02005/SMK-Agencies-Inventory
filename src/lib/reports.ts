@@ -296,16 +296,18 @@ export const reports: ReportDef[] = [
     async run(dates) {
       const [movements, godowns, products] = await Promise.all([getAllStockMovements(), getGodowns(), getProducts()]);
       const rows = godowns.flatMap((g) =>
+        // Damaged bags (torn or clotted on a purchase) are their own row, "Maha PPC (Damaged)", as in the godown.
         products
-          .map((p) => {
-            const mine = movements.filter((m) => m.godownId === g.id && m.productId === p.id);
+          .flatMap((p) => [false, true].map((damaged) => ({ p, damaged })))
+          .map(({ p, damaged }) => {
+            const mine = movements.filter((m) => m.godownId === g.id && m.productId === p.id && Boolean(m.damaged) === damaged);
             const before = sumBy(mine.filter((m) => dates.from !== "" && m.date < dates.from), (m) => m.qty);
             const during = mine.filter((m) => inDateFilter(m.date, dates));
             const inward = sumBy(during.filter((m) => m.kind === "inward"), (m) => m.qty);
             const sold = -sumBy(during.filter((m) => m.kind === "sale"), (m) => m.qty) || 0;
             const moved = sumBy(during.filter((m) => m.kind === "transfer" || m.kind === "suspense"), (m) => m.qty);
             const closing = before + inward - sold + moved;
-            return { godown: g.name, product: p.name, unit: unitLabel[p.unit] || (p.unit === "bag" ? "bags" : p.unit === "kg" ? "kg" : p.unit), opening: before, inward, sold, moved, closing, mt: toMT(closing, p.unit) };
+            return { godown: g.name, product: damaged ? `${p.name} (Damaged)` : p.name, unit: unitLabel[p.unit] || (p.unit === "bag" ? "bags" : p.unit === "kg" ? "kg" : p.unit), opening: before, inward, sold, moved, closing, mt: toMT(closing, p.unit) };
           })
           .filter((r) => r.opening || r.inward || r.sold || r.moved || r.closing),
       );

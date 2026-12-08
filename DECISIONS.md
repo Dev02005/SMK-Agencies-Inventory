@@ -170,3 +170,8 @@
 - Chose: build all click-to-chat URLs via `whatsappUrl()` in `src/lib/whatsapp/url.ts` targeting `https://api.whatsapp.com/send?phone=91...&text=...` with `encodeURIComponent`.
 - Over: `https://wa.me/...` short links.
 - Why: WhatsApp's `wa.me` redirector corrupts emojis (`✅`, `▫️`, `🙏`, `📞`) into `U+FFFD` replacement characters when handing off to desktop WhatsApp, while `api.whatsapp.com/send` preserves UTF-8 emoji byte sequences intact.
+
+## [2026-12-09] Damaged bags as their own stock line
+- Chose: a godown purchase's torn and clotted bags go into the godown as inward stock movements marked `damaged: true` (same purchase ref), shown as "Maha PPC (Damaged)" on Godown stock and in the Stock summary report. `getStockBalances()` (what sales, loads and low-stock read) counts only good stock; `getDamagedStock()` gives the damaged lines.
+- Over: keeping them as a note only (the godown counted every bag as good), or a separate "damaged" product per item.
+- Why: the owner wants damaged goods visible in the godown under the item's name, and not billed as good bags. A flag on the movement keeps one product per item and is removed with the purchase's other movements on edit or delete.

@@ -19,4 +19,6 @@
 ## Ideas (not committed)
 - Leave deductions in salary now that attendance is gone.
 - Reconnect staff names and phones on bills to WhatsApp reminders.
-- [ ] Ask the owner whether torn or clotted bags noted on a purchase should come off sellable stock (today they are a note only).
+- [x] Torn or clotted bags on a godown purchase come off sellable stock into their own "(Damaged)" line (owner chose this, 2026-12-09).
+- [ ] Damaged stock: a way to sell damaged bags on a bill (at a lower rate) or write them off; today they only sit in the godown as "(Damaged)".
+- [ ] Purchases saved before 2026-12-09 with damaged bags still count them as good stock until the purchase is edited and saved again.

@@ -1103,20 +1103,40 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
     saveLocalPurchase(purchase);
 
     if (input.godownId && !input.onLorry) {
-      const movements: StockMovement[] = lines.map((l, i) => ({
-        id: `sm-pur-${Date.now()}-${i}`,
-        date: input.receivedDate || input.invoiceDate,
-        godownId: input.godownId,
-        productId: l.productId,
-        qty: Math.abs(l.qty),
-        kind: "inward",
-        ref: `Purchase Receipt #${purchaseNo} (${input.invoiceNo})`,
-      }));
-      saveLocalStockMovements(movements);
+      saveLocalStockMovements(
+        purchaseInward(
+          lines,
+          purchase.damaged,
+          { date: input.receivedDate || input.invoiceDate, godownId: input.godownId, kind: "inward", ref: `Purchase Receipt #${purchaseNo} (${input.invoiceNo})` },
+          `sm-pur-${Date.now()}`,
+        ),
+      );
     }
 
     return purchase;
   });
+}
+
+/**
+ * A godown purchase's inward stock: per line, the good bags, and the torn and clotted ones (from `damaged`) as their
+ * own damaged line, so the godown shows "Maha PPC (Damaged)" apart and only good bags can be billed.
+ */
+function purchaseInward(
+  lines: { productId: string; qty: number }[],
+  damaged: { productId: string; torn: number; clotted: number }[] | undefined,
+  base: Omit<StockMovement, "id" | "productId" | "qty" | "damaged">,
+  idPrefix: string,
+): StockMovement[] {
+  const left = new Map((damaged ?? []).map((d) => [d.productId, d.torn + d.clotted]));
+  const out: StockMovement[] = [];
+  lines.forEach((l, i) => {
+    const qty = Math.abs(l.qty);
+    const bad = Math.min(qty, left.get(l.productId) ?? 0);
+    left.set(l.productId, (left.get(l.productId) ?? 0) - bad);
+    if (qty - bad > 0) out.push({ ...base, id: `${idPrefix}-${i}`, productId: l.productId, qty: qty - bad });
+    if (bad > 0) out.push({ ...base, id: `${idPrefix}-${i}-dmg`, productId: l.productId, qty: bad, damaged: true });
+  });
+  return out;
 }
 
 /** A stock movement made by purchase receipt `no` ("Purchase Receipt #12 (INV-1)"), not #120. */
@@ -1164,16 +1184,13 @@ export async function updatePurchase(id: string, input: AddPurchaseInput): Promi
           );
         }
         if (purchase.godownId) {
-          lines.forEach((l, i) =>
-            movements.push({
-              id: `sm-pur-${stamp}-${i}`,
-              date: purchase.receivedDate || purchase.invoiceDate,
-              godownId: purchase.godownId,
-              productId: l.productId,
-              qty: Math.abs(l.qty),
-              kind: "inward",
-              ref: `Purchase Receipt #${old.purchaseNo} (${purchase.invoiceNo})`,
-            }),
+          movements.push(
+            ...purchaseInward(
+              lines,
+              purchase.damaged,
+              { date: purchase.receivedDate || purchase.invoiceDate, godownId: purchase.godownId, kind: "inward", ref: `Purchase Receipt #${old.purchaseNo} (${purchase.invoiceNo})` },
+              `sm-pur-${stamp}`,
+            ),
           );
         }
       });
@@ -1305,12 +1322,22 @@ export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Prom
 
 // ── Stock ────────────────────────────────────────────────────────────────────
 
+/** Good stock per godown and item: what can be billed. Damaged bags are apart (getDamagedStock). */
 export async function getStockBalances() {
+  return stockTotals(false);
+}
+
+/** Damaged bags per godown and item ("Maha PPC (Damaged)"), from the purchases they were noted on. */
+export async function getDamagedStock() {
+  return (await stockTotals(true)).filter((r) => r.qty > 0);
+}
+
+async function stockTotals(damaged: boolean) {
   await live();
   const visible = await visibleGodowns();
   const totals = new Map<string, { godownId: string; productId: string; qty: number }>();
   const movements = localStockMovements();
-  for (const m of movements.filter((x) => canSee(visible, x.godownId))) {
+  for (const m of movements.filter((x) => canSee(visible, x.godownId) && Boolean(x.damaged) === damaged)) {
     const key = `${m.godownId}|${m.productId}`;
     const row = totals.get(key) ?? { godownId: m.godownId, productId: m.productId, qty: 0 };
     row.qty += m.qty;

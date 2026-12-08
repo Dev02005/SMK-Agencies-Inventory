@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Warehouse } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Pencil, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -120,6 +120,8 @@ export function SalesList({
   const qty = sumQuantities(saved.flatMap((s) => s.lines), products);
 
   // The owner prices a waiting sale in its own row, like a spreadsheet: bill no., a rate per item, then Approve.
+  // Same rule as the bill's own page: the owner changes any bill; the office a sale still waiting for approval.
+  const canEdit = (s: SaleWithParty) => s.status !== "cancelled" && (role === "owner" || (role === "office" && s.status === "pending_approval"));
   const editable = (s: SaleWithParty) => role === "owner" && s.status === "pending_approval" && Boolean(pending[s.id]);
   // Waiting sales, oldest first, each offered the next free bill no. in turn.
   const waiting = sales.filter((s) => s.status === "pending_approval" && !s.billNo).sort((a, b) => a.billDate.localeCompare(b.billDate) || a.id.localeCompare(b.id));
@@ -243,6 +245,7 @@ export function SalesList({
             <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
               {s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>}
               {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
+              {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
               <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
             </div>
           ),
@@ -385,11 +388,12 @@ export function SalesList({
           {
             key: "actions",
             header: "",
-            srHeader: "Share or delete",
-            className: "w-[88px] text-right",
+            srHeader: "Share, edit or delete",
+            className: "w-[112px] text-right",
             cell: (s) => (
               <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-1">
                 {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
+                {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
                 <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
               </div>
             ),
@@ -397,6 +401,20 @@ export function SalesList({
         ]}
       />
     </div>
+  );
+}
+
+/** Opens the bill's edit page: party, items, quantities, godown and the rest. */
+function EditBillLink({ saleId, what }: { saleId: string; what: string }) {
+  return (
+    <Link
+      href={`/sales/${saleId}/edit`}
+      aria-label={`Edit ${what}`}
+      title={`Edit ${what}`}
+      className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-accent"
+    >
+      <Pencil size={16} strokeWidth={1.9} aria-hidden />
+    </Link>
   );
 }
 

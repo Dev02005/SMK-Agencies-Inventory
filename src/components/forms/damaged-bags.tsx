@@ -80,7 +80,7 @@ export function DamagedBagsInput({
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-[15px] font-semibold text-ink">Damaged bags</h3>
-          <p className="text-[13px] text-ink-secondary">Optional. How many came torn, and how many clotted (set hard).</p>
+          <p className="text-[13px] text-ink-secondary">Optional. How many came torn, and how many clotted (set hard). In a godown they are kept apart as damaged stock.</p>
         </div>
         <button
           type="button"

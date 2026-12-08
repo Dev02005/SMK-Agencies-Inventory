@@ -1,6 +1,7 @@
 /**
  * Damaged bags noted on a purchase (godown or lorry), optional: per cement item, how many came torn and how many
- * clotted (set hard). They are a note on the purchase; the stock still counts every bag that came.
+ * clotted (set hard). On a godown purchase they go into the godown as their own damaged stock line ("Maha PPC
+ * (Damaged)"), apart from the good stock; on a lorry purchase they are a note.
  */
 export type DamagedBags = { productId: string; torn: number; clotted: number }[];
 
