@@ -215,7 +215,7 @@ const byHref = (href: string) => sections.find((s) => s.href === href)!;
 export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
   { items: [home] },
   { label: "Sales", icon: Store, items: ["/sales", "/quotations", "/purchases"].map(byHref) },
-  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/advances", "/money/ageing", "/money/banks", "/money/bad-debts"].map(byHref) },
+  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing", "/money/banks", "/money/bad-debts"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: [byHref("/reports")] },
   { label: "Private", icon: Lock, items: [byHref("/personal")] },

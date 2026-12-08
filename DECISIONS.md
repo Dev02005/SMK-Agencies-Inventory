@@ -102,3 +102,7 @@
 ## [2026-12-08] Suspense loads take the stock when loaded
 - Chose: a load's goods leave the godown when it is saved (stock movements of kind "suspense"); billing it counts them back and the bill takes what was actually sold, so a bill may sell less or more than was loaded. Cancelling puts the stock back. Billing reuses New sale (`?load=<id>`, `suspenseLoadId` on the sale), so prices, discount, approval and bill numbers work as for any bill.
 - Why: the owner wanted a cart-like load on a vehicle, picked later in sales and given to whoever takes it; the godown stock should show what is really still in the godown.
+
+## [2026-12-08] Personal vehicles live only in Private
+- Chose: a personal vehicle is any non-rented car or bike (`isPersonalVehicle`). `getVehicles()` filters them out at the data layer, so every business screen (Fleet, sale and load pickers, transfers, reports, notices) drops them at once; `getPersonalVehicles()` (owner only) feeds Private › Vehicles. Their detail and edit page stays at /fleet/[id] (owner only) and links back to Private.
+- Why: the owner asked that personal vehicles be seen only in Private. Side effect: their paper renewals no longer appear in notifications.

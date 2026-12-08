@@ -21,7 +21,6 @@ const serviceKind = { service: "Service", oil: "Engine oil", tyres: "Tyres", bra
 function VehiclePageContent({ params }: PageProps<"/fleet/[id]">) {
   return (
     <>
-      <BackLink href="/fleet">Vehicles</BackLink>
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <VehicleDetail params={params} />
       </Suspense>
@@ -45,6 +44,8 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
 
   return (
     <>
+      {/* A personal car or bike is listed in Private, so its page leads back there. */}
+      {group === "personal" ? <BackLink href="/personal/vehicles">Private vehicles</BackLink> : <BackLink href="/fleet">Vehicles</BackLink>}
       <PageHeader title={v.number} subtitle={[v.model, categoryLabel[v.category], v.driverName, v.ownerName].filter(Boolean).join(" · ")} actions={
           <>
             <SampleChip />

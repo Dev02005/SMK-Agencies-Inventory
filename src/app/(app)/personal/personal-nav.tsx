@@ -12,6 +12,7 @@ const tabs = [
   { href: "/personal/rents", label: "Rents" },
   { href: "/personal/insurance", label: "Insurance" },
   { href: "/personal/banks", label: "Banks" },
+  { href: "/personal/vehicles", label: "Vehicles" },
   { href: "/personal/notes", label: "Notes" },
   { href: "/personal/documents", label: "Documents" },
 ];

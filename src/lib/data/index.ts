@@ -18,7 +18,7 @@ import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver
 import { loadFleet } from "./sample-fleet";
 import * as phase5 from "./sample-phase5";
 import { saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashHolder, Chit, Expense, Godown, LedgerEntry, Lorry, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Sale, SaleLine, SaleStatus, StockMovement, StockSource, TransportMode, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, CashHolder, Chit, Expense, Godown, LedgerEntry, Lorry, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Sale, SaleLine, SaleStatus, StockMovement, StockSource, TransportMode, Vehicle, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
@@ -2108,9 +2108,23 @@ function vehicleSummary(v: (typeof phase4.vehicles)[number]) {
   };
 }
 
+/** The owner's own cars and bikes (not rented): kept in Private, never in Fleet, pickers, reports or notices. */
+export function isPersonalVehicle(v: Pick<Vehicle, "category" | "kind">) {
+  return v.category !== "rented" && (v.kind === "car" || v.kind === "bike");
+}
+
+/** The firm's vehicles: commercial and rented. Personal cars and bikes are left out (see getPersonalVehicles). */
 export async function getVehicles() {
   await live();
-  return phase4.vehicles.map(vehicleSummary);
+  return phase4.vehicles.filter((v) => !isPersonalVehicle(v)).map(vehicleSummary);
+}
+
+/** The owner's personal cars and bikes, for Private only. */
+export async function getPersonalVehicles() {
+  await live();
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return [];
+  return phase4.vehicles.filter(isPersonalVehicle).map(vehicleSummary);
 }
 
 export async function getVehicle(id: string) {
