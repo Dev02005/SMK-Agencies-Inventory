@@ -52,6 +52,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-08] Suspense loads (Sales › Suspense loads, next to Lorry sales; owner and admins): load goods from a godown onto our own or a rented vehicle before the buyer is known, like a cart (suspense-loads.json). Stock leaves the godown when loaded. Each waiting load has Bill to a party (opens New sale filled with its godown, items and vehicle; New sale also has a Bill a suspense load picker) and Cancel load (stock goes back). Billing marks the load billed and links the bill. The old sample page under Stock now points here. Fixed: the Purchases list crashed (a click handler passed from a server page; new StopClick wrapper).
 - [2026-12-08] Narrowed sidebar: one icon per group (Home, Sales, Money, Records, Insights, Private, Settings) instead of every page. Sales, Money and Records list their pages in a pop-out beside the icon (hover with a mouse, tap, or Enter; Escape or a tap outside closes it); the group icon is marked when the open page is inside it (sidebar-flyout.tsx).
 - [2026-12-08] Sidebar group icons no longer repeat a page's icon (Sales is a shop, Money the rupee sign). New suspense load: the vehicle choice is now FOR / Rent like on a sale, with vehicle and driver side by side.
+- [2026-12-08] Orders taken out of the sidebar's Sales group (Sales, Quotations, Purchases remain). The Orders pages, the Order quick add and the godown/field phone tabs are unchanged.
 
 ## In progress
 - Nothing open. Last session ended after the demo data commit and the AI context kit.
