@@ -65,10 +65,8 @@ async function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <div className="grid items-stretch gap-4 lg:grid-cols-5">
-        <DashboardCalendar activity={activity} today={today} className="lg:col-span-2" />
-        <DashboardActivity activity={activity} className="lg:col-span-3" />
-      </div>
+      <DashboardCalendar activity={activity} today={today} />
+      <DashboardActivity activity={activity} />
 
       <section aria-label="Balances right now">
         <h2 className="mb-2 text-[13px] font-semibold text-ink-secondary">Right now</h2>
