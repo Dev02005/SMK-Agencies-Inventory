@@ -9,7 +9,6 @@ import { useSignedIn, useViewAs } from "@/lib/roles";
 import { InstallPrompt } from "./install-prompt";
 import { NotesBall } from "./notes-ball";
 import { OfflineBanner } from "./offline-banner";
-import { QuickAdd } from "./quick-add";
 import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 import { TopBar } from "./top-bar";
@@ -33,7 +32,6 @@ export function AppShell({
 }) {
   const [role] = useViewAs();
   const signedIn = useSignedIn();
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   useEffect(() => {
@@ -76,7 +74,6 @@ export function AppShell({
             role={role}
             signedInId={signedIn?.id}
             notices={notices}
-            onQuickAdd={() => setQuickAddOpen(true)}
           />
         </Suspense>
         <OfflineBanner />
@@ -85,7 +82,6 @@ export function AppShell({
       <Suspense fallback={<TabBar pathname="" role={role} />}>
         <TabBarForPath role={role} />
       </Suspense>
-      {quickAddOpen && <QuickAdd role={role} onClose={() => setQuickAddOpen(false)} />}
       <NotesBall role={role} />
       <InstallPrompt />
     </div>
@@ -103,7 +99,6 @@ function TopBarFor({
   role: Role;
   signedInId?: string;
   notices: Promise<Notice[]>;
-  onQuickAdd: () => void;
 }) {
   const profiles = use(people);
   const user = profiles.find((p) => p.id === signedInId && p.role === role) ?? profiles.find((p) => p.role === role) ?? profiles[0];

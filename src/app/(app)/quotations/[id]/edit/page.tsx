@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getParties, getProducts, getQuotation, getQuotationTerms, getToday, isOwnQuotation } from "@/lib/data";
+import { getParties, getProducts, getQuotation, getQuotationTerms, getToday } from "@/lib/data";
 import { isBuyer } from "@/lib/party-kinds";
 import { QuotationForm } from "../../new/quotation-form";
 
@@ -21,9 +21,8 @@ export default function EditQuotationPage({ params }: PageProps<"/quotations/[id
 
 async function EditForm({ params }: { params: PageProps<"/quotations/[id]/edit">["params"] }) {
   const { id } = await params;
-  const [quotation, own] = await Promise.all([getQuotation(id), isOwnQuotation(id)]);
-  // The kept samples open but can't be changed.
-  if (!quotation || !own) notFound();
+  const quotation = await getQuotation(id);
+  if (!quotation) notFound();
   const [parties, products, terms, today] = await Promise.all([getParties(), getProducts(), getQuotationTerms(), getToday()]);
   const clients = parties
     .filter((p) => isBuyer(p.kind))

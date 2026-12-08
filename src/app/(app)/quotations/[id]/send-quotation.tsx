@@ -38,14 +38,11 @@ export function SendQuotation({
   quotation: q,
   firm,
   owner,
-  canChange,
   accountName,
 }: {
   quotation: Quotation;
   firm: QuotationFirm;
   owner: string;
-  /** False for the kept samples: they can be downloaded, not sent. */
-  canChange: boolean;
   /** The party whose account it can go to; undefined when the client has no account. */
   accountName?: string;
 }) {
@@ -138,7 +135,7 @@ export function SendQuotation({
                 : "No contact number on it: you pick the chat."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" size="sm" icon={MessageCircle} loading={busy === "whatsapp"} disabled={!canChange || busy !== null} onClick={sendOnWhatsApp}>
+            <Button variant="primary" size="sm" icon={MessageCircle} loading={busy === "whatsapp"} disabled={busy !== null} onClick={sendOnWhatsApp}>
               {q.whatsappSentAt ? "Send again" : "Send on WhatsApp"}
             </Button>
             <Button variant="outline" size="sm" icon={Download} loading={busy === "pdf"} disabled={busy !== null} onClick={download}>
@@ -160,18 +157,17 @@ export function SendQuotation({
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {q.portalSharedAt ? (
-              <Button variant="outline" size="sm" icon={EyeOff} loading={busy === "portal"} disabled={!canChange || busy !== null} onClick={() => togglePortal(false)}>
+              <Button variant="outline" size="sm" icon={EyeOff} loading={busy === "portal"} disabled={busy !== null} onClick={() => togglePortal(false)}>
                 Take it out
               </Button>
             ) : (
-              <Button variant="primary" size="sm" icon={UserRound} loading={busy === "portal"} disabled={!canChange || !accountName || busy !== null} onClick={() => togglePortal(true)}>
+              <Button variant="primary" size="sm" icon={UserRound} loading={busy === "portal"} disabled={!accountName || busy !== null} onClick={() => togglePortal(true)}>
                 Show in their account
               </Button>
             )}
           </div>
         </div>
       </div>
-      {!canChange && <p className="mt-3 text-[13px] text-ink-tertiary">This is a sample quotation: it can be downloaded, not sent.</p>}
     </SectionCard>
   );
 }

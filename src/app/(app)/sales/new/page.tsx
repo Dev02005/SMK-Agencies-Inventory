@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDestinations, getFirm, getFirms, getMyGodowns, getNextBillNo, getParties, getProducts, getProfiles, getStockBalances, getVehicleLoads, getVehicles } from "@/lib/data";
 import { formatNumber } from "@/lib/format";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "New sale" };
 export default function NewSalePage({ searchParams }: PageProps<"/sales/new">) {
   return (
     <div className="animate-fade-up">
-      <PageHeader back={<BackLink href="/sales">Sales</BackLink>} title="New sale" actions={<SampleChip />} />
+      <PageHeader back={<BackLink href="/sales">Sales</BackLink>} title="New sale" />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <FormForToday searchParams={searchParams} />
       </Suspense>
@@ -70,9 +70,8 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
     .map((v) => ({ id: v.id, label: v.label, hint: [v.model, v.driverName].filter(Boolean).join(" · "), driverId: v.driverId }));
   // Our own drivers, for FOR deliveries.
   const ownDrivers = profiles.filter((p) => p.role === "driver" && p.active).map((p) => ({ id: p.id, name: p.fullName }));
-  // Rented vehicles, each with its own driver. Once the firm's own rented vehicles are entered, the sample one goes.
-  const rented = delivery.filter((v) => v.category === "rented");
-  const rentedVehicles = (rented.some((v) => v.original) ? rented.filter((v) => v.original) : rented).map((v) => ({
+  // Rented vehicles, each with its own driver.
+  const rentedVehicles = delivery.filter((v) => v.category === "rented").map((v) => ({
     id: v.id,
     label: v.label,
     hint: [v.model, v.rentDriver?.name ?? v.ownerName].filter(Boolean).join(" · "),

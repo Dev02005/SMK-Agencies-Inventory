@@ -1,6 +1,6 @@
 import { CircleAlert, Truck } from "lucide-react";
 import Link from "next/link";
-import { SampleTag, SectionCard } from "@/components/ui/blocks";
+import { SectionCard } from "@/components/ui/blocks";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
 import { lorryLeft, lorryMissing } from "@/lib/lorries";
@@ -53,7 +53,6 @@ export function ActiveLorries({
                 <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
                   {l.lorryNo}
                   {l.sold && <span className="rounded-full bg-good-soft px-2 py-0.5 text-[12px] font-medium text-good">Sold out</span>}
-                  <SampleTag record={l} />
                 </p>
                 <p className="truncate text-[13px] text-ink-secondary">
                   {l.companyName}

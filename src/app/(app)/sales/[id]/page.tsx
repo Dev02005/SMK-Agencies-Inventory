@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { IconButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
@@ -98,7 +98,6 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
         }
         actions={
           <div className="flex items-center gap-2">
-            <SampleChip />
             {sale.status === "saved" && party?.mobile && (
               <a
                 href={waBillLink}

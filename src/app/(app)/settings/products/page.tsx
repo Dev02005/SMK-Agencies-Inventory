@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, OriginChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -30,12 +30,7 @@ async function Products() {
         back={<BackLink href="/settings">Settings</BackLink>}
         title="Products"
         subtitle="What we sell. There are no fixed rates: the owner puts the price on each bill."
-        actions={
-          <>
-            <OriginChip records={products} />
-            <ExportMenu title="Products" />
-          </>
-        }
+        actions={<ExportMenu title="Products" />}
       />
       <ExportTable
         columns={["Brand", "Type", "Category", "Sold by"]}

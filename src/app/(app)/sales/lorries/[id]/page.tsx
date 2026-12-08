@@ -6,7 +6,6 @@ import { LorryCost, LorryItems, LorryMeta, LorryStateChip, LorryTitle } from "@/
 import { BackLink, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getLorries, getNextBillNo, getParties, getProducts, getToday } from "@/lib/data";
-import { isSavedLorry } from "@/lib/lorries";
 import { LorrySaleForm } from "./lorry-sale-form";
 import { isBuyer } from "@/lib/party-kinds";
 
@@ -60,11 +59,7 @@ async function Lorry({ params }: { params: PageProps<"/sales/lorries/[id]">["par
           <LorryItems lorry={lorry} products={products} />
           <LorryCost lorry={lorry} />
         </SectionCard>
-        {isSavedLorry(lorry) ? (
-          <LorrySaleForm lorry={lorry} products={products} today={today} nextBillNo={nextBillNo} parties={parties} />
-        ) : (
-          <SectionCard>Sample lorry: only lorries you enter can be updated.</SectionCard>
-        )}
+        <LorrySaleForm lorry={lorry} products={products} today={today} nextBillNo={nextBillNo} parties={parties} />
       </div>
     </>
   );

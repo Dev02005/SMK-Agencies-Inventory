@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { Chip } from "@/components/ui/chip";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, StatCard, StatRow } from "@/components/ui/blocks";
+import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { StopClick } from "@/components/ui/stop-click";
@@ -24,7 +23,6 @@ export default function PurchasesPage({ searchParams }: PageProps<"/purchases">)
         subtitle="Stock bought from companies and unloaded into a godown"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/purchases/new">New purchase</ButtonLink>
           </>
         }
@@ -61,7 +59,6 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
           title: (
             <>
               {p.companyName}
-              {p.demo && <Chip tone="warning" className="ml-2 h-5 px-2 align-middle text-[11px]">Sample</Chip>}
             </>
           ),
           subtitle: `Receipt #${p.purchaseNo} · ${formatShortDate(p.invoiceDate)} · ${describeQuantities(p.lines, products)}`,
@@ -75,7 +72,7 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
         columns={[
           { key: "no", header: "Receipt no.", cell: (p) => `#${p.purchaseNo}`, className: "font-semibold text-ink whitespace-nowrap" },
           { key: "date", header: "Invoice date", cell: (p) => formatDate(p.invoiceDate), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "company", header: "Company", cell: (p) => (p.demo ? <>{p.companyName}<Chip tone="warning" className="ml-2 h-5 px-2 align-middle text-[11px]">Sample</Chip></> : p.companyName) },
+          { key: "company", header: "Company", cell: (p) => p.companyName },
           ...(firms.length > 1 ? [{ key: "firm", header: "For firm", cell: (p: (typeof purchases)[number]) => firmName(p.firmId), className: "hidden text-ink-secondary lg:table-cell" }] : []),
           { key: "invoice", header: "Company invoice no.", cell: (p) => p.invoiceNo, className: "hidden text-ink-secondary lg:table-cell" },
           { key: "lorry", header: "Truck number", cell: (p) => p.lorryNo, className: "hidden whitespace-nowrap text-ink-secondary lg:table-cell" },

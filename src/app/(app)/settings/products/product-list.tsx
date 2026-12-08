@@ -12,7 +12,6 @@ import {
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
-import { SampleTag } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { Field, inputClass } from "@/components/ui/field";
@@ -177,7 +176,7 @@ export function ProductList({ products }: { products: Product[] }) {
         <div className="flex items-center gap-2 shrink-0">
           {hasStandardProducts && (
             <ConfirmDelete
-              what="all standard pre-loaded cement & steel sample items"
+              what="all standard pre-loaded cement & steel items"
               onDelete={handleClearStandard}
               label={isClearingStandard ? "Clearing…" : "Clear standard items"}
               className="rounded-full bg-card-subtle px-3 py-1.5 border border-hairline text-[13px] text-danger hover:bg-danger-soft hover:no-underline"
@@ -350,7 +349,7 @@ export function ProductList({ products }: { products: Product[] }) {
                                     <span className="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent capitalize">
                                       {unitLabel[p.unit] || p.unit}
                                     </span>
-                                    {!p.original && <SampleTag record={p} />}
+                                    
                                   </div>
                                   <p className="mt-0.5 text-[12px] text-ink-secondary">
                                     {brandName} • <span className="font-medium text-ink">{unitText}</span>

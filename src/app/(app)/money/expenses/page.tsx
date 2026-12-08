@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getExpenses, getToday } from "@/lib/data";
@@ -16,7 +16,6 @@ export default function ExpensesPage() {
         subtitle="Every rupee spent, by head, with the bill photo"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/money/expenses/new">New expense</ButtonLink>
           </>
         }

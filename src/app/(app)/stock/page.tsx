@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -31,7 +31,6 @@ export default function StockPage({ searchParams }: PageProps<"/stock">) {
         subtitle="What is in each godown right now"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/purchases/new">New purchase</ButtonLink>
           </>
         }

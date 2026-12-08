@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AddBankForm } from "@/components/money/add-bank-form";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirm } from "@/lib/data";
 
@@ -15,7 +15,6 @@ export default function AddBankPage() {
         back={<BackLink href="/money/banks">Banks</BackLink>}
         title="Add bank"
         subtitle="A business bank account. You can then add entries to it or import its statement."
-        actions={<SampleChip />}
       />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <AddBankData />

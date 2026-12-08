@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { AddPanel } from "@/components/forms/add-panel";
-import { SimpleForm } from "@/components/forms/simple-form";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -33,31 +31,7 @@ export default function InsurancePage() {
 function InsuranceContent() {
   return (
     <>
-      <PageHeader title="Insurance" subtitle="Every policy, sorted by the next premium due" actions={
-          <>
-            <SampleChip />
-            <ExportMenu title={"Insurance"} />
-          </>
-        } />
-      <AddPanel label="Add insurance" title="Add insurance">
-        <SimpleForm
-          thing="policy"
-          submitLabel="Add policy"
-          fields={[
-            { name: "title", label: "What it covers", required: true, placeholder: "e.g. Delivery lorry" },
-            {
-              name: "kind",
-              label: "Type",
-              type: "select",
-              options: Object.entries(kindLabel).map(([value, label]) => ({ value, label })),
-            },
-            { name: "insurer", label: "Insurer", required: true },
-            { name: "policyNo", label: "Policy number" },
-            { name: "premium", label: "Premium", type: "number", prefix: "₹", required: true },
-            { name: "nextDue", label: "Next due date", type: "date" },
-          ]}
-        />
-      </AddPanel>
+      <PageHeader title="Insurance" subtitle="Every policy, sorted by the next premium due" actions={<ExportMenu title={"Insurance"} />} />
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <Policies />
       </Suspense>

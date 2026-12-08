@@ -11,7 +11,8 @@
 - [ ] Decide whether "Unloading charges" should count as missing on lorries that have none.
 - [ ] Decide whether selling lorries show on days they had no sales.
 - [ ] Add entries (and statement import) for personal bank accounts, saved in the records.
-- [ ] Remove the remaining sample data once real sales, receipts and stock exist (staff loans and salary, Personal sample records, sample godown stock).
+- [x] Remove all sample data (2026-12-08: every screen reads only the firm's records).
+- [x] Removed the add forms that only said "saved" and stored nothing (2026-12-08). Build any of them again only with real saving.
 - [ ] Delete `src/lib/.trashed-1796402500-sections.ts`.
 
 ## Ideas (not committed)

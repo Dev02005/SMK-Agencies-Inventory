@@ -3,12 +3,9 @@ import { Avatar } from "@/components/ui/avatar";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListSkeleton, SampleTag, StatCard, StatRow } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
-import { ButtonLink } from "@/components/ui/button";
+import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { RoleGuard } from "@/components/ui/sub-nav";
 import { getDesignations, getEmployees, getProfiles } from "@/lib/data";
 import { roleLabels } from "@/lib/labels";
 import { OwnerPage } from "@/components/auth/owner-only";
@@ -21,14 +18,6 @@ function PeoplePageContent() {
       <PageHeader
         title="People"
         subtitle="Admins, staff and drivers, and their areas"
-        actions={
-          <>
-            <DataOrigin of="staff" />
-            <RoleGuard roles={["owner", "office"]} fallback={null}>
-              <ButtonLink href="/people/new">New employee</ButtonLink>
-            </RoleGuard>
-          </>
-        }
       />
       <Suspense fallback={<ListSkeleton />}>
         <Staff />
@@ -68,7 +57,6 @@ async function Staff() {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{a.fullName}</span>
                     <Chip tone="accent">{a.id === admins[0].id ? "Owner" : "Admin"}</Chip>
-                    <SampleTag record={a} />
                   </span>
                   <span className="mt-0.5 block text-[13px] text-ink-secondary">{designations[a.id] ?? "Admin"}</span>
                   {a.mobile && <span className="mt-1 block text-[13px] tabular-nums text-ink-secondary">+91 {a.mobile}</span>}
@@ -103,7 +91,6 @@ async function Staff() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{e.fullName}</span>
                       <Chip>{roleLabels[e.role]}</Chip>
-                      <SampleTag record={e} />
                     </span>
                     <span className="mt-0.5 block text-[13px] text-ink-secondary">{e.designation}</span>
                     <span className="mt-2 block text-[13px] text-ink-secondary">

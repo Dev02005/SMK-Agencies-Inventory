@@ -1,7 +1,7 @@
 import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SampleChip, SectionCard } from "@/components/ui/blocks";
+import { SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { reports, type ReportDef } from "@/lib/reports";
@@ -42,7 +42,7 @@ export default function ReportsPage() {
   return (
     <RoleGuard roles={["owner", "office"]}>
       <div className="animate-fade-up">
-        <PageHeader title="Reports" subtitle="Pick a report, choose the period, then download Excel or save as PDF." actions={<SampleChip />} />
+        <PageHeader title="Reports" subtitle="Pick a report, choose the period, then download Excel or save as PDF." />
         <div className="grid gap-4 md:grid-cols-2">
           {groups.map((g) => (
             <SectionCard key={g} title={g}>

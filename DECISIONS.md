@@ -106,3 +106,11 @@
 ## [2026-12-08] Personal vehicles live only in Private
 - Chose: a personal vehicle is any non-rented car or bike (`isPersonalVehicle`). `getVehicles()` filters them out at the data layer, so every business screen (Fleet, sale and load pickers, transfers, reports, notices) drops them at once; `getPersonalVehicles()` (owner only) feeds Private › Vehicles. Their detail and edit page stays at /fleet/[id] (owner only) and links back to Private.
 - Why: the owner asked that personal vehicles be seen only in Private. Side effect: their paper renewals no longer appear in notifications.
+
+## [2026-12-08] App name kept apart from the firm
+- Chose: a separate record `app-name.json` (name, short name) read through `getAppName()`, cached with the firms' tag so it follows a firm rename while unset. The sign-in page, sidebar, page titles, manifest and share image use it; bills, quotations, statements, reminders and the sign-in page's business details (JSON-LD) keep the firm's name.
+- Why: renaming the firm was renaming the app; the owner wanted to change the app's name on its own.
+
+## [2026-12-08] No sample data anywhere
+- Chose: delete the sample generators (sample.ts, sample-phase2/3/4, sample-fleet) and build the lists only from the records (masters.ts). What has no record store yet is a typed empty list (`notStoredYet` in src/lib/data/index.ts), so those screens stay in shape and show empty; each moves to real records when its form is built. Sample-flagged lorries in the records are hidden, not deleted.
+- Why: the owner wants the app fully dynamic, showing only the firm's real records. Removing Advances was the owner's call too.

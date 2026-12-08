@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -18,12 +18,7 @@ function DriversPageContent() {
       <PageHeader
         title="Drivers"
         subtitle="Our drivers' ledger (money given, spent and returned) and the lorry owners we hire from"
-        actions={
-          <>
-            <SampleChip />
-            <ExportMenu title={"Drivers"} />
-          </>
-        }
+        actions={<ExportMenu title={"Drivers"} />}
       />
       <RoleGuard roles={["owner", "office"]}>
         <Suspense fallback={<ListSkeleton />}>

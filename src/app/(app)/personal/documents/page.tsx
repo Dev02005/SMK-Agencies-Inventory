@@ -1,12 +1,11 @@
 import { FileText } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleActionButton } from "@/components/ui/sample-action";
 import { getDocuments, getToday } from "@/lib/data";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { isPersonalUnlocked } from "@/lib/personal-lock";
@@ -28,15 +27,7 @@ function DocumentsContent() {
       <PageHeader
         title="Documents"
         subtitle="Agreements, RCs, policies and receipts, stored privately"
-        actions={
-          <>
-            <SampleChip />
-            <ExportMenu title="Documents" />
-            <SampleActionButton variant="primary" message="Document upload and storage ready.">
-              Add document
-            </SampleActionButton>
-          </>
-        }
+        actions={<ExportMenu title="Documents" />}
       />
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <DocumentList />

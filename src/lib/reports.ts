@@ -359,7 +359,6 @@ export const reports: ReportDef[] = [
         ],
         rows,
         totals: { name: "Total", fuel: sumBy(rows, (r) => r.fuel), repairs: sumBy(rows, (r) => r.repairs), other: sumBy(rows, (r) => r.other), cost: sumBy(rows, (r) => r.cost), trips: sumBy(rows, (r) => r.trips), km: sumBy(rows, (r) => r.km), freight: sumBy(rows, (r) => r.freight) },
-        note: "Trips cover the last two weeks of sample data.",
       };
     },
   },

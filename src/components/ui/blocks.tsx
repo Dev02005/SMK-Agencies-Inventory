@@ -1,8 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
-import { usesSampleData } from "@/lib/supabase/config";
-import { Chip } from "./chip";
 export { IconBadge, iconBadgeClass, Squircle, type IconBadgeTone, type IconBadgeSize } from "./icon-badge";
 
 import type { LucideIcon } from "lucide-react";
@@ -121,29 +119,6 @@ export function BackLink({ href, children }: { href: string; children: ReactNode
       ‹ {children}
     </Link>
   );
-}
-
-/** Shown on every page while the app runs on sample data. */
-export function SampleChip() {
-  return usesSampleData ? <Chip tone="warning">Sample data</Chip> : null;
-}
-
-/** "Original data", "Sample data" or "Original + sample" for a list, from whether its records are the firm's own. */
-export function OriginChip({ records }: { records: { original?: boolean }[] }) {
-  if (!usesSampleData) return null;
-  const own = records.filter((r) => r.original).length;
-  if (own === 0) return <Chip tone="warning">Sample data</Chip>;
-  if (own === records.length) return <Chip tone="good">Original data</Chip>;
-  return <Chip tone="accent">Original + sample</Chip>;
-}
-
-/** A small "Sample" mark on one sample record in a list that also holds the firm's own records. */
-export function SampleTag({ record }: { record: { original?: boolean } }) {
-  return usesSampleData && !record.original ? (
-    <Chip tone="warning" className="ml-2 h-5 px-2 align-middle text-[11px]">
-      Sample
-    </Chip>
-  ) : null;
 }
 
 export function DetailList({ items, className }: { items: { label: string; value: ReactNode }[]; className?: string }) {

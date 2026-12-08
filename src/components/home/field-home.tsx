@@ -1,8 +1,8 @@
-import { ClipboardList, FileText, HandCoins, Route, Wallet } from "lucide-react";
+import { ClipboardList, FileText, Route, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TargetBar } from "@/components/people/target-bar";
-import { ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
@@ -16,7 +16,6 @@ const actions = [
   { href: "/money/receipts/new", label: "Receipt", icon: Wallet, tone: "bg-good-soft text-good" },
   { href: "/orders/new", label: "Order", icon: ClipboardList, tone: "bg-accent-soft text-accent" },
   { href: "/quotations/new", label: "Quotation", icon: FileText, tone: "bg-accent-soft text-accent" },
-  { href: "/money/cash/handover/new", label: "Hand over", icon: HandCoins, tone: "bg-good-soft text-good" },
 ];
 
 /** Sales and collection staff: visits, who to collect from, cash in hand and target progress. */
@@ -30,7 +29,6 @@ export function FieldHome({ profileId }: { profileId: string }) {
             <TodayLine />
           </Suspense>
         }
-        actions={<SampleChip />}
       />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <FieldDay profileId={profileId} />

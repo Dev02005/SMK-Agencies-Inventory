@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { SampleTag, StatCard, StatRow } from "@/components/ui/blocks";
+import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
@@ -79,7 +79,6 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
           title: (
             <>
               {p.name}
-              <SampleTag record={p} />
             </>
           ),
           subtitle: [p.place, partyKindLabels[p.kind]].filter(Boolean).join(" · "),
@@ -93,7 +92,6 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
             cell: (p) => (
               <>
                 {p.name}
-                <SampleTag record={p} />
               </>
             ),
           },

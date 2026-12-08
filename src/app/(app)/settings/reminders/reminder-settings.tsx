@@ -1,14 +1,11 @@
 "use client";
 
-import { Send } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { SectionCard } from "@/components/ui/blocks";
-import { Button, IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
-import { sampleSaveMessage, useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { TimeSelect } from "@/components/ui/time-select";
 import { cn } from "@/lib/cn";
@@ -80,7 +77,6 @@ export function ReminderSettings({
   firm: Firm;
 }) {
   const id = useId();
-  const toast = useToast();
   const [rules, setRules] = useState(initialRules);
   const [templates, setTemplates] = useState(initialTemplates);
   const [selectedId, setSelectedId] = useState(initialTemplates[0]?.id);
@@ -112,14 +108,9 @@ export function ReminderSettings({
 
   return (
     <div className="space-y-6">
+      <p className="text-[13px] text-ink-secondary">Try the rules and messages here to see how a reminder reads. Saving them is not built yet, so changes go when you leave the page.</p>
       <SectionCard title="When reminders go">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            toast(sampleSaveMessage("reminder rules"));
-          }}
-        >
+        <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="First reminder after" htmlFor={`${id}-first`} hint="Days after the bill date">
               <AffixInput id={`${id}-first`} inputMode="numeric" suffix="days" value={rules.firstAfterDays} onChange={(e) => setRule("firstAfterDays", num(e.target.value))} />
@@ -141,14 +132,11 @@ export function ReminderSettings({
             <Switch label="Skip Sundays" hint="Sunday reminders go on Monday instead" checked={rules.skipSundays} onChange={(v) => setRule("skipSundays", v)} />
             <Switch label="Send SMS if WhatsApp fails" hint="For numbers not on WhatsApp" checked={rules.smsIfWhatsappFails} onChange={(v) => setRule("smsIfWhatsappFails", v)} />
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-[13px] text-ink-secondary">
-              Reminders go {rules.firstAfterDays} days after the bill
-              {rules.stopAfter > 1 && `, then every ${rules.repeatEveryDays} days up to day ${lastDay}`} ({rules.stopAfter} in all), at {rules.sendAt}.
-            </p>
-            <Button type="submit">Save rules</Button>
-          </div>
-        </form>
+          <p className="text-[13px] text-ink-secondary">
+            Reminders go {rules.firstAfterDays} days after the bill
+            {rules.stopAfter > 1 && `, then every ${rules.repeatEveryDays} days up to day ${lastDay}`} ({rules.stopAfter} in all), at {rules.sendAt}.
+          </p>
+        </div>
       </SectionCard>
 
       <SectionCard title="Messages">
@@ -172,14 +160,7 @@ export function ReminderSettings({
             ))}
           </ul>
 
-          <form
-            className="min-w-0 space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (unknown.length || !t.body.trim()) return;
-              toast(sampleSaveMessage(`"${t.name}" message`));
-            }}
-          >
+          <div className="min-w-0 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Name" htmlFor={`${id}-name`} hint={stageLabels[t.stage]}>
                 <input id={`${id}-name`} className={inputClass} value={t.name} onChange={(e) => update({ name: e.target.value })} />
@@ -271,19 +252,7 @@ export function ReminderSettings({
                 {!t.active && <Chip>Off</Chip>}
               </div>
             </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-3">
-              <IconButton
-                label="Send me a test"
-                onClick={() => toast(`A test ${t.channel === "whatsapp" ? "WhatsApp" : "SMS"} message has been sent to ${firm.phone}.`)}
-              >
-                <Send size={18} strokeWidth={1.9} aria-hidden />
-              </IconButton>
-              <Button type="submit" disabled={unknown.length > 0 || !t.body.trim()}>
-                Save message
-              </Button>
-            </div>
-          </form>
+          </div>
         </div>
       </SectionCard>
     </div>

@@ -5,14 +5,13 @@ import { OwnerOnly } from "@/components/auth/owner-only";
 import { LorryCost, LorryItems, LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
 import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getLorries, getProducts } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR } from "@/lib/format";
-import { isSavedLorry, lorryState, lorryStateChip } from "@/lib/lorries";
+import { lorryState, lorryStateChip } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
 import { describeQuantities } from "@/lib/quantities";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -35,7 +34,6 @@ export default function LorryPurchasesPage({ searchParams }: PageProps<"/purchas
             subtitle="Company lorries bought to sell straight off the truck"
             actions={
               <>
-                <DataOrigin of="lorries" />
                 <ButtonLink href="/purchases/lorries/new">New lorry purchase</ButtonLink>
               </>
             }
@@ -86,13 +84,8 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
             <Link href={`/sales/lorries/${l.id}`} className="text-link hover:underline">
               {l.sold ? "Lorry sale ›" : "Update the sale ›"}
             </Link>
-            {l.purchaseId && (
-              <Link href={`/purchases/${l.purchaseId}`} className="text-link hover:underline">
-                Purchase ›
-              </Link>
-            )}
           </p>
-          {isSavedLorry(l) && <ConfirmDelete what={`lorry ${l.lorryNo}`} onDelete={removeLorry.bind(null, l.id)} className="mt-3" />}
+          <ConfirmDelete what={`lorry ${l.lorryNo}`} onDelete={removeLorry.bind(null, l.id)} className="mt-3" />
         </SectionCard>
       ))}
     </div>

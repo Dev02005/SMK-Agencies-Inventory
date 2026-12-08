@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { KeyRound, LockKeyhole } from "lucide-react";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
 import { TimeLeft } from "@/components/ui/live-clock";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Account" };
 export default function AccountPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
-      <PageHeader back={<BackLink href="/settings">Settings</BackLink>} title="Account" subtitle="Your name, photo, sign-in and automatic sign-out" actions={<SampleChip />} />
+      <PageHeader back={<BackLink href="/settings">Settings</BackLink>} title="Account" subtitle="Your name, photo, sign-in and automatic sign-out" />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <AccountDetails />
       </Suspense>

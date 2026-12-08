@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { Building2, Check, Package, Pencil, Plus, Search, Users, Warehouse, X, Layers, CheckSquare, Square } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { Field, inputClass } from "@/components/ui/field";
-import { SectionCard } from "@/components/ui/blocks";
 import { useToast } from "@/components/ui/toast";
 import type { Godown, Product, Profile } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
@@ -28,7 +27,8 @@ export function GodownManager({
 }: Props) {
   const toast = useToast();
   const [godowns, setGodowns] = useState<Godown[]>(initialGodowns);
-  const [editingGodown, setEditingGodown] = useState<Godown | null>(null);
+  // The godown open in the add/edit dialog: "new" to add one, null when the dialog is closed.
+  const [editingGodown, setEditingGodown] = useState<Godown | "new" | null>(null);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<"all" | "own" | "company">("all");
 
@@ -112,7 +112,16 @@ export function GodownManager({
               Configure in-charge staff and linked products for each godown.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setEditingGodown("new")}
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 self-start rounded-xl bg-accent px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-hover sm:self-auto"
+          >
+            <Plus size={16} strokeWidth={2.25} aria-hidden />
+            Add godown
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setFilterType("all")}
@@ -143,7 +152,6 @@ export function GodownManager({
             >
               Company ({godowns.filter((g) => !g.own).length})
             </button>
-          </div>
         </div>
 
         {/* Search */}
@@ -243,70 +251,73 @@ export function GodownManager({
         </div>
       </section>
 
-      {/* Add a Godown Section */}
-      <SectionCard title="Add a godown">
-        <GodownForm
-          products={products}
-          staffProfiles={staffProfiles}
-          designations={designations}
-          onSubmit={async (data) => {
-            const res = await saveGodownAction(data);
-            if (!res.ok || !res.godown) {
-              toast(res.error || "Failed to add godown");
-              return false;
-            }
-            setGodowns((prev) => [...prev, res.godown!]);
-            toast(`Added godown: ${res.godown.name}`);
-            return true;
-          }}
-        />
-      </SectionCard>
-
-      {/* Edit Godown Modal */}
+      {/* Add or edit a godown, in a dialog: nothing is saved until Add godown / Save changes is pressed. */}
       {editingGodown && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs animate-fade-in overflow-y-auto">
-          <div className="relative w-full max-w-[680px] my-8 rounded-2xl bg-white border border-hairline shadow-2xl p-6 space-y-5 animate-scale-up max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-hairline pb-4">
-              <div>
-                <h3 className="text-[18px] font-semibold text-ink">Edit Godown</h3>
-                <p className="text-[13px] text-ink-secondary">
-                  Update in-charges, place, and products linked to {editingGodown.name}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingGodown(null)}
-                className="grid size-8 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <GodownForm
-              initial={editingGodown}
+        <GodownDialog
+          key={editingGodown === "new" ? "new" : editingGodown.id}
+          title={editingGodown === "new" ? "Add a godown" : `Edit ${editingGodown.name}`}
+          subtitle={editingGodown === "new" ? "Name, place, in-charges and the products kept there." : "Update in-charges, place, and linked products."}
+          onClose={() => setEditingGodown(null)}
+        >
+          <GodownForm
+              initial={editingGodown === "new" ? undefined : editingGodown}
               products={products}
               staffProfiles={staffProfiles}
               designations={designations}
-              submitLabel="Save changes"
+              submitLabel={editingGodown === "new" ? "Add godown" : "Save changes"}
               onCancel={() => setEditingGodown(null)}
               onSubmit={async (data) => {
-                const res = await saveGodownAction({ ...data, id: editingGodown.id });
+                const isNew = editingGodown === "new";
+                const res = await saveGodownAction(isNew ? data : { ...data, id: editingGodown.id });
                 if (!res.ok || !res.godown) {
-                  toast(res.error || "Failed to update godown");
+                  toast(res.error || (isNew ? "Failed to add godown" : "Failed to update godown"));
                   return false;
                 }
-                setGodowns((prev) =>
-                  prev.map((item) => (item.id === res.godown!.id ? res.godown! : item))
-                );
-                toast(`Updated godown: ${res.godown.name}`);
+                const saved = res.godown;
+                setGodowns((prev) => (isNew ? [...prev, saved] : prev.map((item) => (item.id === saved.id ? saved : item))));
+                toast(isNew ? `Added godown: ${saved.name}` : `Updated godown: ${saved.name}`);
                 setEditingGodown(null);
                 return true;
               }}
             />
-          </div>
-        </div>
+        </GodownDialog>
       )}
     </div>
+  );
+}
+
+/**
+ * A modal dialog on the page's top layer (so the page's fade-in can't trap or clip it). Escape, the close button or a
+ * tap outside closes it.
+ */
+function GodownDialog({ title, subtitle, onClose, children }: { title: string; subtitle: string; onClose: () => void; children: React.ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    if (ref.current && !ref.current.open) ref.current.showModal();
+  }, []);
+  const close = () => ref.current?.close();
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+      className="m-auto w-[min(680px,calc(100vw-24px))] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-hairline bg-card p-0 text-ink shadow-raised backdrop:bg-black/35 open:animate-pop-in"
+    >
+      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-hairline bg-card px-6 py-4">
+        <div className="min-w-0">
+          <h3 id={titleId} className="truncate text-[18px] font-semibold text-ink">{title}</h3>
+          <p className="text-[13px] text-ink-secondary">{subtitle}</p>
+        </div>
+        <button type="button" aria-label="Close" onClick={close} className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-ink-secondary hover:bg-black/[0.05] hover:text-ink">
+          <X size={18} aria-hidden />
+        </button>
+      </div>
+      <div className="px-6 pb-6 pt-5">{children}</div>
+    </dialog>
   );
 }
 

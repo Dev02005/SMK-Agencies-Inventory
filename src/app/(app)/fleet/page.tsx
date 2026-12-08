@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { VehicleGroup } from "@/components/fleet/vehicle-card";
 import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { PageHeader } from "@/components/ui/page-header";
 import { getVehicles } from "@/lib/data";
 import { OwnerPage } from "@/components/auth/owner-only";
@@ -12,7 +11,7 @@ export const metadata: Metadata = { title: "Vehicles" };
 function VehiclesPageContent() {
   return (
     <>
-      <PageHeader title="Vehicles" subtitle="Renewals, service and running cost for every vehicle" actions={<DataOrigin of="vehicles" />} />
+      <PageHeader title="Vehicles" subtitle="Renewals, service and running cost for every vehicle" />
       <Suspense fallback={<ListSkeleton />}>
         <VehicleList />
       </Suspense>

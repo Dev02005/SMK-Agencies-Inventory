@@ -2,8 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, StatCard, StatRow } from "@/components/ui/blocks";
-import { ButtonLink } from "@/components/ui/button";
+import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { Today } from "@/components/ui/today";
 import { getCashSummary } from "@/lib/data";
@@ -19,12 +18,6 @@ export default function StaffCashPage() {
       <PageHeader
         title="Staff cash"
         subtitle={<>Opening + cash in − cash out = closing · <Today fallback="today" /></>}
-        actions={
-          <>
-            <SampleChip />
-            <ButtonLink href="/money/cash/handover/new">Hand over cash</ButtonLink>
-          </>
-        }
       />
       <Suspense fallback={<ListSkeleton />}>
         <CashSummary />

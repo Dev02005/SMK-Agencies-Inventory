@@ -2,7 +2,7 @@
 
 import { FileUp, Plus } from "lucide-react";
 import { useState, useSyncExternalStore } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink, IconButton } from "@/components/ui/button";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
@@ -69,7 +69,6 @@ export function BankAccountView({ accountId, account: saved, entries: savedEntri
           .join(" · ")}
         actions={
           <>
-            <SampleChip />
             <IconButton label="Import statement" onClick={() => setPanel(panel === "import" ? null : "import")} aria-expanded={panel === "import"}>
               <FileUp size={19} strokeWidth={1.9} aria-hidden />
             </IconButton>

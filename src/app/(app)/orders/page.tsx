@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getOrders, getProducts, getToday } from "@/lib/data";
@@ -16,7 +16,6 @@ export default function OrdersPage() {
         subtitle="What parties have asked for, and what is still to be sent"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/orders/new">New order</ButtonLink>
           </>
         }

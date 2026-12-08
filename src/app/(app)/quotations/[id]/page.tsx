@@ -7,9 +7,12 @@ import { QuotationSheet } from "@/components/print/quotation-sheet";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { findBuyerByMobile, getFirm, getOwnerName, getParty, getQuotation, isOwnQuotation } from "@/lib/data";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
+import { RoleGuard } from "@/components/ui/sub-nav";
+import { findBuyerByMobile, getFirm, getOwnerName, getParty, getQuotation } from "@/lib/data";
 import { quotationStatus } from "@/lib/labels";
 import { isBuyer } from "@/lib/party-kinds";
+import { deleteQuotationAction } from "../actions";
 import { SendQuotation } from "./send-quotation";
 
 export const metadata: Metadata = { title: "Quotation" };
@@ -26,7 +29,7 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
   const { id } = await params;
   const quotation = await getQuotation(id);
   if (!quotation) notFound();
-  const [firm, owner, own] = await Promise.all([getFirm(), getOwnerName(), isOwnQuotation(id)]);
+  const [firm, owner] = await Promise.all([getFirm(), getOwnerName()]);
   // Whose portal account it can go to: the party picked on the form, or else the buyer with its contact number.
   const picked = quotation.partyId ? await getParty(quotation.partyId) : undefined;
   const account = picked && isBuyer(picked.kind) ? picked : quotation.contact ? await findBuyerByMobile(quotation.contact) : undefined;
@@ -40,13 +43,14 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
           <Chip tone={status.tone}>{status.label}</Chip>
         </div>
         <div className="flex flex-wrap gap-2">
-          {own && (
-            <ButtonLink href={`/quotations/${id}/edit`} variant="secondary" icon={Pencil}>
-              Edit
-            </ButtonLink>
-          )}
+          <ButtonLink href={`/quotations/${id}/edit`} variant="secondary" icon={Pencil}>
+            Edit
+          </ButtonLink>
           <ButtonLink href="/sales/new">Convert to sale</ButtonLink>
           <PrintButton />
+          <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+            <ConfirmDelete what={`quotation ${quotation.quoteNo}`} label="Delete" onDelete={deleteQuotationAction.bind(null, id)} after="/quotations" />
+          </RoleGuard>
         </div>
       </div>
 
@@ -54,7 +58,6 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
         quotation={quotation}
         firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone }}
         owner={owner}
-        canChange={own}
         accountName={account?.name}
       />
 

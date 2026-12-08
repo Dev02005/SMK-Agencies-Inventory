@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getParties, getProfiles } from "@/lib/data";
@@ -17,7 +16,6 @@ export default function PartiesPage() {
         subtitle="Customers, sub-dealers, contractors, builders, supplier companies and lorry owners"
         actions={
           <>
-            <DataOrigin of="parties" />
             <ButtonLink href="/parties/new">New party</ButtonLink>
           </>
         }

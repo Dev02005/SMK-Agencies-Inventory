@@ -1,12 +1,11 @@
 import { Truck } from "lucide-react";
-import { SampleTag } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryState, lorryStateChip } from "@/lib/lorries";
 import { lineQty } from "@/lib/quantities";
 
-/** "AP 39 T 1234" with the lorry icon, marked when it is sample data. */
+/** "AP 39 T 1234" with the lorry icon. */
 export function LorryTitle({ lorry }: { lorry: Lorry }) {
   return (
     <span className="flex items-center gap-2.5">
@@ -14,7 +13,6 @@ export function LorryTitle({ lorry }: { lorry: Lorry }) {
         <Truck size={14} strokeWidth={2.2} aria-hidden />
       </span>
       {lorry.lorryNo}
-      <SampleTag record={lorry} />
     </span>
   );
 }

@@ -40,10 +40,3 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function useToast(): ShowToast {
   return useContext(ToastContext);
 }
-
-/** Success message for forms. */
-export function sampleSaveMessage(thing: string) {
-  const title = thing.trim();
-  const capitalized = title.charAt(0).toUpperCase() + title.slice(1);
-  return `${capitalized} saved successfully.`;
-}

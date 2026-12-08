@@ -2,12 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
-import { ButtonLink } from "@/components/ui/button";
+import { BackLink, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleActionButton } from "@/components/ui/sample-action";
 import { cn } from "@/lib/cn";
 import { getCashBook } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
@@ -43,13 +41,6 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
       <PageHeader
         title={book.name}
         subtitle={book.holder === "office" ? "Office cash box" : `${roleLabels[book.role]} · cash book`}
-        actions={
-          <>
-            <SampleChip />
-            <SampleActionButton message="Counted cash balance verified and logged.">Count cash</SampleActionButton>
-            <ButtonLink href="/money/cash/handover/new">Hand over</ButtonLink>
-          </>
-        }
       />
 
       <SectionCard title={`Today · ${formatDate(t.date)}`} action={<CountChip counted={t.counted} difference={difference} />}>

@@ -2,7 +2,7 @@
 
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type ReactNode } from "react";
+import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
@@ -13,8 +13,8 @@ import { addChit, recordInstalment, recordLifted } from "../records-actions";
 
 const num = (v: string) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
 
-/** The row above the chits: the data tag and Add chit, which opens the form below it. */
-export function AddChit({ tag, today }: { tag: ReactNode; today: string }) {
+/** Add chit, which opens the form below it. */
+export function AddChit({ today }: { today: string }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
@@ -80,8 +80,7 @@ export function AddChit({ tag, today }: { tag: ReactNode; today: string }) {
 
   return (
     <div className="mb-4 space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <div>{tag}</div>
+      <div className="flex items-center justify-end gap-3">
         {!open && (
           <Button onClick={() => setOpen(true)}>
             <Plus size={18} strokeWidth={2.25} aria-hidden /> Add chit

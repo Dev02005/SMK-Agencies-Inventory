@@ -1,5 +1,5 @@
 /**
- * Sample data for phase 5: payment reminder messages and the rules for when they go.
+ * The payment reminder messages and the rules for when they go, as they start out (Settings › Reminders).
  * The Telugu text is a starting draft for the owner to check before it is used.
  */
 import type { ReminderRules, ReminderTemplate } from "./types";

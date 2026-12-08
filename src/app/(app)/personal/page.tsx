@@ -2,7 +2,7 @@ import { Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBankAccounts, getChits, getNotes, getPolicies, getRentals, getToday } from "@/lib/data";
@@ -23,7 +23,7 @@ export default function PersonalPage() {
 function PersonalContent() {
   return (
     <>
-      <PageHeader title="Personal" subtitle="Only you can see this" actions={<SampleChip />} />
+      <PageHeader title="Personal" subtitle="Only you can see this" />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Overview />
       </Suspense>

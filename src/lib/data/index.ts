@@ -1,6 +1,6 @@
 /**
- * Data access for every screen: the sample books, with the firm's own records (local-data.ts, kept in local-data/
- * or in Supabase by store.ts) in their place. Screens only call these functions.
+ * Data access for every screen: the firm's own records (local-data.ts, kept in local-data/ or in Supabase by
+ * store.ts) and the lists built from them (masters.ts). There is no sample data. Screens only call these functions.
  */
 import "server-only";
 import { connection } from "next/server";
@@ -9,121 +9,65 @@ import { requireSession } from "@/lib/auth";
 import { todayISO } from "@/lib/format";
 import { billName, expenseHeadLabels } from "@/lib/labels";
 import { checkCredit } from "@/lib/sales";
-import * as base from "./sample";
-import * as base2 from "./sample-phase2";
-import * as base3 from "./sample-phase3";
-import * as base4 from "./sample-phase4";
+import * as base from "./masters";
+import { loadAppName } from "./app-name";
 import { loadFirms } from "./firms";
-import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
-import { loadFleet } from "./sample-fleet";
-import * as phase5 from "./sample-phase5";
+import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
+import { reminderRules, reminderTemplates } from "./reminder-defaults";
 import { saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashHolder, Chit, Expense, Godown, LedgerEntry, Lorry, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Sale, SaleLine, SaleStatus, StockMovement, StockSource, TransportMode, Vehicle, VehicleLoad } from "./types";
+import type { Ageing, BadDebt, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
 export type * from "./types";
 
-/** The fixed records (firm, products, people, banks, vehicles' chart) plus the dated ones built for `today`. */
-function buildBooks(today: string) {
-  const book = withoutSampleParties(base.buildSample(today));
-  const [dated2, dated3, dated4] = [base2.buildPhase2(book), base3.buildPhase3(book), base4.buildPhase4(book)].map(ofShownParties) as [
-    ReturnType<typeof base2.buildPhase2>,
-    ReturnType<typeof base3.buildPhase3>,
-    ReturnType<typeof base4.buildPhase4>,
-  ];
-  // Deliveries only for bills still in the book.
-  const billed = new Set(book.sales.map((s) => s.id));
-  dated3.deliveries = dated3.deliveries.filter((d) => billed.has(d.saleId));
-  return {
-    sample: { ...base, ...book },
-    phase2: { ...base2, ...dated2 },
-    phase3: { ...base3, ...dated3 },
-    phase4: { ...base4, ...dated4 },
-  };
-}
-
-/** Whether a sample record belongs to a party the screens show (or to no party at all). */
-const shownParty = (shown: Set<string>, x: unknown) => {
-  const r = x as { partyId?: unknown; assigned?: { partyId?: unknown } } | null;
-  if (r && typeof r === "object") {
-    if (typeof r.partyId === "string" && !shown.has(r.partyId)) return false;
-    if (r.assigned && typeof r.assigned.partyId === "string" && !shown.has(r.assigned.partyId)) return false;
-  }
-  return true;
+/**
+ * What is not saved in the records yet: these screens show nothing until a way to enter them is built. Kept as typed
+ * empty lists so the screens and reports that read them stay in shape.
+ */
+const notStoredYet = {
+  badDebts: [] as BadDebt[],
+  cashCounts: [] as CashCount[],
+  handovers: [] as CashHandover[],
+  reminders: [] as Reminder[],
+  policies: [] as InsurancePolicy[],
+  documents: [] as VaultDocument[],
+  personalNotes: [] as Note[],
+  bankExtras: [] as BankEntry[],
+  visits: [] as TourVisit[],
+  targets: [] as StaffTarget[],
+  loans: [] as Loan[],
+  salarySlips: [] as SalarySlip[],
+  deliveries: [] as Delivery[],
+  serviceLog: [] as ServiceRecord[],
+  trips: [] as Trip[],
+  transfers: [] as StockTransfer[],
 };
 
-/**
- * The sample book without the sample customers' records: their bills (and the stock those bills moved), receipts,
- * advances, payments and quotations. Cash bills and the firm's own parties' records stay.
- */
-function withoutSampleParties(book: ReturnType<typeof base.buildSample>) {
-  const shown = new Set(base.parties.map((p) => p.id));
-  const names = new Set(base.parties.map((p) => p.name.toLowerCase()));
-  // The last week's bills of sample customers stay as demo bills, to try the sales screens with: billed to Cash
-  // customer (with the sample buyer's name in the remarks), never in any party's ledger. Older ones go.
-  const weekAgo = base.addDays(book.SAMPLE_TODAY, -6);
-  const bookName = (id: string) => base.bookParties.find((p) => p.id === id)?.name ?? "Walk-in buyer";
-  const sales = book.sales.flatMap((s) => {
-    if (shownParty(shown, s)) return [s];
-    if (s.billDate < weekAgo) return [];
-    return [{ ...s, partyId: "cash", demo: true, remarks: [`Sample bill · ${bookName(s.partyId)}`, s.remarks].filter(Boolean).join(" · ") }];
-  });
-  const dropped = new Set(book.sales.filter((s) => !sales.includes(s)).map((s) => s.billNo).filter((n) => n !== undefined).map(String));
-  const fromDroppedBill = (ref: string) => {
-    const m = /^Bill (\d+)( cancelled)?$/.exec(ref);
-    return Boolean(m && dropped.has(m[1]));
-  };
-  return {
-    ...book,
-    sales,
-    stockMovements: book.stockMovements.filter((m) => !(m.kind === "sale" && fromDroppedBill(m.ref))),
-    receipts: book.receipts.filter((r) => shownParty(shown, r)),
-    commitments: book.commitments.filter((c) => shownParty(shown, c)),
-    payments: book.payments.filter((p) => shownParty(shown, p)),
-    quotations: book.quotations.filter((q) => names.has(q.clientName.toLowerCase())),
-  };
-}
-
-/** A later sample phase with every list's records of sample parties left out. */
-function ofShownParties<T extends object>(dated: T): T {
-  const shown = new Set(base.parties.map((p) => p.id));
-  return Object.fromEntries(Object.entries(dated).map(([k, v]) => [k, Array.isArray(v) ? v.filter((x) => shownParty(shown, x)) : v])) as T;
-}
-type Books = ReturnType<typeof buildBooks>;
-let builtFor = "";
-let sample: Books["sample"];
-let phase2: Books["phase2"];
-let phase3: Books["phase3"];
-let phase4: Books["phase4"];
-
 // When the records change on another server (online), every list built from them is built again, in the order they
-// depend on each other, and the dated books with them.
+// depend on each other.
 whenRecordsChange(() => {
   loadLocal();
-  loadFleet();
+  base.loadFleet();
   base.loadMasters();
-  base2.loadPhase2();
-  base3.loadPhase3();
-  builtFor = "";
+  base.loadBanks();
+  base.loadEmployees();
 });
 
 /** The latest records, fetched once per request (online; on a computer there is nothing to fetch). */
 const synced = cache(syncRecords);
 
+/** Today in India (YYYY-MM-DD), as of the request being answered (set by live()). */
+let today = todayISO();
+
 /**
- * Today's date in India (YYYY-MM-DD), with the latest records and the sample records brought up to it; they are
- * rebuilt when the date changes. Every reader of records awaits this first. It waits for the request (connection),
- * so neither a date nor a record is ever frozen into a page at build time.
+ * Today's date in India (YYYY-MM-DD), with the latest records. Every reader of records awaits this first. It waits
+ * for the request (connection), so neither a date nor a record is ever frozen into a page at build time.
  */
 async function live() {
   await connection();
   await synced();
-  const today = todayISO();
-  if (today !== builtFor) {
-    ({ sample, phase2, phase3, phase4 } = buildBooks(today));
-    builtFor = today;
-  }
+  today = todayISO();
   return today;
 }
 
@@ -156,6 +100,11 @@ export async function getFirm() {
 /** Every firm the owner has, in the order they were added (one of them is marked primary). */
 export async function getFirms() {
   return loadFirms();
+}
+
+/** The app's own name and short name (Settings › App name); the primary firm's name until one is saved. */
+export async function getAppName() {
+  return loadAppName();
 }
 
 /** The signed-in person, from the session (signing in again if there is none). */
@@ -209,18 +158,25 @@ export async function addRentDriver(name: string): Promise<{ name: string; added
 
 // ── Quick notes (the floating notes ball): each signed-in person's own ─────────────────────────────────────────
 
-export type QuickNote = { id: string; text: string; at: string };
+/** A quick note; remindAt (ISO time) when it should remind, done once ticked off. */
+export type QuickNote = { id: string; text: string; at: string; remindAt?: string; done?: boolean };
 
 export async function getMyQuickNotes(): Promise<QuickNote[]> {
   const me = await getCurrentUser();
-  return notesOf(me.id).map(({ id, text, at }) => ({ id, text, at }));
+  return notesOf(me.id).map(({ id, text, at, remindAt, done }) => ({ id, text, at, remindAt, done }));
 }
 
-export async function addMyQuickNote(text: string): Promise<QuickNote> {
+export async function addMyQuickNote(text: string, remindAt?: string): Promise<QuickNote> {
   const me = await getCurrentUser();
-  const note = { id: `note-${Date.now().toString(36)}`, profileId: me.id, text, at: new Date().toISOString() };
+  const note = { id: `note-${Date.now().toString(36)}`, profileId: me.id, text, at: new Date().toISOString(), ...(remindAt ? { remindAt } : {}) };
   await saving(() => addLocalNote(note));
-  return { id: note.id, text: note.text, at: note.at };
+  return { id: note.id, text: note.text, at: note.at, remindAt };
+}
+
+/** Ticks one of my notes off (or back on); false when it is gone. */
+export async function setMyQuickNoteDone(id: string, done: boolean): Promise<boolean> {
+  const me = await getCurrentUser();
+  return saving(() => updateLocalNote(me.id, id, { done }));
 }
 
 export async function removeMyQuickNote(id: string): Promise<boolean> {
@@ -243,7 +199,6 @@ export async function updateMyProfile(change: { name?: string; photo?: string | 
   return saving(() => {
     saveLocalProfileEdit(userId, change);
     base.loadMasters();
-    builtFor = "";
     return base.profiles.find((p) => p.id === userId) ?? base.profiles[0];
   });
 }
@@ -306,8 +261,8 @@ export async function saveGodown(godown: Godown): Promise<Godown> {
 /** Settings › Godowns: deletes a godown. Returns an error message if it cannot be deleted. */
 export async function deleteGodown(id: string): Promise<string | null> {
   return saving(() => {
-    const usedInPurchases = [...localPurchases(), ...sample.purchases].some((p) => p.godownId === id);
-    const usedInSales = [...localSales(), ...sample.sales].some((s) => s.godownId === id);
+    const usedInPurchases = localPurchases().some((p) => p.godownId === id);
+    const usedInSales = localSales().some((s) => s.godownId === id);
     if (usedInPurchases || usedInSales) {
       return "This godown has recorded purchases or sales, so it cannot be deleted.";
     }
@@ -348,7 +303,7 @@ export async function deleteProduct(id: string): Promise<string | null> {
   });
 }
 
-/** Settings › Products: clears all standard/sample products from the catalog. */
+/** Settings › Products: clears the standard catalogue items, keeping only products added by hand. */
 export async function clearAllStandardProducts(): Promise<void> {
   return saving(() => {
     clearStandardProducts(base.products);
@@ -382,12 +337,12 @@ export async function addProduct(input: { brand: string; variant: string; catego
 // ── Parties and ledgers ──────────────────────────────────────────────────────
 
 function ledgerFor(partyId: string): LedgerEntry[] {
-  const party = sample.parties.find((p) => p.id === partyId);
+  const party = base.parties.find((p) => p.id === partyId);
   if (!party) return [];
   const rows: Omit<LedgerEntry, "balance">[] = [];
   if (party.openingBalance !== 0) {
     rows.push({
-      date: sample.OPENING_DATE,
+      date: openingDate(),
       kind: "opening",
       ref: "Opening",
       narration: "Opening balance",
@@ -395,15 +350,15 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       credit: Math.max(-party.openingBalance, 0),
     });
   }
-  [...localSales(), ...sample.sales]
-    .filter((s) => s.partyId === partyId && s.status === "saved" && !s.demo)
+  localSales()
+    .filter((s) => s.partyId === partyId && s.status === "saved")
     .forEach((s) =>
       rows.push({
         date: s.billDate,
         kind: "sale",
         ref: `Bill ${s.billNo}`,
         href: `/sales/${s.id}`,
-        narration: s.lines.map((l) => sample.products.find((p) => p.id === l.productId)?.name).join(", "),
+        narration: s.lines.map((l) => base.products.find((p) => p.id === l.productId)?.name).join(", "),
         debit: s.total,
         credit: 0,
       }),
@@ -421,7 +376,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
           href: `/sales/lorries/${l.id}`,
           narration: b.lines
             .map((bl) => {
-              const p = sample.products.find((prod) => prod.id === bl.productId);
+              const p = base.products.find((prod) => prod.id === bl.productId);
               return `${bl.qty} ${p?.name ?? "bags"}`;
             })
             .join(", ") + ` · off lorry ${l.lorryNo}`,
@@ -431,7 +386,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       }
     });
   });
-  [...localReceipts(), ...sample.receipts]
+  localReceipts()
     .filter((r) => r.partyId === partyId)
     .forEach((r) =>
       rows.push({
@@ -443,8 +398,8 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         credit: r.amount,
       }),
     );
-  [...localPurchases(), ...sample.purchases]
-    .filter((p) => p.companyId === partyId && !p.demo)
+  localPurchases()
+    .filter((p) => p.companyId === partyId)
     .forEach((p) =>
       rows.push({
         date: p.invoiceDate,
@@ -456,7 +411,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         credit: p.total,
       }),
     );
-  [...localPayments(), ...sample.payments]
+  localPayments()
     .filter((p) => p.partyId === partyId)
     .forEach((p) =>
       rows.push({
@@ -469,7 +424,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       }),
     );
 
-  phase2.badDebts
+  notStoredYet.badDebts
     .filter((b) => b.partyId === partyId)
     .forEach((b) =>
       rows.push({
@@ -492,6 +447,12 @@ function ledgerFor(partyId: string): LedgerEntry[] {
   });
 }
 
+/** The first day of the financial year we are in (1 April): the date a party's opening balance is shown on. */
+function openingDate() {
+  const year = Number(today.slice(0, 4)) - (today.slice(5, 7) < "04" ? 1 : 0);
+  return `${year}-04-01`;
+}
+
 function daysBetween(fromIso: string, toIso: string) {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000);
 }
@@ -506,7 +467,7 @@ function ageingFor(partyId: string): Ageing {
     credits = Math.max(0, credits - e.debit);
     if (unpaid === 0) continue;
     // The opening balance is treated as at least 45 days old.
-    const age = e.kind === "opening" ? Math.max(45, daysBetween(e.date, sample.SAMPLE_TODAY)) : daysBetween(e.date, sample.SAMPLE_TODAY);
+    const age = e.kind === "opening" ? Math.max(45, daysBetween(e.date, today)) : daysBetween(e.date, today);
     const bucket = age <= 7 ? "0-7" : age <= 30 ? "8-30" : age <= 60 ? "31-60" : age <= 90 ? "61-90" : "90+";
     ageing[bucket] += unpaid;
   }
@@ -525,7 +486,7 @@ function withBalance(party: Party): PartyWithBalance {
 
 export async function getParties(): Promise<PartyWithBalance[]> {
   await live();
-  return sample.parties.map(withBalance);
+  return base.parties.map(withBalance);
 }
 
 /** Adds a customer or sub-dealer (New sale › New customer); they can be billed straight away. No credit until the owner sets a limit. */
@@ -541,14 +502,14 @@ export async function addParty(input: Omit<Party, "id" | "original">): Promise<P
   return withBalance(party);
 }
 
-/** Deletes a party added in the app or a real supplier; false for a sample party. */
+/** Deletes a party added in the app or a supplier; false when there is no such party. */
 export async function deleteParty(id: string): Promise<boolean> {
   return saving(() => removeLocalParty(base.parties, id));
 }
 
 export async function getParty(id: string): Promise<PartyWithBalance | undefined> {
   await live();
-  const party = sample.parties.find((p) => p.id === id);
+  const party = base.parties.find((p) => p.id === id);
   return party && withBalance(party);
 }
 
@@ -559,16 +520,16 @@ export async function findBuyerByMobile(mobile: string): Promise<Party | undefin
   await live();
   const wanted = mobileOf(mobile);
   if (wanted.length !== 10) return undefined;
-  return sample.parties.find((p) => isBuyer(p.kind) && mobileOf(p.mobile ?? "") === wanted);
+  return base.parties.find((p) => isBuyer(p.kind) && mobileOf(p.mobile ?? "") === wanted);
 }
 
 /**
  * Everything a signed-in party sees in the portal: their balance, ageing and statement (bills from the godown and off
- * lorries, payments). Sample bills are never in it, and the links to staff pages are left out.
+ * lorries, payments). The links to staff pages are left out.
  */
 export async function getCustomerAccount(partyId: string) {
   await live();
-  const party = sample.parties.find((p) => p.id === partyId && isBuyer(p.kind));
+  const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
   if (!party) return undefined;
   const ledger: LedgerEntry[] = ledgerFor(partyId).map((e) => ({
     date: e.date,
@@ -594,7 +555,7 @@ export async function getPartyAgeing(id: string) {
 
 // ── Sales, quotations, purchases, money ─────────────────────────────────────
 
-const partyName = (id: string) => sample.parties.find((p) => p.id === id)?.name ?? "Unknown party";
+const partyName = (id: string) => base.parties.find((p) => p.id === id)?.name ?? "Unknown party";
 const newestFirst = <T extends { date?: string; billDate?: string }>(a: T, b: T) =>
   (b.billDate ?? b.date ?? "").localeCompare(a.billDate ?? a.date ?? "");
 
@@ -604,8 +565,7 @@ const billOrder = (s: Sale) => s.billNo ?? Number.MAX_SAFE_INTEGER;
 /** The number the next bill would take: one after the highest so far. The owner can change it when approving. */
 /**
  * The next number in the one bill series that godown and lorry bills share (1, 2, 3…: bills 1 and 2 from a godown,
- * bill 3 from a lorry). Only bills actually saved count, so the sample bills never push it on; it starts at 1.
- * Godown sales join it once they are saved for real (today New sale only shows a sample message).
+ * bill 3 from a lorry). Only bills actually saved count; it starts at 1.
  */
 export async function getNextBillNo(): Promise<number> {
   await live();
@@ -785,7 +745,7 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
 
 export async function rejectSale(saleId: string, reason?: string): Promise<Sale> {
   return saving(() => {
-    const all = [...localSales(), ...sample.sales];
+    const all = localSales();
     const sale = all.find((s) => s.id === saleId);
     if (!sale) throw new Error("Sale not found");
 
@@ -819,7 +779,7 @@ export async function getSales(): Promise<SaleWithParty[]> {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedSales();
-  const combined = [...localSales(), ...sample.sales.filter((s) => !deleted.includes(s.id))];
+  const combined = localSales().filter((s) => !deleted.includes(s.id));
   return combined
     .filter((s) => canSee(visible, s.godownId))
     .map((s) => ({ ...s, partyName: partyName(s.partyId) }))
@@ -831,14 +791,14 @@ export async function getSale(id: string): Promise<SaleWithParty | undefined> {
   const visible = await visibleGodowns();
   const deleted = deletedSales();
   if (deleted.includes(id)) return undefined;
-  const combined = [...localSales(), ...sample.sales.filter((s) => !deleted.includes(s.id))];
+  const combined = localSales().filter((s) => !deleted.includes(s.id));
   const sale = combined.find((s) => s.id === id && canSee(visible, s.godownId));
   return sale && { ...sale, partyName: partyName(sale.partyId) };
 }
 
 export async function deleteSale(id: string): Promise<boolean> {
   return saving(() => {
-    const all = [...localSales(), ...sample.sales];
+    const all = localSales();
     const sale = all.find((s) => s.id === id);
     if (!sale) return false;
 
@@ -878,13 +838,13 @@ export async function deleteSale(id: string): Promise<boolean> {
 
 export async function getQuotations(): Promise<Quotation[]> {
   await live();
-  const combined = [...localQuotations(), ...sample.quotations];
+  const combined = localQuotations();
   return combined.sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export async function getQuotation(id: string): Promise<Quotation | undefined> {
   await live();
-  const combined = [...localQuotations(), ...sample.quotations];
+  const combined = localQuotations();
   return combined.find((q) => q.id === id);
 }
 
@@ -897,10 +857,10 @@ export async function addQuotation(input: Omit<Quotation, "id">): Promise<Quotat
   });
 }
 
-/** Quotations written in the app can be changed; the kept samples can't. */
-export async function isOwnQuotation(id: string) {
-  await live();
-  return localQuotations().some((q) => q.id === id);
+
+/** Deletes a quotation (and so takes it out of the customer's account); null when done, else why not. */
+export async function deleteQuotation(id: string): Promise<string | null> {
+  return saving(() => (removeLocalQuotation(id) ? null : "That quotation is no longer there. Reload the page."));
 }
 
 /** What the form sends: everything but the id and the sending history. */
@@ -924,7 +884,7 @@ export async function updateQuotation(id: string, input: QuotationInput): Promis
 
 /** The party a quotation belongs to: the one picked on the form, or else the buyer with its contact number. */
 async function quotationParty(q: Quotation) {
-  const picked = q.partyId ? sample.parties.find((p) => p.id === q.partyId && isBuyer(p.kind)) : undefined;
+  const picked = q.partyId ? base.parties.find((p) => p.id === q.partyId && isBuyer(p.kind)) : undefined;
   return picked ?? (q.contact ? await findBuyerByMobile(q.contact) : undefined);
 }
 
@@ -987,7 +947,7 @@ export type AddPurchaseInput = {
 
 export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
   return saving(() => {
-    const all = [...localPurchases(), ...sample.purchases];
+    const all = localPurchases();
     const maxNo = all.reduce((max, p) => Math.max(max, p.purchaseNo || 0), 0);
     const purchaseNo = maxNo + 1;
     const id = `pur-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -1038,7 +998,7 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
 /** The next purchase receipt number in our internal inward sequence (independent from sales bills). */
 export async function getNextPurchaseReceiptNo(): Promise<number> {
   await live();
-  const all = [...localPurchases(), ...sample.purchases];
+  const all = localPurchases();
   const maxNo = all.reduce((max, p) => Math.max(max, p.purchaseNo || 0), 0);
   return maxNo + 1;
 }
@@ -1047,7 +1007,7 @@ export async function getPurchases() {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedPurchases();
-  const combined = [...localPurchases(), ...sample.purchases.filter((p) => !deleted.includes(p.id))];
+  const combined = localPurchases().filter((p) => !deleted.includes(p.id));
   return combined
     .filter((p) => canSee(visible, p.godownId))
     .map((p) => ({ ...p, companyName: partyName(p.companyId) }))
@@ -1059,14 +1019,14 @@ export async function getPurchase(id: string) {
   const visible = await visibleGodowns();
   const deleted = deletedPurchases();
   if (deleted.includes(id)) return undefined;
-  const combined = [...localPurchases(), ...sample.purchases.filter((p) => !deleted.includes(p.id))];
+  const combined = localPurchases().filter((p) => !deleted.includes(p.id));
   const purchase = combined.find((p) => p.id === id && canSee(visible, p.godownId));
   return purchase && { ...purchase, companyName: partyName(purchase.companyId) };
 }
 
 export async function deletePurchase(id: string): Promise<boolean> {
   return saving(() => {
-    const all = [...localPurchases(), ...sample.purchases];
+    const all = localPurchases();
     const purchase = all.find((p) => p.id === id);
     if (!purchase) return false;
 
@@ -1101,7 +1061,7 @@ export async function deletePurchase(id: string): Promise<boolean> {
 
 export async function getReceipts(): Promise<(Receipt & { partyName: string })[]> {
   await live();
-  const all = [...localReceipts(), ...sample.receipts];
+  const all = localReceipts();
   return all
     .map((r) => ({ ...r, partyName: partyName(r.partyId) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.receiptNo - a.receiptNo);
@@ -1109,7 +1069,7 @@ export async function getReceipts(): Promise<(Receipt & { partyName: string })[]
 
 export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Promise<Receipt> {
   return saving(() => {
-    const existing = [...localReceipts(), ...sample.receipts];
+    const existing = localReceipts();
     const receiptNo = existing.reduce((max, r) => Math.max(max, r.receiptNo), 0) + 1;
     const id = `rec-${Date.now()}`;
     const receipt: Receipt = { ...input, id, receiptNo };
@@ -1120,7 +1080,7 @@ export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Prom
 
 export async function getPayments(): Promise<(Payment & { partyName: string })[]> {
   await live();
-  const all = [...localPayments(), ...sample.payments];
+  const all = localPayments();
   return all
     .map((p) => ({ ...p, partyName: partyName(p.partyId) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.paymentNo - a.paymentNo);
@@ -1128,7 +1088,7 @@ export async function getPayments(): Promise<(Payment & { partyName: string })[]
 
 export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
   return saving(() => {
-    const existing = [...localPayments(), ...sample.payments];
+    const existing = localPayments();
     const paymentNo = existing.reduce((max, p) => Math.max(max, p.paymentNo), 0) + 1;
     const id = `pay-${Date.now()}`;
     const payment: Payment = { ...input, id, paymentNo };
@@ -1143,7 +1103,7 @@ export async function getStockBalances() {
   await live();
   const visible = await visibleGodowns();
   const totals = new Map<string, { godownId: string; productId: string; qty: number }>();
-  const movements = [...sample.stockMovements, ...localStockMovements()];
+  const movements = localStockMovements();
   for (const m of movements.filter((x) => canSee(visible, x.godownId))) {
     const key = `${m.godownId}|${m.productId}`;
     const row = totals.get(key) ?? { godownId: m.godownId, productId: m.productId, qty: 0 };
@@ -1157,14 +1117,14 @@ export async function getStockBalances() {
 export async function getAllStockMovements() {
   await live();
   const visible = await visibleGodowns();
-  const movements = [...sample.stockMovements, ...localStockMovements()];
+  const movements = localStockMovements();
   return movements.filter((m) => canSee(visible, m.godownId));
 }
 
 export async function getStockMovements() {
   await live();
   const visible = await visibleGodowns();
-  const movements = [...sample.stockMovements, ...localStockMovements()];
+  const movements = localStockMovements();
   return movements.filter((m) => m.kind !== "opening" && canSee(visible, m.godownId)).sort((a, b) => b.date.localeCompare(a.date));
 }
 
@@ -1176,12 +1136,14 @@ export async function getDashboard() {
   const parties = await getParties();
   const customers = parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner");
 
-  const pending = [...localSales(), ...sample.sales].filter((s) => s.status === "pending_approval");
+  const pending = localSales().filter((s) => s.status === "pending_approval");
   const approvals = pending.map((s) => {
     const party = parties.find((p) => p.id === s.partyId);
     const credit = party && checkCredit(party.creditLimit, party.balance, s.total);
     return {
       id: s.id,
+      /** The godown the goods go out from: the home card groups approvals under it. */
+      godown: s.godownId ? godownName(s.godownId) : "Godown not set",
       title: `${party?.name ?? "Customer"} · ${billName(s)}`,
       detail: credit?.overLimit ? `Over credit limit by ₹${credit.over.toLocaleString("en-IN")}` : "Staff sale: add the bill no. and prices, then approve",
       href: `/sales/${s.id}`,
@@ -1225,8 +1187,6 @@ export type Activity = {
   href: string;
   /** A sale still waiting for the owner's prices and approval. */
   pending?: boolean;
-  /** A kept sample record (tagged Sample on screen). */
-  sample?: boolean;
 };
 
 /**
@@ -1241,17 +1201,17 @@ export async function getActivity(): Promise<Activity[]> {
   for (const s of sales) {
     if (s.status === "cancelled") continue;
     const pending = s.status === "pending_approval";
-    items.push({ id: `sale-${s.id}`, date: s.billDate, kind: "sale", title: pending ? "Sale waiting for approval" : `Bill #${s.billNo}`, detail: s.partyName, amount: s.total, flow: "in", href: `/sales/${s.id}`, pending, sample: s.demo });
+    items.push({ id: `sale-${s.id}`, date: s.billDate, kind: "sale", title: pending ? "Sale waiting for approval" : `Bill #${s.billNo}`, detail: s.partyName, amount: s.total, flow: "in", href: `/sales/${s.id}`, pending });
   }
   for (const l of lorries) {
-    items.push({ id: `lorry-${l.id}`, date: l.invoiceDate, kind: "lorry_purchase", title: `Lorry ${l.lorryNo}`, detail: l.companyName, amount: l.invoiceValue ?? 0, flow: "out", href: `/sales/lorries/${l.id}`, sample: l.sample });
+    items.push({ id: `lorry-${l.id}`, date: l.invoiceDate, kind: "lorry_purchase", title: `Lorry ${l.lorryNo}`, detail: l.companyName, amount: l.invoiceValue ?? 0, flow: "out", href: `/sales/lorries/${l.id}` });
     (l.sale?.bills ?? []).forEach((b, i) => {
-      const buyer = (b.partyId && sample.parties.find((p) => p.id === b.partyId)?.name) || b.soldTo || b.cashName;
-      items.push({ id: `lorry-${l.id}-bill-${i}`, date: b.date ?? l.sale!.updatedOn, kind: "lorry_sale", title: `Bill #${b.billNo}`, detail: [buyer, `from lorry ${l.lorryNo}`].filter(Boolean).join(", "), amount: b.amount, flow: "in", href: `/sales/lorries/${l.id}`, sample: l.sample });
+      const buyer = (b.partyId && base.parties.find((p) => p.id === b.partyId)?.name) || b.soldTo || b.cashName;
+      items.push({ id: `lorry-${l.id}-bill-${i}`, date: b.date ?? l.sale!.updatedOn, kind: "lorry_sale", title: `Bill #${b.billNo}`, detail: [buyer, `from lorry ${l.lorryNo}`].filter(Boolean).join(", "), amount: b.amount, flow: "in", href: `/sales/lorries/${l.id}` });
     });
   }
   for (const p of purchases) {
-    items.push({ id: `purchase-${p.id}`, date: p.invoiceDate, kind: "purchase", title: `Purchase #${p.purchaseNo}`, detail: p.companyName, amount: p.total, flow: "out", href: `/purchases/${p.id}`, sample: p.demo });
+    items.push({ id: `purchase-${p.id}`, date: p.invoiceDate, kind: "purchase", title: `Purchase #${p.purchaseNo}`, detail: p.companyName, amount: p.total, flow: "out", href: `/purchases/${p.id}` });
   }
   for (const r of receipts) {
     items.push({ id: `receipt-${r.id}`, date: r.date, kind: "receipt", title: `Receipt #${r.receiptNo}`, detail: `${r.partyName}, ${r.mode.toUpperCase()}`, amount: r.amount, flow: "in", href: `/parties/${r.partyId}` });
@@ -1286,15 +1246,15 @@ export type CashDay = {
 };
 
 function holderName(holder: CashHolder) {
-  if (holder === phase2.OFFICE) return "Office cash";
-  if (holder.startsWith("bank:")) return phase2.bankAccounts.find((a) => `bank:${a.id}` === holder)?.name ?? "Bank";
-  return sample.profiles.find((p) => p.id === holder)?.fullName ?? holder;
+  if (holder === base.OFFICE) return "Office cash";
+  if (holder.startsWith("bank:")) return base.bankAccounts.find((a) => `bank:${a.id}` === holder)?.name ?? "Bank";
+  return base.profiles.find((p) => p.id === holder)?.fullName ?? holder;
 }
 
 function cashEntries(holder: CashHolder): CashEntry[] {
   const entries: CashEntry[] = [];
-  sample.receipts
-    .filter((r) => r.mode === "cash" && phase2.cashHolderOf(r) === holder)
+  localReceipts()
+    .filter((r) => r.mode === "cash" && base.cashHolderOf(r) === holder)
     .forEach((r) =>
       entries.push({
         date: r.date,
@@ -1304,7 +1264,7 @@ function cashEntries(holder: CashHolder): CashEntry[] {
         href: `/parties/${r.partyId}`,
       }),
     );
-  phase2.handovers
+  notStoredYet.handovers
     .filter((h) => h.from === holder || h.to === holder)
     .forEach((h) => {
       const outgoing = h.from === holder;
@@ -1315,11 +1275,11 @@ function cashEntries(holder: CashHolder): CashEntry[] {
         amount: outgoing ? -h.amount : h.amount,
       });
     });
-  phase2.expenses
+  localExpenses()
     .filter((e) => e.paidFrom === "cash" && e.paidBy === holder)
     .forEach((e) => entries.push({ date: e.date, kind: "expense", description: `${e.description}`, amount: -e.amount, href: "/money/expenses" }));
-  if (holder === phase2.OFFICE) {
-    sample.payments
+  if (holder === base.OFFICE) {
+    localPayments()
       .filter((p) => p.mode === "cash")
       .forEach((p) => entries.push({ date: p.date, kind: "payment", description: `Payment ${p.paymentNo} · ${partyName(p.partyId)}`, amount: -p.amount }));
   }
@@ -1330,21 +1290,23 @@ function cashEntries(holder: CashHolder): CashEntry[] {
 function cashDays(holder: CashHolder): CashDay[] {
   const entries = cashEntries(holder);
   const days: CashDay[] = [];
-  let balance = phase2.openingCash[holder] ?? 0;
-  for (let day = sample.OPENING_DATE; day <= sample.SAMPLE_TODAY; day = nextDay(day)) {
+  // From the first day this holder had cash moving (or today), starting from nothing in hand.
+  let balance = 0;
+  const first = entries[0]?.date;
+  for (let day = first && first < today ? first : today; day <= today; day = nextDay(day)) {
     const todays = entries.filter((e) => e.date === day);
     const cashIn = todays.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0);
     const cashOut = Math.abs(todays.filter((e) => e.amount < 0).reduce((s, e) => s + e.amount, 0));
     const opening = balance;
     balance = opening + cashIn - cashOut;
-    if (cashIn || cashOut || day === sample.SAMPLE_TODAY) {
+    if (cashIn || cashOut || day === today) {
       days.push({
         date: day,
         opening,
         cashIn,
         cashOut,
         closing: balance,
-        counted: phase2.cashCounts.find((c) => c.holder === holder && c.date === day)?.counted,
+        counted: notStoredYet.cashCounts.find((c) => c.holder === holder && c.date === day)?.counted,
       });
     }
   }
@@ -1360,8 +1322,8 @@ function nextDay(iso: string) {
 /** People who hold business cash: the office box, sales & collection staff and drivers. */
 async function getCashHolders() {
   return [
-    { holder: phase2.OFFICE, name: "Office cash", role: "office" as const },
-    ...sample.profiles.filter((p) => p.role === "field" || p.role === "driver").map((p) => ({ holder: p.id, name: p.fullName, role: p.role })),
+    { holder: base.OFFICE, name: "Office cash", role: "office" as const },
+    ...base.profiles.filter((p) => p.role === "field" || p.role === "driver").map((p) => ({ holder: p.id, name: p.fullName, role: p.role })),
   ];
 }
 
@@ -1391,77 +1353,32 @@ export async function getCashBook(holder: CashHolder) {
 
 // ── Expenses ─────────────────────────────────────────────────────────────────
 
+/** The firm's vehicles by name, for charging an expense to one (personal cars and bikes are left out). */
 export async function getVehicleNames() {
   await live();
-  return base2.vehicleNames;
+  return base.vehicles.filter((v) => !isPersonalVehicle(v)).map(base.vehicleLabel);
 }
 
 export async function getExpenses(): Promise<(Expense & { paidFromLabel: string })[]> {
   await live();
-  const all = [...localExpenses(), ...phase2.expenses];
+  const all = localExpenses();
   return all
     .map((e) => ({
       ...e,
-      paidFromLabel: e.paidFrom === "cash" ? `Cash · ${holderName(e.paidBy ?? phase2.OFFICE)}` : holderName(`bank:${e.paidFrom}`),
+      paidFromLabel: e.paidFrom === "cash" ? `Cash · ${holderName(e.paidBy ?? base.OFFICE)}` : holderName(`bank:${e.paidFrom}`),
     }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.expenseNo - a.expenseNo);
 }
 
 export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Promise<Expense> {
   return saving(() => {
-    const existing = [...localExpenses(), ...phase2.expenses];
+    const existing = localExpenses();
     const expenseNo = existing.reduce((max, e) => Math.max(max, e.expenseNo), 0) + 1;
     const id = `exp-${Date.now()}`;
     const expense: Expense = { ...input, id, expenseNo };
     saveLocalExpense(expense);
     return expense;
   });
-}
-
-// ── Advances and cement commitments ─────────────────────────────────────────
-
-export async function getCommitments() {
-  await live();
-  return sample.commitments.map((c) => {
-    const partySales = [...localSales(), ...sample.sales]
-      .filter((s) => s.partyId === c.partyId && s.status === "saved" && s.billDate >= c.date)
-      .sort((a, b) => a.billDate.localeCompare(b.billDate));
-    const supplies: { saleId: string; billNo?: number; date: string; bags: number; amount: number }[] = [];
-    if (c.kind === "fixed_price") {
-      let left = c.bags ?? 0;
-      for (const s of partySales) {
-        const bags = s.lines.filter((l) => l.productId === c.productId).reduce((n, l) => n + l.qty, 0);
-        const used = Math.min(bags, left);
-        if (used > 0) supplies.push({ saleId: s.id, billNo: s.billNo, date: s.billDate, bags: used, amount: used * (c.rate ?? 0) });
-        left -= used;
-      }
-    } else {
-      let left = c.amount;
-      for (const s of partySales) {
-        const used = Math.min(s.total, left);
-        if (used > 0) supplies.push({ saleId: s.id, billNo: s.billNo, date: s.billDate, bags: 0, amount: used });
-        left -= used;
-      }
-    }
-    const suppliedBags = supplies.reduce((n, x) => n + x.bags, 0);
-    const adjusted = supplies.reduce((n, x) => n + x.amount, 0);
-    return {
-      ...c,
-      partyName: partyName(c.partyId),
-      productName: sample.products.find((p) => p.id === c.productId)?.name,
-      supplies,
-      suppliedBags,
-      remainingBags: (c.bags ?? 0) - suppliedBags,
-      adjusted,
-      remainingAmount: c.amount - adjusted,
-      status: c.amount - adjusted <= 0 ? ("completed" as const) : ("active" as const),
-    };
-  });
-}
-
-export async function getCommitment(id: string) {
-  await live();
-  return (await getCommitments()).find((c) => c.id === id);
 }
 
 // ── Ageing, reminders and bad debts ─────────────────────────────────────────
@@ -1473,19 +1390,19 @@ export async function getAgeingReport() {
     .map((p) => {
       const ageing = ageingFor(p.id);
       const unpaid = Object.values(ageing).reduce((s, v) => s + v, 0);
-      const lastReminder = phase2.reminders.filter((r) => r.partyId === p.id).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const lastReminder = notStoredYet.reminders.filter((r) => r.partyId === p.id).sort((a, b) => b.date.localeCompare(a.date))[0];
       const overdue = unpaid - ageing["0-7"];
       return {
         id: p.id,
         name: p.name,
         place: p.place,
-        staff: sample.profiles.find((s) => s.id === p.assignedTo)?.fullName,
+        staff: base.profiles.find((s) => s.id === p.assignedTo)?.fullName,
         ageing,
         unpaid,
         overdue,
         lastReminder,
         // Rule from the plan: remind once a bill passes 7 days, then weekly.
-        dueForReminder: overdue > 0 && (!lastReminder || daysBetween(lastReminder.date, sample.SAMPLE_TODAY) >= 7),
+        dueForReminder: overdue > 0 && (!lastReminder || daysBetween(lastReminder.date, today) >= 7),
       };
     })
     .filter((p) => p.unpaid > 0)
@@ -1494,41 +1411,35 @@ export async function getAgeingReport() {
 
 export async function getReminders() {
   await live();
-  return [...phase2.reminders].map((r) => ({ ...r, partyName: partyName(r.partyId) })).sort((a, b) => b.date.localeCompare(a.date));
+  return [...notStoredYet.reminders].map((r) => ({ ...r, partyName: partyName(r.partyId) })).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export async function getBadDebts() {
   await live();
-  return phase2.badDebts.map((b) => ({ ...b, partyName: partyName(b.partyId), approvedByName: holderName(b.approvedBy) }));
+  return notStoredYet.badDebts.map((b) => ({ ...b, partyName: partyName(b.partyId), approvedByName: holderName(b.approvedBy) }));
 }
 
 // ── Banks ────────────────────────────────────────────────────────────────────
 
+/** An account's book: expenses paid from it and cash deposited into it. Receipts and payments don't name an account yet. */
 function bankEntries(accountId: string): (BankEntry & { balance: number })[] {
   const entries: BankEntry[] = [];
-  const nonCash = (mode: string) => (accountId === "acc-sbi" ? mode === "upi" || mode === "neft" : accountId === "acc-ubi" ? mode === "cheque" : false);
-  sample.receipts
-    .filter((r) => nonCash(r.mode))
-    .forEach((r) => entries.push({ id: r.id, accountId, date: r.date, amount: r.amount, description: `Receipt ${r.receiptNo} · ${partyName(r.partyId)}`, href: `/parties/${r.partyId}` }));
-  sample.payments
-    .filter((p) => nonCash(p.mode))
-    .forEach((p) => entries.push({ id: p.id, accountId, date: p.date, amount: -p.amount, description: `Payment ${p.paymentNo} · ${partyName(p.partyId)}`, href: `/parties/${p.partyId}` }));
-  phase2.expenses
+  localExpenses()
     .filter((e) => e.paidFrom === accountId)
     .forEach((e) => entries.push({ id: e.id, accountId, date: e.date, amount: -e.amount, description: e.description, href: "/money/expenses" }));
-  phase2.handovers
+  notStoredYet.handovers
     .filter((h) => h.to === `bank:${accountId}`)
     .forEach((h) => entries.push({ id: h.id, accountId, date: h.date, amount: h.amount, description: `Cash deposited from ${holderName(h.from)}` }));
-  [...phase2.businessBankExtras, ...phase2.personalBankEntries].filter((e) => e.accountId === accountId).forEach((e) => entries.push(e));
+  notStoredYet.bankExtras.filter((e) => e.accountId === accountId).forEach((e) => entries.push(e));
 
   entries.sort((a, b) => a.date.localeCompare(b.date));
-  let balance = phase2.bankAccounts.find((a) => a.id === accountId)?.openingBalance ?? 0;
+  let balance = base.bankAccounts.find((a) => a.id === accountId)?.openingBalance ?? 0;
   return entries.map((e) => ({ ...e, balance: (balance += e.amount) }));
 }
 
 export async function getBankAccounts(scope: "business" | "personal" = "business") {
   await live();
-  return phase2.bankAccounts
+  return base.bankAccounts
     .filter((a) => a.scope === scope)
     .map((a) => ({ ...a, balance: bankEntries(a.id).at(-1)?.balance ?? a.openingBalance }));
 }
@@ -1537,8 +1448,7 @@ export async function getBankAccounts(scope: "business" | "personal" = "business
 export async function addPersonalBankAccount(account: { bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; openingBalance: number }) {
   return saving(() => {
     const saved = addLocalPersonalBank(account);
-    base2.loadPhase2();
-    builtFor = "";
+    base.loadBanks();
     return saved;
   });
 }
@@ -1559,11 +1469,11 @@ function monthOffset(iso: string, months: number, day: number) {
   return `${year}-${String(month).padStart(2, "0")}-${String(Math.min(day, last)).padStart(2, "0")}`;
 }
 
-/** The owner's chits (the ones entered in the app, then the sample ones), with what is paid and the next instalment. */
+/** The owner's chits, with what is paid and the next instalment. */
 export async function getChits() {
   await live();
   const today = todayISO();
-  return [...localChits(), ...phase2.chits].map((c) => {
+  return localChits().map((c) => {
     const recorded = c.payments ?? [];
     const paidMonths = c.paidMonths + recorded.length;
     const nextDue = paidMonths < c.months ? monthOffset(c.startDate, paidMonths, c.dueDay) : undefined;
@@ -1609,13 +1519,13 @@ export async function recordChitLifted(id: string, lifted: NonNullable<Chit["lif
   });
 }
 
-/** Rent received and paid (the ones entered in the app, then the sample ones), with what is due this month. */
+/** Rent received and paid, with what is due this month. */
 export async function getRentals() {
   await live();
   const today = todayISO();
   const thisMonth = today.slice(0, 7);
   const day = Number(today.slice(8, 10));
-  return [...localRentals(), ...phase2.rentals].map((r) => {
+  return localRentals().map((r) => {
     const status = r.paidThrough >= thisMonth ? ("paid" as const) : day > r.dueDay ? ("overdue" as const) : ("due" as const);
     const [py, pm] = r.paidThrough.split("-").map(Number);
     const [ty, tm] = thisMonth.split("-").map(Number);
@@ -1647,26 +1557,26 @@ export async function recordRentPayment(id: string, payment: NonNullable<Rental[
 
 export async function getPolicies() {
   await live();
-  return phase2.policies
-    .map((p) => ({ ...p, daysLeft: daysBetween(sample.SAMPLE_TODAY, p.nextDue) }))
+  return notStoredYet.policies
+    .map((p) => ({ ...p, daysLeft: daysBetween(today, p.nextDue) }))
     .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
 }
 
 export async function getNotes() {
   await live();
-  return [...phase2.notes].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  return [...notStoredYet.personalNotes].sort((a, b) => Number(b.pinned) - Number(a.pinned));
 }
 
 export async function getDocuments() {
   await live();
-  return [...phase2.documents].sort((a, b) => b.addedOn.localeCompare(a.addedOn));
+  return [...notStoredYet.documents].sort((a, b) => b.addedOn.localeCompare(a.addedOn));
 }
 
 // ── People: employees, tours, targets, salary ───────────────────────────────
 
-const staffName = (id: string | undefined) => sample.profiles.find((p) => p.id === id)?.fullName ?? "Office";
+const staffName = (id: string | undefined) => base.profiles.find((p) => p.id === id)?.fullName ?? "Office";
 
-function loanBalance(loan: (typeof phase3.loans)[number]) {
+function loanBalance(loan: (typeof notStoredYet.loans)[number]) {
   return loan.amount - loan.repayments.reduce((s, r) => s + r.amount, 0);
 }
 
@@ -1681,7 +1591,7 @@ function designationsNow(): Record<string, string> {
   return {
     ...(owner ? { [owner.id]: ownerDesignation ?? "Owner" } : {}),
     ...adminDesignations(),
-    ...Object.fromEntries(base3.employees.map((e) => [e.profileId, e.designation])),
+    ...Object.fromEntries(base.employees.map((e) => [e.profileId, e.designation])),
   };
 }
 
@@ -1694,17 +1604,17 @@ export async function getSignInPeople(): Promise<(Profile & { designation: strin
 
 export async function getEmployees() {
   await live();
-  return phase3.employees.map((e) => {
-    const profile = sample.profiles.find((p) => p.id === e.profileId)!;
+  return base.employees.map((e) => {
+    const profile = base.profiles.find((p) => p.id === e.profileId)!;
     // The vehicle they drive: the one the owner set them on (Vehicles and New sale read the same).
-    const drives = phase4.vehicles.find((v) => v.driverId === e.profileId);
+    const drives = base.vehicles.find((v) => v.driverId === e.profileId);
     return {
       ...profile,
       ...e,
-      vehicle: drives ? phase4.vehicleLabel(drives) : e.vehicle,
+      vehicle: drives ? base.vehicleLabel(drives) : e.vehicle,
       vehicleId: drives?.id,
-      partiesCount: sample.parties.filter((p) => p.assignedTo === e.profileId).length,
-      loanBalance: phase3.loans.filter((l) => l.profileId === e.profileId).reduce((s, l) => s + loanBalance(l), 0),
+      partiesCount: base.parties.filter((p) => p.assignedTo === e.profileId).length,
+      loanBalance: notStoredYet.loans.filter((l) => l.profileId === e.profileId).reduce((s, l) => s + loanBalance(l), 0),
     };
   });
 }
@@ -1720,17 +1630,15 @@ export async function getEmployee(id: string) {
     target: (await getTargets()).find((t) => t.profileId === id),
     visits: (await getVisits()).filter((v) => v.profileId === id),
     loans: (await getLoans()).filter((l) => l.profileId === id),
-    slips: phase3.salarySlips().filter((s) => s.profileId === id),
+    slips: notStoredYet.salarySlips.filter((s) => s.profileId === id),
   };
 }
 
 /** Builds every list made from people and vehicles again, so sales, People and Vehicles show a change at once. */
 function rebuildPeopleAndFleet() {
-  loadFleet();
+  base.loadFleet();
   base.loadMasters();
-  base2.loadPhase2();
-  base3.loadPhase3();
-  builtFor = "";
+  base.loadEmployees();
 }
 
 /**
@@ -1743,7 +1651,7 @@ export async function updateStaffDetails(
 ): Promise<{ ok: true } | { ok: false; problem: string }> {
   const person = (await getProfiles()).find((p) => p.id === id);
   if (!person || person.role === "owner") return { ok: false, problem: "That person is no longer on the staff list." };
-  if (!isLocalStaff(id)) return { ok: false, problem: "This is a sample staff member; only the firm's own staff can be edited." };
+  if (!isLocalStaff(id)) return { ok: false, problem: "That person is not on the staff list." };
   if (change.mobile !== person.mobile && (await getProfiles()).some((p) => p.id !== id && p.mobile === change.mobile)) {
     return { ok: false, problem: "Someone else already signs in with that mobile number." };
   }
@@ -1762,7 +1670,7 @@ export async function updateVehicleDetails(id: string, change: VehicleChange): P
   if (change.driver && !(await getProfiles()).some((p) => p.id === change.driver && p.role === "driver")) return { ok: false, problem: "Choose one of the drivers." };
   return saving(() => {
     const newId = saveLocalVehicle(id, change);
-    if (!newId) return { ok: false as const, problem: "Another vehicle already has that number, or this one is a sample vehicle." };
+    if (!newId) return { ok: false as const, problem: "Another vehicle already has that number, or this vehicle is no longer in the list." };
     rebuildPeopleAndFleet();
     return { ok: true as const, id: newId };
   });
@@ -1770,42 +1678,41 @@ export async function updateVehicleDetails(id: string, change: VehicleChange): P
 
 export async function getVisits() {
   await live();
-  return phase3.visits
+  return notStoredYet.visits
     .map((v) => ({ ...v, staffName: staffName(v.profileId), partyName: v.partyId ? partyName(v.partyId) : (v.prospect ?? "New party") }))
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function getTargets() {
   await live();
-  const month = sample.SAMPLE_TODAY.slice(0, 7);
+  const month = today.slice(0, 7);
   const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  return phase3.targets.map((t) => {
-    const mine = new Set(sample.parties.filter((p) => p.assignedTo === t.profileId).map((p) => p.id));
-    const bills = sample.sales.filter((s) => mine.has(s.partyId) && s.status === "saved" && s.billDate.startsWith(t.month));
-    const collected = sample.receipts.filter((r) => mine.has(r.partyId) && r.date.startsWith(t.month)).reduce((s, r) => s + r.amount, 0);
+  return notStoredYet.targets.map((t) => {
+    const mine = new Set(base.parties.filter((p) => p.assignedTo === t.profileId).map((p) => p.id));
+    const bills = localSales().filter((s) => mine.has(s.partyId) && s.status === "saved" && s.billDate.startsWith(t.month));
+    const collected = localReceipts().filter((r) => mine.has(r.partyId) && r.date.startsWith(t.month)).reduce((s, r) => s + r.amount, 0);
     return {
       ...t,
       name: staffName(t.profileId),
       salesActual: bills.reduce((s, x) => s + x.total, 0),
-      bagsActual: bills.flatMap((s) => s.lines).filter((l) => l.productId.startsWith("p-deccan")).reduce((s, l) => s + l.qty, 0),
+      bagsActual: bills.flatMap((s) => s.lines).filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + l.qty, 0),
       collectionsActual: collected,
       /** Share of the month gone, to judge whether progress is on track. */
-      monthElapsed: Number(sample.SAMPLE_TODAY.slice(8, 10)) / daysInMonth,
+      monthElapsed: Number(today.slice(8, 10)) / daysInMonth,
     };
   });
 }
 
 export async function getLoans() {
   await live();
-  return phase3.loans.map((l) => ({ ...l, name: staffName(l.profileId), balance: loanBalance(l) }));
+  return notStoredYet.loans.map((l) => ({ ...l, name: staffName(l.profileId), balance: loanBalance(l) }));
 }
 
 export async function getSalarySheet(month: string) {
   await live();
-  return phase3
-    .salarySlips()
+  return notStoredYet.salarySlips
     .filter((s) => s.month === month)
-    .map((s) => ({ ...s, name: staffName(s.profileId), role: sample.profiles.find((p) => p.id === s.profileId)!.role }));
+    .map((s) => ({ ...s, name: staffName(s.profileId), role: base.profiles.find((p) => p.id === s.profileId)!.role }));
 }
 
 // ── Orders and deliveries ────────────────────────────────────────────────────
@@ -1814,11 +1721,11 @@ export async function getSalarySheet(month: string) {
 export async function getOrders() {
   await live();
   const visible = await visibleGodowns();
-  const allOrders = [...localOrders(), ...phase3.orders];
+  const allOrders = localOrders();
   return allOrders
     .filter((o) => canSee(visible, o.godownId))
     .map((o) => {
-      const bills = o.saleIds.map((id) => [...localSales(), ...sample.sales].find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
+      const bills = o.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
       const dispatchedQty = (productId: string) => bills.flatMap((b) => b.lines).filter((l) => l.productId === productId).reduce((s, l) => s + l.qty, 0);
       return {
         ...o,
@@ -1832,7 +1739,7 @@ export async function getOrders() {
 
 export async function addOrder(input: Omit<Order, "id" | "orderNo">): Promise<Order> {
   return saving(() => {
-    const existing = [...localOrders(), ...phase3.orders];
+    const existing = localOrders();
     const orderNo = existing.reduce((max, o) => Math.max(max, o.orderNo), 0) + 1;
     const id = `ord-${Date.now()}`;
     const order: Order = {
@@ -1847,7 +1754,7 @@ export async function addOrder(input: Omit<Order, "id" | "orderNo">): Promise<Or
 
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
   return saving(() => {
-    const all = [...localOrders(), ...phase3.orders];
+    const all = localOrders();
     const found = all.find((o) => o.id === id);
     if (!found) throw new Error("Order not found");
     const updated: Order = { ...found, status };
@@ -1863,8 +1770,8 @@ export async function getOrder(id: string) {
 
 export async function getDeliveries() {
   await live();
-  return phase3.deliveries.flatMap((d) => {
-    const sale = sample.sales.find((s) => s.id === d.saleId);
+  return notStoredYet.deliveries.flatMap((d) => {
+    const sale = localSales().find((s) => s.id === d.saleId);
     if (!sale) return [];
     return [{
       ...d,
@@ -1882,9 +1789,8 @@ export async function getDeliveries() {
 /** Sales and collection staff: today's visits, parties to collect from, cash in hand, target progress. */
 export async function getFieldHome(profileId: string) {
   await live();
-  const today = sample.SAMPLE_TODAY;
   const [visits, ageing, cash, targets, orders] = await Promise.all([getVisits(), getAgeingReport(), getCashSummary(), getTargets(), getOrders()]);
-  const myParties = new Set(sample.parties.filter((p) => p.assignedTo === profileId).map((p) => p.id));
+  const myParties = new Set(base.parties.filter((p) => p.assignedTo === profileId).map((p) => p.id));
   return {
     name: staffName(profileId),
     visits: visits.filter((v) => v.profileId === profileId && v.date === today),
@@ -1898,17 +1804,16 @@ export async function getFieldHome(profileId: string) {
 /** Godown in-charge: stock on hand, today's company lorries (already in stock), bills to load and orders waiting. */
 export async function getGodownHome() {
   await live();
-  const today = sample.SAMPLE_TODAY;
   const [balances, products, godowns, orders, visible] = await Promise.all([getStockBalances(), getProducts(), getMyGodowns(), getOrders(), visibleGodowns()]);
   return {
     stock: godowns.map((g) => ({
       ...g,
       items: balances.filter((b) => b.godownId === g.id).map((b) => ({ ...b, product: products.find((p) => p.id === b.productId)! })),
     })),
-    lorriesToday: sample.purchases
+    lorriesToday: localPurchases()
       .filter((p) => p.receivedDate === today && !p.onLorry && canSee(visible, p.godownId))
       .map((p) => ({ ...p, companyName: partyName(p.companyId), godownName: godowns.find((g) => g.id === p.godownId)?.name })),
-    toLoad: sample.sales
+    toLoad: localSales()
       .filter((s) => s.billDate === today && s.status === "saved" && s.source === "godown" && canSee(visible, s.godownId))
       .map((s) => ({
         id: s.id,
@@ -1924,43 +1829,22 @@ export async function getGodownHome() {
 
 // ── Stock movement: transfers, lorry stock, suspense loads ──────────────────
 
-const godownName = (id: string) => sample.godowns.find((g) => g.id === id)?.name ?? id;
+const godownName = (id: string) => base.godowns.find((g) => g.id === id)?.name ?? id;
 
 export async function getTransfers() {
   await live();
   const visible = await visibleGodowns();
-  return phase4.transfers
+  return notStoredYet.transfers
     .filter((t) => canSee(visible, t.from) || canSee(visible, t.to))
     .map((t) => ({ ...t, fromName: godownName(t.from), toName: godownName(t.to) }))
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-/** Loads sold straight off a lorry: loaded, sold (bills with that lorry number) and still on the truck. */
-/** The sample lorry, from its sample purchase. */
-const sampleLorries = (): Lorry[] =>
-  sample.purchases
-    .filter((p) => p.onLorry)
-    .map((p) => ({
-      id: p.id,
-      companyId: p.companyId,
-      companyName: partyName(p.companyId),
-      lorryNo: p.lorryNo,
-      driverMobile: p.driverMobile,
-      invoiceNo: p.invoiceNo || undefined,
-      invoiceDate: p.invoiceDate,
-      invoicePaperKept: Boolean(p.invoicePaperKept),
-      unloadingCharges: Boolean(p.unloadingCharges),
-      lines: p.lines.map(({ productId, qty }) => ({ productId, qty })),
-      invoiceValue: p.lines.reduce((s, l) => s + l.qty * l.rate, 0),
-      sold: p.soldOut,
-      purchaseId: p.id,
-    }));
-
-/** Company lorries sold straight off the truck, newest first: the ones entered in the app, then the sample one. Owner only. */
+/** Company lorries sold straight off the truck, newest first. Owner only. */
 export async function getLorries(): Promise<Lorry[]> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return [];
-  return [...localLorries(), ...sampleLorries()].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
+  return [...localLorries()].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
 }
 
 /** Purchases › Lorry › New lorry purchase: saves the lorry; selling starts on its invoice date. */
@@ -1984,20 +1868,6 @@ export async function updateLorry(id: string, patch: Pick<Lorry, "sale" | "sold"
   });
 }
 
-export async function getSuspenseLoads() {
-  await live();
-  const visible = await visibleGodowns();
-  return phase4.suspenseLoads
-    .filter((s) => canSee(visible, s.godownId))
-    .map((s) => ({
-      ...s,
-      godownName: godownName(s.godownId),
-      product: sample.products.find((p) => p.id === s.productId)!,
-      assignedParty: s.assigned ? partyName(s.assigned.partyId) : undefined,
-    }))
-    .sort((a, b) => Number(Boolean(a.assigned)) - Number(Boolean(b.assigned)) || b.date.localeCompare(a.date));
-}
-
 // ── Sales › Suspense loads (the owner's; saved in suspense-loads.json) ──────
 
 export type VehicleLoadView = VehicleLoad & {
@@ -2011,7 +1881,7 @@ function loadView(l: VehicleLoad): VehicleLoadView {
     ...l,
     godownName: godownName(l.godownId),
     items: l.lines.map((x) => {
-      const p = sample.products.find((pr) => pr.id === x.productId);
+      const p = base.products.find((pr) => pr.id === x.productId);
       return { ...x, name: p?.name ?? x.productId, unit: p?.unit ?? "bag" };
     }),
     partyName: l.assigned ? partyName(l.assigned.partyId) : undefined,
@@ -2086,14 +1956,14 @@ export async function cancelVehicleLoad(id: string, date: string): Promise<Vehic
 
 const docLabels = { insurance: "Insurance", tax: "Road tax", pollution: "Pollution (PUC)", fitness: "Fitness", permit: "Permit" } as const;
 
-function vehicleSummary(v: (typeof phase4.vehicles)[number]) {
-  const label = phase4.vehicleLabel(v);
+function vehicleSummary(v: (typeof base.vehicles)[number]) {
+  const label = base.vehicleLabel(v);
   const renewals = (Object.entries(v.documents) as [keyof typeof docLabels, string | undefined][])
     .filter((e): e is [keyof typeof docLabels, string] => Boolean(e[1]))
-    .map(([doc, due]) => ({ doc, label: docLabels[doc], due, daysLeft: daysBetween(sample.SAMPLE_TODAY, due) }))
+    .map(([doc, due]) => ({ doc, label: docLabels[doc], due, daysLeft: daysBetween(today, due) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
-  const month = sample.SAMPLE_TODAY.slice(0, 7);
-  const expenses = phase2.expenses.filter((e) => e.tag?.kind === "vehicle" && e.tag.label === label);
+  const month = today.slice(0, 7);
+  const expenses = localExpenses().filter((e) => e.tag?.kind === "vehicle" && e.tag.label === label);
   return {
     ...v,
     label,
@@ -2102,7 +1972,7 @@ function vehicleSummary(v: (typeof phase4.vehicles)[number]) {
     renewals,
     nextRenewal: renewals[0],
     serviceDueInKm: v.nextServiceKm ? v.nextServiceKm - v.odometer : undefined,
-    lastService: phase4.serviceLog.filter((s) => s.vehicleId === v.id).sort((a, b) => b.date.localeCompare(a.date))[0],
+    lastService: notStoredYet.serviceLog.filter((s) => s.vehicleId === v.id).sort((a, b) => b.date.localeCompare(a.date))[0],
     monthCost: expenses.filter((e) => e.date.startsWith(month)).reduce((s, e) => s + e.amount, 0),
     expenses,
   };
@@ -2116,7 +1986,7 @@ export function isPersonalVehicle(v: Pick<Vehicle, "category" | "kind">) {
 /** The firm's vehicles: commercial and rented. Personal cars and bikes are left out (see getPersonalVehicles). */
 export async function getVehicles() {
   await live();
-  return phase4.vehicles.filter((v) => !isPersonalVehicle(v)).map(vehicleSummary);
+  return base.vehicles.filter((v) => !isPersonalVehicle(v)).map(vehicleSummary);
 }
 
 /** The owner's personal cars and bikes, for Private only. */
@@ -2124,26 +1994,26 @@ export async function getPersonalVehicles() {
   await live();
   const me = await getCurrentUser();
   if (me.role !== "owner") return [];
-  return phase4.vehicles.filter(isPersonalVehicle).map(vehicleSummary);
+  return base.vehicles.filter(isPersonalVehicle).map(vehicleSummary);
 }
 
 export async function getVehicle(id: string) {
   await live();
-  const v = phase4.vehicles.find((x) => x.id === id);
+  const v = base.vehicles.find((x) => x.id === id);
   if (!v) return undefined;
   return {
     ...vehicleSummary(v),
-    services: phase4.serviceLog.filter((s) => s.vehicleId === id).sort((a, b) => b.date.localeCompare(a.date)),
+    services: notStoredYet.serviceLog.filter((s) => s.vehicleId === id).sort((a, b) => b.date.localeCompare(a.date)),
     trips: (await getTrips()).filter((t) => t.vehicleId === id),
   };
 }
 
 export async function getTrips() {
   await live();
-  return phase4.trips.map((t) => {
-    const vehicle = phase4.vehicles.find((v) => v.id === t.vehicleId)!;
-    const label = phase4.vehicleLabel(vehicle);
-    const stops = t.saleIds.map((id) => sample.sales.find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
+  return notStoredYet.trips.map((t) => {
+    const vehicle = base.vehicles.find((v) => v.id === t.vehicleId)!;
+    const label = base.vehicleLabel(vehicle);
+    const stops = t.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
     return {
       ...t,
       vehicleLabel: label,
@@ -2151,7 +2021,7 @@ export async function getTrips() {
       stops: stops.map((s) => ({ saleId: s.id, billNo: s.billNo, partyName: partyName(s.partyId), destination: s.destination, lines: s.lines, freight: s.transportCharge })),
       km: t.endKm !== undefined ? t.endKm - t.startKm : undefined,
       freightCharged: stops.reduce((s, x) => s + x.transportCharge, 0),
-      fuel: phase2.expenses.filter((e) => e.date === t.date && e.head === "fuel" && e.tag?.label === label).reduce((s, e) => s + e.amount, 0),
+      fuel: localExpenses().filter((e) => e.date === t.date && e.head === "fuel" && e.tag?.label === label).reduce((s, e) => s + e.amount, 0),
     };
   });
 }
@@ -2160,40 +2030,40 @@ export async function getTrips() {
 export async function getDrivers() {
   await live();
   const cash = await getCashSummary();
-  const own = sample.profiles
+  const own = base.profiles
     .filter((p) => p.role === "driver")
     .map((p) => {
       const entries = cashEntries(p.id);
-      const month = sample.SAMPLE_TODAY.slice(0, 7);
+      const month = today.slice(0, 7);
       const inMonth = entries.filter((e) => e.date.startsWith(month));
       return {
         id: p.id,
         name: p.fullName,
         kind: "own" as const,
-        vehicle: phase4.vehicles.find((v) => v.driverId === p.id),
+        vehicle: base.vehicles.find((v) => v.driverId === p.id),
         withDriver: cash.find((c) => c.holder === p.id)?.closing ?? 0,
         advances: inMonth.filter((e) => e.kind === "handover_in").reduce((s, e) => s + e.amount, 0),
         spent: -inMonth.filter((e) => e.kind === "expense").reduce((s, e) => s + e.amount, 0),
         returned: -inMonth.filter((e) => e.kind === "handover_out").reduce((s, e) => s + e.amount, 0),
-        loanBalance: phase3.loans.filter((l) => l.profileId === p.id).reduce((s, l) => s + loanBalance(l), 0),
-        trips: phase4.trips.filter((t) => t.driverId === p.id).length,
+        loanBalance: notStoredYet.loans.filter((l) => l.profileId === p.id).reduce((s, l) => s + loanBalance(l), 0),
+        trips: notStoredYet.trips.filter((t) => t.driverId === p.id).length,
         entries,
       };
     });
   const parties = await getParties();
-  const rented = phase4.vehicles
+  const rented = base.vehicles
     .filter((v) => v.category === "rented" && v.ownerPartyId)
     .map((v) => ({ id: v.ownerPartyId!, name: partyName(v.ownerPartyId!), kind: "rented" as const, vehicle: v, balance: parties.find((p) => p.id === v.ownerPartyId)?.balance ?? 0 }));
   return { own, rented };
 }
 
-/** Vehicles with a GPS position, today's route for the lorry, and the places we deliver to. */
+/** Vehicles with a GPS position (none until a tracker is connected) and the places we deliver to. */
 export async function getFleetMap() {
   await live();
   return {
     vehicles: (await getVehicles()).filter((v) => v.gps),
-    route: phase4.routeToday,
-    places: phase4.places.map((f) => ({ name: f.name, lat: f.lat, lng: f.lng })),
+    route: [] as [number, number][],
+    places: base.places.map((f) => ({ name: f.name, lat: f.lat, lng: f.lng })),
   };
 }
 
@@ -2207,8 +2077,8 @@ export async function getReminderSetup() {
     .filter((r) => r.overdue > 0)
     .slice(0, 6)
     .map((r) => {
-      const bill = sample.sales
-        .filter((s) => s.partyId === r.id && s.status === "saved" && daysBetween(s.billDate, sample.SAMPLE_TODAY) > 7)
+      const bill = localSales()
+        .filter((s) => s.partyId === r.id && s.status === "saved" && daysBetween(s.billDate, today) > 7)
         .sort((a, b) => a.billDate.localeCompare(b.billDate))
         .at(-1);
       return {
@@ -2216,11 +2086,11 @@ export async function getReminderSetup() {
         party: r.name,
         amount: r.overdue,
         balance: r.unpaid,
-        days: bill ? daysBetween(bill.billDate, sample.SAMPLE_TODAY) : 8,
+        days: bill ? daysBetween(bill.billDate, today) : 8,
         billNo: bill ? String(bill.billNo) : "",
         billDate: bill?.billDate ?? "",
         staff: r.staff ?? "Our staff",
       };
     });
-  return { templates: [...phase5.reminderTemplates], rules: { ...phase5.reminderRules }, previews, firm: await getFirm() };
+  return { templates: [...reminderTemplates], rules: { ...reminderRules }, previews, firm: await getFirm() };
 }

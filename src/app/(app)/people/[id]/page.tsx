@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TargetBar } from "@/components/people/target-bar";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { iconButtonClass } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
@@ -48,7 +48,6 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
         subtitle={`${e.designation} · ${roleLabels[e.role]} · joined ${formatDate(e.joinedOn)}`}
         actions={
           <>
-            <SampleChip />
             <a href={`tel:+91${e.mobile}`} aria-label={`Call ${e.fullName}`} title="Call" className={iconButtonClass()}>
               <Phone size={18} strokeWidth={1.9} aria-hidden />
             </a>

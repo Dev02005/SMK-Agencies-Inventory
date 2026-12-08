@@ -13,11 +13,11 @@ npm run dev
 
 Open http://localhost:3000 on any phone or computer. The app opens on the sign-in page. Everyone, the owner too, signs in with the mobile number (or email) on the staff list (`local-data/staff.json`; the owner is its `owner` entry). The mobile number can be typed with or without +91. The second step is a 6-digit sign-in code, entered in six boxes; everyone's code is 000000 until they set their own from Settings › Account (6 digits, not 000000), after which 000000 no longer works for them. Each person sees and opens only their own role's screens (checked before any page renders, `src/lib/access.ts`). Codes people set are kept hashed in `local-data/login-codes.json`, so they last across restarts; deleting someone's line there puts them back on 000000. With Supabase, Supabase Auth stores them. Everyone is signed out at 12 midnight India time.
 
-Without Supabase keys the app runs on the sample data in `src/lib/data` and shows a "Sample data" chip. The sample records follow the real calendar: they are rebuilt each day around today's date in India, so "today" on every screen is the real today.
+Every screen reads only the firm's own records (Supabase online, `local-data/` on a computer without the key); there is no sample data, so a screen with nothing saved yet is empty. "Today" on every screen is today's date in India.
 
 ## What is built (frontend phases F0–F6)
 
-Every screen runs on sample data from `src/lib/data` and shows a "Sample data" chip; forms check their input and show a "not stored" message instead of saving.
+Screens read the firm's records through `src/lib/data`. A few have no saved records yet (staff tours, targets, salary and loans, trips, vehicle service, GPS, insurance, documents, bad debts, cash counts) and show empty until a way to enter them is built.
 
 | Area | Screens |
 | --- | --- |
@@ -56,7 +56,7 @@ Every screen runs on sample data from `src/lib/data` and shows a "Sample data" c
 
 The Personal PIN is checked on the server (`src/lib/personal-lock.ts`): a correct PIN sets a signed, httpOnly cookie for 30 minutes, and each Personal page checks it before reading any record, so nothing private reaches a locked browser. Each person sees only their own role's screens.
 
-The map uses OpenStreetMap's public tiles, which is fine for development; before go-live switch to a tile provider account (their usage policy limits heavy use). GPS positions are sample data until a GPS provider is chosen.
+The map uses OpenStreetMap's public tiles, which is fine for development; before go-live switch to a tile provider account (their usage policy limits heavy use). There are no GPS positions until a GPS provider is chosen.
 
 Read state for notifications, the install card's "Not now" and the Excel export all live in the browser for now. Banks added and bank entries saved (by hand or from a statement) are kept on the device they were made on (`src/lib/bank-book.ts`) until Supabase is connected; then they become rows in the bank tables. With Supabase, notifications come from a table filled by a scheduled function (which also sends the phone push), and reminders go out through a WhatsApp Business provider and a DLT-registered SMS sender.
 
@@ -66,7 +66,7 @@ The frontend is complete. Next: connect Supabase.
 
 ## The firm's own records
 
-The firm's real records are never in the code: `local-data/` is in `.gitignore`, so it never goes to GitHub (the repository is public). Each list (`staff.json`, `godowns.json`…) replaces the matching sample records when it is there; without it the app runs on sample data (`src/lib/data/local-data.ts` and `firms.ts` read them through `store.ts`). They are kept in one of two places:
+The firm's real records are never in the code: `local-data/` is in `.gitignore`, so it never goes to GitHub (the repository is public). A list with no record is empty (`src/lib/data/local-data.ts`, `masters.ts` and `firms.ts` read them through `store.ts`). They are kept in one of two places:
 
 - **On this computer** (no `SKA_DATA_SECRET`): JSON files in `local-data/`.
 - **Online** (`SKA_DATA_SECRET` set): one row per list in the Supabase table `ska_records`, so the site on Vercel has them too. The table is locked: the publishable key alone can't read or write it, only its two functions can, and only with `SKA_DATA_SECRET`. Each request fetches what changed since that server last looked, and a save that meets someone else's save of the same list is made again on the newer one, so nothing is lost when two people save at once.
@@ -91,9 +91,7 @@ The firm's real records are never in the code: `local-data/` is in `.gitignore`,
 
 Who sees what: a godown's in-charges (set in `staff.json`) see only the godowns they look after, with only those godowns' stock, purchases, sales and transfers; the owner and staff who look after no godown see them all (`getMyGodowns` in `src/lib/data`). People, Vehicles, Users & roles, and the People and Vehicles reports are the owner's alone; the app's frame sends the staff list and every role's notices to the owner only (others get their own). Orders carry the godown they load from, so in-charges see only theirs. Lorry purchases and sales are the owner's alone, checked on the server (`src/components/auth/owner-only.tsx`, and `getLorries` gives nobody else any).
 
-Original or sample: records read from `local-data/` carry `original: true`. List pages show **Original data**, **Sample data** or **Original + sample** (`DataOrigin`, `OriginChip`), and in a mixed list each sample record has a small **Sample** tag (`SampleTag`). Sales, money and stock are all still sample data.
-
-`replaces` in `staff.json` and `vehicles.json` lets a real person or vehicle take over a sample one's records. A host with a read-only disk (Vercel) needs the records online.
+`replaces` in `staff.json` and `vehicles.json` keeps an older id, so a person's or vehicle's records stay theirs. A host with a read-only disk (Vercel) needs the records online.
 
 ```json
 { "staff": [{ "name": "Example", "designation": "Wholesale manager", "role": "field", "mobile": "9000000000", "godowns": ["g-polaki"] }] }
@@ -112,7 +110,7 @@ Original or sample: records read from `local-data/` carry `original: true`. List
 2. Run `supabase/migrations/20261026000000_phase1_core.sql` in the SQL editor (or `supabase db push` with the CLI), then `supabase/seed.sql`.
 3. Create the owner's login in Authentication, then add their row to `profiles` with `role = 'owner'`.
 4. Copy `.env.example` to `.env.local` and fill in the project URL and publishable key, plus `SKA_DATA_SECRET` and `NEXT_PUBLIC_SITE_URL` (the app's public address, used for link previews and the sitemap).
-5. Add `@supabase/ssr` and `@supabase/supabase-js` (`npm install`), create the browser and server clients in `src/lib/supabase`, and switch the functions in `src/lib/data` from the sample and local-data records to queries. Then set `usesSampleData` to false.
+5. Add `@supabase/ssr` and `@supabase/supabase-js` (`npm install`), create the browser and server clients in `src/lib/supabase`, and switch the functions in `src/lib/data` from the JSON records to queries.
 
 ## Where things are
 

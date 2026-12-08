@@ -1,6 +1,6 @@
 /**
  * App-side shapes of the database tables in supabase/migrations.
- * Screens only ever see these types, so swapping sample data for Supabase queries changes src/lib/data only.
+ * Screens only ever see these types; where the records are kept is up to src/lib/data alone.
  */
 import type { TransportMode, Unit } from "@/lib/sales";
 export type { TransportMode, Unit };
@@ -32,7 +32,7 @@ export type Godown = {
   productIds?: string[];
   /** When true, all products in catalog are allowed (standard for own godowns). */
   linkAllProducts?: boolean;
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -47,7 +47,7 @@ export type Product = {
   active: boolean;
   /** Optional picture of the product (data URL or image URL). */
   image?: string;
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -62,7 +62,7 @@ export type Profile = {
   active: boolean;
   /** Set when they have a profile photo (Settings › Account); changes with each new photo, served at /profile-photo/{id}. */
   photoVersion?: string;
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -81,7 +81,7 @@ export type Party = {
   assignedTo?: string;
   /** For a supplier: the brands it sells, so a purchase from it offers only those. */
   brands?: string[];
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -91,8 +91,6 @@ export type Sale = {
   id: string;
   /** Billed from a suspense load (Sales › Suspense loads): that load's id. */
   suspenseLoadId?: string;
-  /** A sample bill kept to try the screens (Sample tag): in lists, stock and reports, never in a party's ledger. */
-  demo?: boolean;
   /** Which of the owner's firms the bill is under; the main (first) firm when missing. */
   firmId?: string;
   /** Given by the owner when the sale is approved (with the prices); a sale waiting for approval has none. */
@@ -145,8 +143,6 @@ export type Payment = {
 
 export type Purchase = {
   id: string;
-  /** A sample purchase kept to try the screens (Sample tag): in lists and stock, never in the supplier's ledger. */
-  demo?: boolean;
   /** Which of the owner's firms bought it; the primary firm when missing. */
   firmId?: string;
   purchaseNo: number;
@@ -253,23 +249,6 @@ export type Expense = {
   hasPhoto: boolean;
 };
 
-export type CommitmentKind = "fixed_price" | "advance";
-
-/** Customer advance; a fixed-price commitment also locks a rate for a number of bags. */
-export type Commitment = {
-  id: string;
-  partyId: string;
-  kind: CommitmentKind;
-  productId?: string;
-  rate?: number;
-  bags?: number;
-  amount: number;
-  date: string;
-  mode: PaymentMode;
-  terms?: string;
-  receiptId: string;
-};
-
 export type BadDebt = { id: string; partyId: string; date: string; amount: number; reason: string; approvedBy: string };
 
 /**
@@ -327,11 +306,7 @@ export type Lorry = {
   };
   /** Set once it is sold out: the day, and the total sale value. */
   sold?: { on: string; value: number; notes?: string };
-  /** A sample lorry comes from a sample purchase. */
-  purchaseId?: string;
-  /** A practice lorry saved in the app: tagged Sample, yet updated, sold out and deleted like a real one. */
-  sample?: boolean;
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -346,7 +321,7 @@ export type BankAccount = {
   firmId?: string;
   ifsc?: string;
   branch?: string;
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -392,7 +367,7 @@ export type Chit = {
   lifted?: { month: number; amount: number; date: string };
   /** Instalments recorded in the app: which month, the day paid and what was paid (often less than the full instalment once the dividend is taken off). */
   payments?: { month: number; date: string; amount: number }[];
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -412,7 +387,7 @@ export type Rental = {
   phone?: string;
   /** Rent recorded in the app, one entry per month. */
   payments?: { month: string; date: string; amount: number }[];
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 
@@ -517,18 +492,6 @@ export type StockTransfer = {
   note?: string;
 };
 
-/** Load sent out before the buyer is known; assigned to a party (and billed) later. */
-export type SuspenseLoad = {
-  id: string;
-  date: string;
-  godownId: string;
-  vehicle: string;
-  productId: string;
-  qty: number;
-  note: string;
-  assigned?: { partyId: string; saleId?: string; date: string };
-};
-
 /**
  * Sales › Suspense loads: goods put on one of our own vehicles or a rented one before the buyer is known, like a cart.
  * The stock leaves the godown when it is loaded; later the load is picked in New sale and billed to whoever takes it
@@ -571,7 +534,7 @@ export type Vehicle = {
   documents: { insurance?: string; tax?: string; pollution?: string; fitness?: string; permit?: string };
   tyresChangedOn?: string;
   gps?: { lat: number; lng: number; updatedAt: string; status: "moving" | "stopped" | "offline"; speedKmh: number; place: string };
-  /** One of the firm's own records (from local-data/), not sample data. */
+  /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
 

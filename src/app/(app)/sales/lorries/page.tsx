@@ -7,7 +7,6 @@ import { LorryProgress } from "@/components/lorries/lorry-progress";
 import { lorryMissing, soldBills } from "@/lib/lorries";
 import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -15,7 +14,7 @@ import { getFirms, getLorries, getParties, getProducts } from "@/lib/data";
 import { inDateFilter, salesPresets } from "@/lib/date-filter";
 import { cn } from "@/lib/cn";
 import { formatDate, formatINR } from "@/lib/format";
-import { isSavedLorry, lorryCost, lorryLeft, lorrySaleValue, lorryState, type LorryState } from "@/lib/lorries";
+import { lorryCost, lorryLeft, lorrySaleValue, lorryState, type LorryState } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
 import { describeQuantities } from "@/lib/quantities";
 import { isBuyer } from "@/lib/party-kinds";
@@ -36,7 +35,7 @@ export default function LorrySalesPage({ searchParams }: PageProps<"/sales/lorri
     <div className="animate-fade-up">
       <Suspense fallback={<ListSkeleton />}>
         <OwnerOnly what="lorry sales">
-          <PageHeader title="Lorry sales" subtitle="Update what each lorry sells; mark it sold out when it is empty" actions={<DataOrigin of="lorries" />} />
+          <PageHeader title="Lorry sales" subtitle="Update what each lorry sells; mark it sold out when it is empty" />
           <Suspense fallback={<ListSkeleton />}>
             <Lorries searchParams={searchParams} />
           </Suspense>
@@ -154,13 +153,9 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/sales/lorri
               <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">Missing: {lorryMissing(l).join(", ")}</p>
             )}
             {l.sale?.notes && <p className="mt-2 text-[13px] text-ink-secondary">{l.sale.notes}</p>}
-            {isSavedLorry(l) ? (
-              <ButtonLink href={`/sales/lorries/${l.id}`} variant={l.sold ? "secondary" : "primary"} className="mt-4">
-                {l.sold ? "View or correct" : "Update sale"}
-              </ButtonLink>
-            ) : (
-              <p className="mt-3 text-[13px] text-ink-secondary">Sample lorry: only lorries you enter can be updated.</p>
-            )}
+            <ButtonLink href={`/sales/lorries/${l.id}`} variant={l.sold ? "secondary" : "primary"} className="mt-4">
+              {l.sold ? "View or correct" : "Update sale"}
+            </ButtonLink>
           </SectionCard>
         );
       })}

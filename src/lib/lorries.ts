@@ -39,9 +39,6 @@ export function lorryLeft(l: Pick<Lorry, "lines" | "sale">) {
   return l.lines.map((line) => ({ productId: line.productId, qty: Math.max(0, line.qty - (l.sale?.lines.find((x) => x.productId === line.productId)?.qty ?? 0)) }));
 }
 
-/** Saved in the app (a real lorry, or a practice one marked sample), so it can be updated and deleted. */
-export const isSavedLorry = (l: Pick<Lorry, "original" | "sample">) => Boolean(l.original || l.sample);
-
 /** What the lorry cost us: its invoice value, once known. */
 export const lorryCost = (l: Lorry) => l.invoiceValue || undefined;
 

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NotificationList } from "@/components/notifications/notification-list";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getShellProfiles, getToday } from "@/lib/data";
 import { getMyNotifications } from "@/lib/notifications";
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Notifications" };
 export default function NotificationsPage() {
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Notifications" subtitle="What needs your attention: approvals, dues, renewals, stock and orders." actions={<SampleChip />} />
+      <PageHeader title="Notifications" subtitle="What needs your attention: approvals, dues, renewals, stock and orders." />
       <Suspense fallback={<ListSkeleton />}>
         <NotificationData />
       </Suspense>

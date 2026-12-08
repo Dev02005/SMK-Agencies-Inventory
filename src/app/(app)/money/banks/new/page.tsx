@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BankEntryForm } from "@/components/money/bank-entry-form";
-import { BackLink, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBankAccounts } from "@/lib/data";
 
@@ -14,7 +14,6 @@ export default function NewBankEntryPage({ searchParams }: PageProps<"/money/ban
         back={<BackLink href="/money/banks">Banks</BackLink>}
         title="New bank entry"
         subtitle="For money that isn't a receipt, payment or expense: deposits, withdrawals, transfers, charges, interest"
-        actions={<SampleChip />}
       />
       <Suspense fallback={<ListSkeleton rows={5} />}>
         <EntryForm searchParams={searchParams} />

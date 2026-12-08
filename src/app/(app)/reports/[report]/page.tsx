@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ReportTable } from "@/components/reports/report-table";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { DateFilterBar } from "@/components/ui/date-filter";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -45,7 +45,7 @@ export default function ReportPage({ params, searchParams }: PageProps<"/reports
 async function ReportHeading({ params }: { params: Params }) {
   const def = findReport((await params).report);
   if (!def) notFound();
-  return <PageHeader title={def.title} subtitle={def.description} actions={<SampleChip />} />;
+  return <PageHeader title={def.title} subtitle={def.description} />;
 }
 
 function OptionLinks({ label, items }: { label: string; items: { href: string; label: string; current: boolean }[] }) {

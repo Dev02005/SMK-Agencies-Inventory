@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, CalendarClock, CheckCheck, ClipboardList, IndianRupee, Lock, Package, Truck, Wallet, type LucideIcon } from "lucide-react";
+import { BadgeCheck, BellRing, CalendarClock, CheckCheck, ClipboardList, IndianRupee, Lock, Package, Truck, Wallet, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { IconButton } from "@/components/ui/button";
@@ -25,6 +25,7 @@ const icons: Record<NoticeKind, LucideIcon> = {
   cash: Wallet,
   personal: Lock,
   delivery: Truck,
+  reminder: BellRing,
 };
 
 const toneClass: Record<Notice["tone"], string> = {

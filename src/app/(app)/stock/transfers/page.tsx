@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
-import { ButtonLink } from "@/components/ui/button";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleActionButton } from "@/components/ui/sample-action";
 import { getProducts, getTransfers } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatShortDate } from "@/lib/format";
@@ -21,12 +19,6 @@ export default function TransfersPage({ searchParams }: PageProps<"/stock/transf
       <PageHeader
         title="Godown transfers"
         subtitle="Stock moved between godowns. It leaves one godown at once and joins the other when received."
-        actions={
-          <>
-            <SampleChip />
-            <ButtonLink href="/stock/transfers/new">New transfer</ButtonLink>
-          </>
-        }
       />
       <Suspense fallback={<ListSkeleton />}>
         <Transfers searchParams={searchParams} />
@@ -58,17 +50,6 @@ async function Transfers({ searchParams }: { searchParams: PageProps<"/stock/tra
           { key: "qty", header: "Quantity", cell: (t) => describeQuantities(t.lines, products), className: "whitespace-nowrap text-ink-secondary" },
           { key: "vehicle", header: "Vehicle", cell: (t) => t.vehicle, className: "hidden text-ink-secondary lg:table-cell" },
           { key: "status", header: "", cell: (t) => status(t.status) },
-          {
-            key: "action",
-            header: "",
-            align: "right",
-            cell: (t) =>
-              t.status === "in_transit" && (
-                <SampleActionButton variant="plain" message="Transfer count confirmed and stock received at godown.">
-                  Mark received
-                </SampleActionButton>
-              ),
-          },
         ]}
       />
     </div>

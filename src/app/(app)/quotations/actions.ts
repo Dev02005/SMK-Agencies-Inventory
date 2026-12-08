@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import {
   addQuotation,
+  deleteQuotation,
   getCurrentUser,
   markQuotationSentOnWhatsApp,
   setQuotationInPortal,
@@ -22,6 +23,16 @@ function refresh(id?: string) {
   revalidatePath("/quotations");
   if (id) revalidatePath(`/quotations/${id}`);
   revalidatePath("/portal");
+}
+
+/** Deletes a quotation; the owner and the office only. */
+export async function deleteQuotationAction(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") return { ok: false, problem: "Only the owner and the office can delete quotations." };
+  const problem = await deleteQuotation(String(id));
+  if (problem) return { ok: false, problem };
+  refresh();
+  return { ok: true };
 }
 
 export async function createQuotationAction(input: QuotationInput) {

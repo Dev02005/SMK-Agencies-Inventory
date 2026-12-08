@@ -6,8 +6,8 @@ import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lorry, Order,
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
  * rents and notes added in the app): one JSON record per list in the record store (store.ts: local-data/
- * on a computer, Supabase online), never in the code or in git. Each list replaces the matching sample records when
- * it is there; without it the app runs on sample data. They are changed only inside saving() (store.ts).
+ * on a computer, Supabase online), never in the code or in git. There is no sample data: a list with no record is
+ * empty. They are changed only inside saving() (store.ts).
  */
 const listIn = (file: string, key: string): unknown[] => {
   const data = readRecord(file) as Record<string, unknown> | undefined;
@@ -34,7 +34,7 @@ type LocalPerson = {
   role: StaffRole;
   mobile: string;
   email?: string;
-  /** A sample staff member whose records (bills, cash, tours…) this person takes over. */
+  /** An older staff id whose records (bills, cash, tours…) this person keeps. */
   replaces?: string;
   /** Ids of the godowns they look after. */
   godowns?: string[];
@@ -132,16 +132,14 @@ function withEdits(p: Profile): Profile {
   };
 }
 
-/** The owner (their own name and mobile when the file has them), the other admins, then the real staff or the sample staff. */
-export function withLocalProfiles(sample: Profile[]): Profile[] {
-  return listedProfiles(sample).map(withEdits);
+/** The owner (their own name and mobile when the file has them), the other admins, then the staff. */
+export function withLocalProfiles(ownerBase: Profile): Profile[] {
+  return listedProfiles(ownerBase).map(withEdits);
 }
 
-function listedProfiles(sample: Profile[]): Profile[] {
+function listedProfiles(ownerBase: Profile): Profile[] {
   const entry = ownerEntry;
-  const owner = sample
-    .filter((p) => p.role === "owner")
-    .map((p) =>
+  const owner = [ownerBase].map((p) =>
       isText(entry?.name)
         ? {
             ...p,
@@ -154,7 +152,7 @@ function listedProfiles(sample: Profile[]): Profile[] {
         : p,
     );
   const others = admins.map((a) => ({ id: adminId(a), fullName: a.name.trim(), initials: initialsOf(a.name), mobile: mobileOf(a.mobile), email: a.email?.trim(), role: "owner" as const, active: true, original: true }));
-  const people = staff.length === 0 ? sample.filter((p) => p.role !== "owner") : staff.map((p) => ({ id: personId(p), fullName: p.name.trim(), initials: initialsOf(p.name), mobile: mobileOf(p.mobile), email: p.email, role: p.role, active: true, original: true }));
+  const people = staff.map((p) => ({ id: personId(p), fullName: p.name.trim(), initials: initialsOf(p.name), mobile: mobileOf(p.mobile), email: p.email, role: p.role, active: true, original: true }));
   return [...owner, ...others, ...people];
 }
 
@@ -163,18 +161,11 @@ export function adminDesignations(): Record<string, string> {
   return Object.fromEntries(admins.map((a) => [adminId(a), a.designation?.trim() || "Admin"]));
 }
 
-/**
- * Employee records for the real staff, with their own designation. Joining date, salary and work areas come from
- * the sample person they replace, or the sample person in the same role, until they are entered for real.
- */
-export function withLocalEmployees(sample: EmployeeDetails[], sampleProfiles: Profile[]): EmployeeDetails[] {
-  if (staff.length === 0) return sample;
-  const roleOf = (profileId: string) => sampleProfiles.find((p) => p.id === profileId)?.role;
-  return staff.map((p) => {
-    const base = sample.find((e) => e.profileId === p.replaces) ?? sample.find((e) => roleOf(e.profileId) === p.role) ?? sample[0];
-    // A driver's vehicle comes from the vehicles (the one they are set on), never from the sample records.
-    return { ...base, profileId: personId(p), designation: p.designation, vehicle: undefined };
-  });
+/** Employee records for the staff, with their own designation. */
+export function withLocalEmployees(): EmployeeDetails[] {
+  // Joining date, salary and areas are not in the staff records yet: they start empty. A driver's vehicle comes from
+  // the vehicles (the one they are set on).
+  return staff.map((p) => ({ profileId: personId(p), designation: p.designation, joinedOn: "", monthlySalary: 0, areas: [] }));
 }
 
 // ── Godowns: local-data/godowns.json, with in-charges and linked products ─────────────────────────────
@@ -186,33 +177,23 @@ function isGodown(g: unknown): g is Godown {
 
 let godowns: Godown[] = [];
 
-/** The real godowns (sample ones when there is no file), each with who looks after it and linked products. */
-export function withLocalGodowns(sample: Godown[]): Godown[] {
+/** The godowns, each with who looks after it and linked products. */
+export function withLocalGodowns(): Godown[] {
   const assigned = staff.filter((p) => Array.isArray(p.godowns) && p.godowns.length > 0);
-  if (godowns.length > 0) {
-    return godowns.map((g) => {
-      const staffInCharge = assigned.filter((p) => p.godowns!.includes(g.id)).map(personId);
-      const combinedInCharge = Array.isArray(g.inCharge) && g.inCharge.length > 0
-        ? Array.from(new Set(g.inCharge.filter(isText)))
-        : staffInCharge;
-      return {
-        id: g.id,
-        name: g.name.trim(),
-        place: g.place.trim(),
-        own: Boolean(g.own),
-        inCharge: combinedInCharge,
-        productIds: Array.isArray(g.productIds) ? g.productIds.filter(isText) : undefined,
-        linkAllProducts: typeof g.linkAllProducts === "boolean" ? g.linkAllProducts : (g.own ?? false),
-        original: true,
-      };
-    });
-  }
-  return sample.map((g) => {
+  return godowns.map((g) => {
     const staffInCharge = assigned.filter((p) => p.godowns!.includes(g.id)).map(personId);
+    const combinedInCharge = Array.isArray(g.inCharge) && g.inCharge.length > 0
+      ? Array.from(new Set(g.inCharge.filter(isText)))
+      : staffInCharge;
     return {
-      ...g,
-      inCharge: g.inCharge?.length ? g.inCharge : staffInCharge,
+      id: g.id,
+      name: g.name.trim(),
+      place: g.place.trim(),
+      own: Boolean(g.own),
+      inCharge: combinedInCharge,
+      productIds: Array.isArray(g.productIds) ? g.productIds.filter(isText) : undefined,
       linkAllProducts: typeof g.linkAllProducts === "boolean" ? g.linkAllProducts : (g.own ?? false),
+      original: true,
     };
   });
 }
@@ -271,20 +252,19 @@ function isSupplier(s: unknown): s is LocalSupplier {
 let suppliers: LocalSupplier[] = [];
 
 /**
- * The companies we buy from, with the brands they sell. Once the real list is there, the sample companies are dropped
- * and a real one with a sample company's id takes none of its sample balance or details, so only real suppliers show.
+ * The companies we buy from, with the brands they sell, after the parties in `base` (Cash customer); a party in `base`
+ * with a supplier's id takes the supplier's details.
  */
-export function withLocalSuppliers(sample: Party[]): Party[] {
-  if (suppliers.length === 0) return sample;
+export function withLocalSuppliers(base: Party[]): Party[] {
+  if (suppliers.length === 0) return base;
   const brandsOf = (s: LocalSupplier) => (Array.isArray(s.brands) ? s.brands.filter(isText) : undefined);
-  const merged = sample.flatMap((p) => {
+  const merged = base.flatMap((p) => {
     const s = suppliers.find((x) => x.id === p.id);
-    // Only what the supplier list says: no sample place, GSTIN, number or opening balance.
     if (s) return [{ id: p.id, kind: "company" as const, name: s.name.trim(), brands: brandsOf(s), place: s.place, gstin: s.gstin, mobile: s.mobile, creditLimit: null, openingBalance: 0, original: true }];
     return p.kind === "company" ? [] : [p];
   });
   const added = suppliers
-    .filter((s) => !sample.some((p) => p.id === s.id))
+    .filter((s) => !base.some((p) => p.id === s.id))
     .map((s): Party => ({ id: s.id, name: s.name.trim(), kind: "company", place: s.place, gstin: s.gstin, mobile: s.mobile, brands: brandsOf(s), creditLimit: null, openingBalance: 0, original: true }));
   return [...merged, ...added];
 }
@@ -300,33 +280,24 @@ function isProduct(p: unknown): p is LocalProduct {
 
 let productEntries: LocalProduct[] = [];
 
-const toProduct = (p: LocalProduct, sample?: Product): Product => ({
+const toProduct = (p: LocalProduct): Product => ({
   id: p.id,
   name: p.name?.trim() || `${p.brand.trim()} ${p.variant.trim()}`,
   brand: p.brand.trim(),
   variant: p.variant.trim(),
   category: p.category,
   unit: p.unit,
-  active: p.active ?? sample?.active ?? true,
-  image: typeof p.image === "string" ? p.image : sample?.image,
+  active: p.active ?? true,
+  image: typeof p.image === "string" ? p.image : undefined,
   original: true,
 });
 
 let deletedProductIds: string[] = [];
 let standardProductsCleared = false;
 
-/** The real products in place of sample ones with the same id, then the others; sample products nobody replaced stay. */
-export function withLocalProducts(sample: Product[]): Product[] {
-  if (standardProductsCleared) {
-    return productEntries
-      .filter((p) => !deletedProductIds.includes(p.id))
-      .map((p) => toProduct(p));
-  }
-  const sampleAllowed = sample.filter((s) => !deletedProductIds.includes(s.id));
-  const real = productEntries
-    .filter((p) => !deletedProductIds.includes(p.id))
-    .map((p) => toProduct(p, sample.find((s) => s.id === p.id)));
-  return [...real, ...sampleAllowed.filter((s) => !productEntries.some((p) => p.id === s.id))];
+/** The products from products.json, without the ones deleted. */
+export function withLocalProducts(): Product[] {
+  return productEntries.filter((p) => !deletedProductIds.includes(p.id)).map(toProduct);
 }
 
 /** Saves a product into products.json and into `products`, the list every screen reads, so new bills offer it straight away. */
@@ -349,7 +320,7 @@ export function saveLocalProduct(products: Product[], product: Product) {
   });
 }
 
-/** Deletes any product (user-added or sample) from products.json and from `products`. */
+/** Deletes a product from products.json and from `products`. */
 export function removeLocalProduct(products: Product[], id: string): boolean {
   if (!deletedProductIds.includes(id)) deletedProductIds.push(id);
   removeFrom(productEntries, (p) => p.id === id);
@@ -363,7 +334,7 @@ export function removeLocalProduct(products: Product[], id: string): boolean {
   return true;
 }
 
-/** Clears all standard/sample products so only products added by the user remain. */
+/** Clears the standard catalogue items so only products added by the user remain. */
 export function clearStandardProducts(products: Product[]): boolean {
   standardProductsCleared = true;
   productEntries = productEntries.filter((p) => p.original);
@@ -389,10 +360,10 @@ function isAccount(a: unknown): a is BankAccount {
 let accounts: BankAccount[] = [];
 
 /**
- * The firms' real business accounts in place of the sample ones, and the owner's own personal accounts (an account
- * with "scope": "personal" in banks.json, added under Personal › Banks). No sample personal account is ever shown.
+ * The firms' business accounts, then the owner's own personal accounts (an account with "scope": "personal" in
+ * banks.json, added under Personal › Banks).
  */
-export function withLocalBanks(sample: BankAccount[]): BankAccount[] {
+export function withLocalBanks(): BankAccount[] {
   const real = accounts.map((a) => ({
     id: a.id,
     bank: a.bank.trim(),
@@ -405,8 +376,7 @@ export function withLocalBanks(sample: BankAccount[]): BankAccount[] {
     branch: a.branch?.trim(),
     original: true,
   }));
-  const business = real.some((a) => a.scope === "business") ? real.filter((a) => a.scope === "business") : sample.filter((a) => a.scope === "business");
-  return [...business, ...real.filter((a) => a.scope === "personal")];
+  return [...real.filter((a) => a.scope === "business"), ...real.filter((a) => a.scope === "personal")];
 }
 
 /** Adds one of the owner's personal accounts to banks.json (Personal › Banks › Add bank); call it only inside saving(). */
@@ -435,9 +405,9 @@ function isCustomer(c: unknown): c is Party {
 
 let customers: Party[] = [];
 
-/** The sample parties plus the parties added in the app. */
-export function withLocalCustomers(sample: Party[]): Party[] {
-  return [...sample, ...customers];
+/** The given parties plus the parties added in the app. */
+export function withLocalCustomers(base: Party[]): Party[] {
+  return [...base, ...customers];
 }
 
 const writeCustomers = () =>
@@ -459,7 +429,7 @@ function removeFrom<T>(list: T[], match: (item: T) => boolean): boolean {
   return true;
 }
 
-/** Deletes a party added in the app, or a supplier from suppliers.json; false for a sample party. */
+/** Deletes a party added in the app, or a supplier from suppliers.json; false when it is in neither. */
 export function removeLocalParty(parties: Party[], id: string): boolean {
   if (removeFrom(customers, (c) => c.id === id)) writeCustomers();
   else if (removeFrom(suppliers, (s) => s.id === id)) {
@@ -501,7 +471,7 @@ const writeLorries = () =>
 
 /** Saves a new lorry, or a lorry's sale update, into lorries.json. */
 export function saveLocalLorry(lorry: Lorry) {
-  const saved = { ...lorry, original: !lorry.sample };
+  const saved = { ...lorry, original: true };
   const at = lorries.findIndex((l) => l.id === lorry.id);
   if (at >= 0) lorries[at] = saved;
   else lorries.unshift(saved);
@@ -657,6 +627,14 @@ export function saveLocalQuotation(quotation: Quotation): Quotation {
   writeQuotations();
   return quotation;
 }
+/** Takes a quotation out of quotations.json; false when it isn't there. Call it only inside saving(). */
+export function removeLocalQuotation(id: string): boolean {
+  const at = quotations.findIndex((q) => q.id === id);
+  if (at < 0) return false;
+  quotations.splice(at, 1);
+  writeQuotations();
+  return true;
+}
 
 let vehicleLoads: VehicleLoad[] = [];
 export const localVehicleLoads = () => vehicleLoads;
@@ -807,7 +785,8 @@ export function removeLocalRentDriver(name: string): boolean {
 
 // ── Quick notes (the floating notes ball): local-data/notes.json ──────────────────────────────────────────────────
 
-export type StoredNote = { id: string; profileId: string; text: string; at: string };
+/** remindAt: when to remind (ISO time); done: ticked off. */
+export type StoredNote = { id: string; profileId: string; text: string; at: string; remindAt?: string; done?: boolean };
 
 function isNote(n: unknown): n is StoredNote {
   const x = n as Partial<StoredNote> | null;
@@ -828,6 +807,15 @@ export function addLocalNote(note: StoredNote) {
   writeNotes();
 }
 
+/** Changes one of that person's notes (tick it off, or not); false when it isn't theirs or is gone. Call inside saving(). */
+export function updateLocalNote(profileId: string, id: string, change: Partial<Pick<StoredNote, "done">>): boolean {
+  const note = notes.find((n) => n.id === id && n.profileId === profileId);
+  if (!note) return false;
+  Object.assign(note, change);
+  writeNotes();
+  return true;
+}
+
 /** Removes one of that person's notes; false when it isn't theirs or is already gone. */
 export function removeLocalNote(profileId: string, id: string): boolean {
   const at = notes.findIndex((n) => n.id === id && n.profileId === profileId);
@@ -839,7 +827,7 @@ export function removeLocalNote(profileId: string, id: string): boolean {
 
 // ── Vehicles: local-data/vehicles.json ────────────────────────────────────────────────────────────────────────────
 
-/** Who a vehicle is: the rest of its record (papers, service, GPS) is built with the dated sample data. */
+/** Who a vehicle is; papers, service and GPS start empty (masters.ts). */
 export type FleetEntry = {
   id: string;
   number: string;
@@ -875,12 +863,8 @@ function isVehicle(v: unknown): v is LocalVehicle {
 
 let vehicles: LocalVehicle[] = [];
 
-/**
- * The real vehicles once any are entered, each in place of the sample one it names in "replaces" (keeping that
- * vehicle's sample papers and trips); sample vehicles nobody replaces are left out. With none entered, the sample fleet.
- */
-export function withLocalFleet(sample: FleetEntry[]): FleetEntry[] {
-  if (vehicles.length === 0) return sample;
+/** The vehicles from vehicles.json; one with "replaces" keeps that older id, so its records stay its own. */
+export function withLocalFleet(): FleetEntry[] {
   const real = vehicles.map((v) => ({
     id: v.replaces ?? `v-${slug(v.number)}`,
     number: v.number.trim(),
@@ -1005,7 +989,9 @@ export function loadLocal() {
     .map((c) => ({ ...c, creditLimit: typeof c.creditLimit === "number" ? c.creditLimit : null, openingBalance: Number(c.openingBalance) || 0, original: true }));
   lorries = listIn("lorries.json", "lorries")
     .filter(isLorry)
-    .map((l) => ({ ...l, original: !l.sample }));
+    // Lorries saved from the old sample purchases (marked "sample") are left out.
+    .filter((l) => !(l as { sample?: boolean }).sample)
+    .map((l) => ({ ...l, original: true }));
   chits = listIn("chits.json", "chits")
     .filter(isChit)
     .map((c) => ({ ...c, original: true }));

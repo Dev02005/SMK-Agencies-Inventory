@@ -1,15 +1,15 @@
 import type { MetadataRoute } from "next";
-import { getFirm } from "@/lib/data";
+import { getAppName } from "@/lib/data";
 import { siteNameFor } from "@/lib/site";
 
-/** The installed app's name and description follow the primary firm (Settings › Firm details). */
+/** The installed app's name follows Settings › App name (the primary firm's name until one is saved). */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
-  const firm = await getFirm();
+  const app = await getAppName();
   return {
     id: "/",
-    name: siteNameFor(firm.name),
-    short_name: "SKA",
-    description: `Sales, money, stock, staff and personal records for ${firm.name}.`,
+    name: siteNameFor(app),
+    short_name: app.shortName,
+    description: `Sales, money, stock, staff and personal records for ${app.name}.`,
     lang: "en-IN",
     dir: "ltr",
     start_url: "/",

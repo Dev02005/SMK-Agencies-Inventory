@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { Segmented } from "@/components/ui/segmented";
-import { useToast } from "@/components/ui/toast";
 import type { SalarySlip } from "@/lib/data/types";
 import { formatDate, formatINR, formatMonth } from "@/lib/format";
 
@@ -15,20 +13,13 @@ type Row = SalarySlip & { name: string };
 export function SalarySheet({ sheets }: { sheets: Record<string, Row[]> }) {
   const months = Object.keys(sheets);
   const [month, setMonth] = useState(months[0]);
-  const toast = useToast();
   const rows = sheets[month];
-  const unpaid = rows.filter((r) => !r.paidOn);
   const total = (key: "gross" | "loanDeduction" | "net") => rows.reduce((s, r) => s + r[key], 0);
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Segmented label="Month" className="w-72" value={month} onChange={setMonth} options={months.map((m) => ({ value: m, label: formatMonth(m) }))} />
-        {unpaid.length > 0 && (
-          <Button onClick={() => toast(`${unpaid.length} salaries totalling ${formatINR(unpaid.reduce((s, r) => s + r.net, 0))} marked as paid and loan instalments recorded.`)}>
-            Pay {formatINR(unpaid.reduce((s, r) => s + r.net, 0))}
-          </Button>
-        )}
       </div>
       <DataTable
         rows={rows}

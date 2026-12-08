@@ -1,7 +1,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { FileDown, Receipt, Truck, Wallet, Warehouse } from "lucide-react";
-import { getFirm, getGodowns, getOwnerName, getProducts } from "@/lib/data";
+import { getAppName, getFirm, getGodowns, getOwnerName, getProducts } from "@/lib/data";
 import { siteDescriptionFor, siteUrl } from "@/lib/site";
 import { BlockStack } from "./block-stack";
 import { SteelMesh } from "./steel-mesh";
@@ -24,7 +24,8 @@ export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
  * its own form; the dark showcase panel on the left (desktop) tells each one what they get.
  */
 export async function SignInShell({ variant, children }: { variant: "staff" | "customer"; children: ReactNode }) {
-  const [firm, owner, products, godowns] = await Promise.all([getFirm(), getOwnerName(), getProducts(), getGodowns()]);
+  // The heading is the app's name (Settings › App name); the business details below stay the firm's.
+  const [firm, app, owner, products, godowns] = await Promise.all([getFirm(), getAppName(), getOwnerName(), getProducts(), getGodowns()]);
   // The brands and godown places come from Settings › Products and Settings › Godowns, so they follow the records.
   const brands = [...new Set(products.filter((p) => p.active && !/^others?$/i.test(p.brand.trim())).map((p) => p.brand).filter(Boolean))];
   const places = [...new Set(godowns.filter((g) => g.own).map((g) => g.place || g.name).filter(Boolean))];
@@ -148,7 +149,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
           </div>
           <div>
             <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-white leading-tight">
-              {firm.name}
+              {app.name}
             </h2>
             <p className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${variant === "staff" ? "text-[#38bdf8]" : "text-[#fbbf24]"}`}>
               Cement &amp; Steel Wholesale &amp; Retail
@@ -225,7 +226,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
               </div>
             </div>
             <div className="min-w-0">
-              <p className="font-serif text-[18px] font-semibold leading-tight tracking-tight text-[#0f172a]">{firm.name}</p>
+              <p className="font-serif text-[18px] font-semibold leading-tight tracking-tight text-[#0f172a]">{app.name}</p>
               <p className="mt-0.5 text-[10.5px] font-semibold tracking-[0.12em] text-[#b45309] uppercase">
                 Cement &amp; Steel Wholesale &amp; Retail
               </p>

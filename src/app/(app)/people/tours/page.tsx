@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
-import { ButtonLink } from "@/components/ui/button";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getEmployees, getToday, getVisits } from "@/lib/data";
 import { ToursBoard } from "./tours-board";
@@ -15,12 +14,6 @@ function ToursPageContent() {
       <PageHeader
         title="Tour programs"
         subtitle="Planned visits to parties and how each one went"
-        actions={
-          <>
-            <SampleChip />
-            <ButtonLink href="/people/tours/new">Plan a visit</ButtonLink>
-          </>
-        }
       />
       <Suspense fallback={<ListSkeleton />}>
         <ToursData />

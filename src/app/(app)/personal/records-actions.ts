@@ -71,7 +71,6 @@ export async function recordInstalment(id: string, input: { date: string; amount
   if (problem) return { ok: false, problem };
   const chit = (await getChits()).find((c) => c.id === id);
   if (!chit) return { ok: false, problem: "That chit is no longer there. Reload the page." };
-  if (!chit.original) return { ok: false, problem: "This is a sample chit; only chits you add can be recorded." };
   if (chit.paidMonths >= chit.months) return { ok: false, problem: "Every instalment of this chit is already paid." };
   if (!isDate(input?.date)) return { ok: false, problem: "Enter the day it was paid." };
   const amount = money(input.amount);
@@ -86,7 +85,6 @@ export async function recordLifted(id: string, input: { month: number; amount: n
   if (problem) return { ok: false, problem };
   const chit = (await getChits()).find((c) => c.id === id);
   if (!chit) return { ok: false, problem: "That chit is no longer there. Reload the page." };
-  if (!chit.original) return { ok: false, problem: "This is a sample chit; only chits you add can be recorded." };
   if (chit.lifted) return { ok: false, problem: "This chit is already lifted." };
   const month = whole(input?.month, 1, chit.months);
   if (!month) return { ok: false, problem: `Enter the month it was lifted (1 to ${chit.months}).` };
@@ -150,7 +148,6 @@ export async function recordRent(id: string, input: { date: string; amount: numb
   if (problem) return { ok: false, problem };
   const rental = (await getRentals()).find((r) => r.id === id);
   if (!rental) return { ok: false, problem: "That rent is no longer there. Reload the page." };
-  if (!rental.original) return { ok: false, problem: "This is a sample rent; only rents you add can be recorded." };
   if (!isDate(input?.date)) return { ok: false, problem: "Enter the day it was paid." };
   const amount = money(input.amount);
   if (!amount) return { ok: false, problem: "Enter the amount." };

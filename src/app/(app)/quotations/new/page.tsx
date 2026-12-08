@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getParties, getProducts, getQuotations, getQuotationTerms } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "New quotation" };
 export default function NewQuotationPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
-      <PageHeader back={<BackLink href="/quotations">Quotations</BackLink>} title="New quotation" actions={<SampleChip />} />
+      <PageHeader back={<BackLink href="/quotations">Quotations</BackLink>} title="New quotation" />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <FormForToday />
       </Suspense>

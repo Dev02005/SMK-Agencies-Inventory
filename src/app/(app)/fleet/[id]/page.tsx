@@ -3,8 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { categoryLabel, DueChip, GpsChip } from "@/components/fleet/fleet-bits";
-import { SimpleForm } from "@/components/forms/simple-form";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -46,12 +45,7 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
     <>
       {/* A personal car or bike is listed in Private, so its page leads back there. */}
       {group === "personal" ? <BackLink href="/personal/vehicles">Private vehicles</BackLink> : <BackLink href="/fleet">Vehicles</BackLink>}
-      <PageHeader title={v.number} subtitle={[v.model, categoryLabel[v.category], v.driverName, v.ownerName].filter(Boolean).join(" · ")} actions={
-          <>
-            <SampleChip />
-            <ExportMenu title={`Vehicle ${v.number}`} />
-          </>
-        } />
+      <PageHeader title={v.number} subtitle={[v.model, categoryLabel[v.category], v.driverName, v.ownerName].filter(Boolean).join(" · ")} actions={<ExportMenu title={`Vehicle ${v.number}`} />} />
       {v.original && (
         <div className="mb-4">
           <VehicleEditor
@@ -112,8 +106,8 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
         </SectionCard>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-5">
-        <div className="space-y-3 lg:col-span-3">
+      <div className="mt-4">
+        <div className="space-y-3">
           <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Service log</h2>
           <DataTable
             rows={v.services}
@@ -145,20 +139,6 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
             </>
           )}
         </div>
-        <SectionCard title="Add to the service log" className="lg:col-span-2">
-          <SimpleForm
-            thing="service record"
-            submitLabel="Save record"
-            fields={[
-              { name: "kind", label: "Work done", type: "select", options: Object.entries(serviceKind).map(([value, label]) => ({ value, label })), wide: true },
-              { name: "date", label: "Date", type: "date" },
-              { name: "km", label: "Odometer (km)", type: "number", required: true },
-              { name: "cost", label: "Cost", type: "number", prefix: "₹", required: true },
-              { name: "garage", label: "Garage", placeholder: "Name and place" },
-              { name: "notes", label: "Notes", type: "textarea", wide: true },
-            ]}
-          />
-        </SectionCard>
       </div>
     </>
   );

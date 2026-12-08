@@ -1,8 +1,7 @@
 import { CalendarClock, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { SimpleForm } from "@/components/forms/simple-form";
-import { ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getNotes } from "@/lib/data";
@@ -23,25 +22,10 @@ export default function NotesPage() {
 function NotesContent() {
   return (
     <>
-      <PageHeader title="Notes & reminders" subtitle="Anything you want to remember; reminders come as a notification on the day" actions={<SampleChip />} />
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Suspense fallback={<ListSkeleton rows={4} />}>
-            <NoteList />
-          </Suspense>
-        </div>
-        <SectionCard title="New note">
-          <SimpleForm
-            thing="note"
-            submitLabel="Save note"
-            fields={[
-              { name: "title", label: "Title", required: true, wide: true },
-              { name: "body", label: "Note", type: "textarea", wide: true },
-              { name: "remind", label: "Remind me on", type: "date", wide: true },
-            ]}
-          />
-        </SectionCard>
-      </div>
+      <PageHeader title="Notes & reminders" subtitle="Anything you want to remember; reminders come as a notification on the day" />
+      <Suspense fallback={<ListSkeleton rows={4} />}>
+        <NoteList />
+      </Suspense>
     </>
   );
 }

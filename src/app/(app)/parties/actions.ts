@@ -60,7 +60,7 @@ export async function createParty(input: PartyInput): Promise<{ ok: true; id: st
   return { ok: true, id: (await addParty(party)).id };
 }
 
-/** Deletes a party you added (or a real supplier). Sample parties stay. */
+/** Deletes a party you added (or a supplier). */
 export async function removeParty(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office") return { ok: false, problem: "Only the owner and the office can delete parties." };

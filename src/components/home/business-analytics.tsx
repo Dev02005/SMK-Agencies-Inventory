@@ -292,11 +292,6 @@ function ActivityList({ items }: { items: Activity[] }) {
                                 Needs approval
                               </Chip>
                             )}
-                            {a.sample && (
-                              <Chip tone="warning" className="h-5 px-2 text-[11px]">
-                                Sample
-                              </Chip>
-                            )}
                           </p>
                           {a.detail && <p className="truncate text-[13px] text-ink-secondary">{a.detail}</p>}
                         </div>

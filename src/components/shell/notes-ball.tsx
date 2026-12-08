@@ -1,14 +1,14 @@
 "use client";
 
-import { Bell, Calculator, Delete, Home, NotebookPen, Package, Trash2, Truck, X, type LucideIcon } from "lucide-react";
+import { Bell, BellRing, Calculator, Check, Delete, Home, NotebookPen, Package, Trash2, Truck, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type PointerEvent as ReactPointerEvent } from "react";
-import { deleteQuickNote, listQuickNotes, saveQuickNote } from "@/app/(app)/quick-note-actions";
+import { deleteQuickNote, listQuickNotes, markQuickNoteDone, saveQuickNote } from "@/app/(app)/quick-note-actions";
 import { Button } from "@/components/ui/button";
 import { inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
-import { calculate } from "@/lib/calculate";
+import { calculate, cleanSum, sumProblem } from "@/lib/calculate";
 import { cn } from "@/lib/cn";
 import type { QuickNote } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
@@ -77,6 +77,7 @@ export function NotesBall({ role }: { role: Role }) {
   const [tab, setTab] = useState<Tab>("notes");
   const [notes, setNotes] = useState<QuickNote[] | null>(null);
   const [, startLoading] = useTransition();
+  useReminderToasts(notes, setNotes);
 
   function show() {
     setOpen(true);
@@ -144,6 +145,101 @@ export function NotesBall({ role }: { role: Role }) {
   );
 }
 
+// ── Reminders: a toast when one comes due while the app is open; the bell lists every due one ─────────────────────
+
+const ANNOUNCED_KEY = "ska-reminders-announced";
+const DAY_MS = 86_400_000;
+
+function readAnnounced(): string[] {
+  try {
+    const list = JSON.parse(window.localStorage.getItem(ANNOUNCED_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function markAnnounced(id: string) {
+  try {
+    window.localStorage.setItem(ANNOUNCED_KEY, JSON.stringify([...readAnnounced().filter((x) => x !== id), id].slice(-100)));
+  } catch {
+    // Not remembered; at worst the same reminder shows once more.
+  }
+}
+
+/** Loads the notes once, then toasts each reminder as it comes due (or at once, if it came due in the last day unseen). */
+function useReminderToasts(notes: QuickNote[] | null, setNotes: (notes: QuickNote[]) => void) {
+  const toast = useToast();
+
+  useEffect(() => {
+    let live = true;
+    void listQuickNotes().then((list) => {
+      if (live) setNotes(list);
+    });
+    return () => {
+      live = false;
+    };
+  }, [setNotes]);
+
+  useEffect(() => {
+    if (!notes) return;
+    const announced = new Set(readAnnounced());
+    const now = Date.now();
+    const timers: number[] = [];
+    const due = (n: QuickNote) => {
+      markAnnounced(`${n.id}@${n.remindAt}`);
+      toast(`Reminder: ${n.text.length > 120 ? `${n.text.slice(0, 120)}…` : n.text}`);
+    };
+    let delay = 0;
+    for (const n of notes) {
+      if (!n.remindAt || n.done || announced.has(`${n.id}@${n.remindAt}`)) continue;
+      const at = Date.parse(n.remindAt);
+      if (at <= now && now - at < DAY_MS) {
+        // Missed while away: shown one after another, a few seconds apart, so each can be read.
+        timers.push(window.setTimeout(() => due(n), delay));
+        delay += 5500;
+      } else if (at > now && at - now < DAY_MS) {
+        timers.push(window.setTimeout(() => due(n), at - now));
+      }
+    }
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [notes, toast]);
+}
+
+/** "2026-12-08T17:30" for a datetime-local input, in this device's time. */
+function toLocalInput(date: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** Quick picks for a reminder: in an hour, this evening (while it's still ahead), tomorrow morning. */
+function reminderPicks(now: Date): { label: string; at: Date }[] {
+  const inHour = new Date(now.getTime() + 3_600_000);
+  inHour.setSeconds(0, 0);
+  const evening = new Date(now);
+  evening.setHours(18, 0, 0, 0);
+  const morning = new Date(now);
+  morning.setDate(morning.getDate() + 1);
+  morning.setHours(9, 0, 0, 0);
+  return [
+    { label: "In 1 hour", at: inHour },
+    ...(evening.getTime() - now.getTime() > 3_600_000 ? [{ label: "This evening, 6 pm", at: evening }] : []),
+    { label: "Tomorrow, 9 am", at: morning },
+  ];
+}
+
+const clock = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit" });
+const dayMonth = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
+
+/** "Today, 5:00 pm", "Tomorrow, 9:00 am" or "12 Dec, 9:00 am". */
+function whenLabel(iso: string) {
+  const at = new Date(iso);
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const days = Math.round((start(at) - start(new Date())) / DAY_MS);
+  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : days === -1 ? "Yesterday" : dayMonth.format(at);
+  return `${day}, ${clock.format(at)}`;
+}
+
 function Panel({
   role,
   tab,
@@ -199,23 +295,71 @@ function Panel({
 
 const noteTime = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
+type NoteView = "all" | "reminders" | "done";
+
 function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes: QuickNote[]) => void }) {
   const toast = useToast();
   const [text, setText] = useState("");
+  const [remind, setRemind] = useState(false);
+  const [remindAt, setRemindAt] = useState("");
+  const [view, setView] = useState<NoteView>("all");
   const [pending, startTransition] = useTransition();
+  // Ticks each half minute, so a reminder turns red ("Due") as its time passes with the panel open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  function openReminder() {
+    setRemind(true);
+    if (!remindAt) setRemindAt(toLocalInput(reminderPicks(new Date())[0].at));
+  }
 
   function save() {
     if (!text.trim() || pending) return;
+    let when: string | undefined;
+    if (remind) {
+      const ms = remindAt ? new Date(remindAt).getTime() : NaN;
+      if (!Number.isFinite(ms)) {
+        toast("Pick the date and time for the reminder.");
+        return;
+      }
+      if (ms <= Date.now()) {
+        toast("Pick a reminder time later than now.");
+        return;
+      }
+      when = new Date(ms).toISOString();
+    }
     startTransition(async () => {
-      const result = await saveQuickNote(text);
+      const result = await saveQuickNote(text, when);
       if (!result.ok) {
         toast(result.problem);
         return;
       }
       onNotes([result.note, ...(notes ?? [])]);
       setText("");
+      setRemind(false);
+      setRemindAt("");
+      toast(when ? `Note saved. Reminder set for ${whenLabel(when)}.` : "Note saved.");
     });
   }
+
+  function setDone(n: QuickNote, done: boolean) {
+    startTransition(async () => {
+      if (!(await markQuickNoteDone(n.id, done))) {
+        toast("That note was deleted.");
+        return;
+      }
+      onNotes((notes ?? []).map((x) => (x.id === n.id ? { ...x, done } : x)));
+    });
+  }
+
+  const reminders = (notes ?? []).filter((n) => n.remindAt && !n.done);
+  const shown = (notes ?? [])
+    .filter((n) => (view === "reminders" ? n.remindAt && !n.done : view === "done" ? n.done : true))
+    // Reminders: the soonest first. Otherwise newest first, ticked-off notes after the rest.
+    .sort((a, b) => (view === "reminders" ? a.remindAt!.localeCompare(b.remindAt!) : Number(Boolean(a.done)) - Number(Boolean(b.done)) || b.at.localeCompare(a.at)));
 
   return (
     <div>
@@ -232,38 +376,127 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save();
         }}
       />
-      <div className="mt-2 flex justify-end">
+      {remind && (
+        <div className="mt-2 rounded-2xl bg-accent-soft/60 p-3">
+          <div className="flex items-center gap-2">
+            <BellRing size={16} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
+            <input
+              type="datetime-local"
+              aria-label="Remind me at"
+              className={cn(inputClass, "h-10 flex-1 bg-card text-[15px]")}
+              value={remindAt}
+              min={toLocalInput(new Date())}
+              onChange={(e) => setRemindAt(e.target.value)}
+            />
+            <button type="button" aria-label="No reminder" onClick={() => setRemind(false)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-card">
+              <X size={15} strokeWidth={2} aria-hidden />
+            </button>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {reminderPicks(new Date()).map((p) => {
+              const value = toLocalInput(p.at);
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setRemindAt(value)}
+                  className={cn(
+                    "h-8 rounded-full px-3 text-[13px] font-medium transition-colors",
+                    remindAt === value ? "bg-accent text-white" : "bg-card text-ink hover:bg-hairline/60",
+                  )}
+                >
+                  {p.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <div className="mt-2 flex items-center justify-between gap-2">
+        {remind ? (
+          <span className="text-[13px] text-ink-secondary">{remindAt ? `Reminds you ${whenLabel(new Date(remindAt).toISOString())}` : "Pick a time"}</span>
+        ) : (
+          <button type="button" onClick={openReminder} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-accent hover:bg-accent-soft">
+            <BellRing size={16} strokeWidth={1.9} aria-hidden />
+            Add reminder
+          </button>
+        )}
         <Button disabled={!text.trim() || pending} onClick={save}>
-          {pending ? "Saving…" : "Save note"}
+          {pending ? "Saving…" : remind ? "Save with reminder" : "Save note"}
         </Button>
       </div>
+      {notes !== null && notes.length > 0 && (
+        <Segmented
+          label="Notes to show"
+          className="mt-4"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "all", label: "All" },
+            { value: "reminders", label: reminders.length ? `Reminders (${reminders.length})` : "Reminders" },
+            { value: "done", label: "Done" },
+          ]}
+        />
+      )}
       {notes === null ? (
         <p className="py-4 text-center text-[13px] text-ink-secondary">Loading your notes…</p>
       ) : notes.length === 0 ? (
         <p className="py-4 text-center text-[13px] text-ink-secondary">No notes yet. They are saved for you and show on every device.</p>
+      ) : shown.length === 0 ? (
+        <p className="py-4 text-center text-[13px] text-ink-secondary">
+          {view === "reminders" ? "No reminders waiting. Tap Add reminder when you write a note." : "Nothing ticked off yet."}
+        </p>
       ) : (
         <ul className="mt-3 space-y-2">
-          {notes.map((n) => (
-            <li key={n.id} className="flex items-start gap-2 rounded-2xl bg-warning-soft/50 px-3.5 py-2.5">
-              <div className="min-w-0 flex-1">
-                <p className="whitespace-pre-wrap break-words text-[15px] text-ink">{n.text}</p>
-                <p className="mt-0.5 text-[12px] text-ink-secondary">{noteTime.format(new Date(n.at))}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Delete note"
-                className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-card hover:text-danger"
-                onClick={() =>
-                  startTransition(async () => {
-                    if (await deleteQuickNote(n.id)) onNotes(notes.filter((x) => x.id !== n.id));
-                    else toast("That note was already deleted.");
-                  })
-                }
-              >
-                <Trash2 size={16} strokeWidth={1.9} aria-hidden />
-              </button>
-            </li>
-          ))}
+          {shown.map((n) => {
+            const overdue = Boolean(n.remindAt && !n.done && Date.parse(n.remindAt) <= now);
+            return (
+              <li key={n.id} className={cn("flex items-start gap-2 rounded-2xl px-3 py-2.5", n.done ? "bg-card-subtle" : "bg-warning-soft/50")}>
+                <button
+                  type="button"
+                  aria-label={n.done ? "Mark as not done" : "Mark as done"}
+                  title={n.done ? "Mark as not done" : "Mark as done"}
+                  onClick={() => setDone(n, !n.done)}
+                  className={cn(
+                    "mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                    n.done ? "border-good bg-good text-white" : "border-ink-tertiary/60 bg-card text-transparent hover:border-good hover:text-good",
+                  )}
+                >
+                  <Check size={13} strokeWidth={3} aria-hidden />
+                </button>
+                <div className="min-w-0 flex-1">
+                  <p className={cn("whitespace-pre-wrap break-words text-[15px]", n.done ? "text-ink-tertiary line-through" : "text-ink")}>{n.text}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-secondary">
+                    <span>{noteTime.format(new Date(n.at))}</span>
+                    {n.remindAt && (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium",
+                          n.done ? "bg-hairline/60 text-ink-tertiary" : overdue ? "bg-danger-soft text-danger" : "bg-accent-soft text-accent",
+                        )}
+                      >
+                        <BellRing size={12} strokeWidth={2} aria-hidden />
+                        {overdue ? `Due ${whenLabel(n.remindAt)}` : whenLabel(n.remindAt)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Delete note"
+                  className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-card hover:text-danger"
+                  onClick={() =>
+                    startTransition(async () => {
+                      if (await deleteQuickNote(n.id)) onNotes(notes.filter((x) => x.id !== n.id));
+                      else toast("That note was already deleted.");
+                    })
+                  }
+                >
+                  <Trash2 size={16} strokeWidth={1.9} aria-hidden />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -297,8 +530,24 @@ function Shortcuts({ role, onPick }: { role: Role; onPick: () => void }) {
 const keys = ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "%", "+"];
 
 function CalculatorPad() {
+  const toast = useToast();
   const [sum, setSum] = useState("");
   const result = calculate(sum);
+
+  // Everything typed, pasted or tapped goes through cleanSum: numbers and signs only, never two signs in a row.
+  function change(next: string) {
+    const cleaned = cleanSum(next);
+    if (cleaned.dropped) toast("Only numbers and + − × ÷ % ( ) can go in a sum.");
+    setSum(cleaned.sum);
+  }
+  function equals() {
+    const problem = sumProblem(sum);
+    if (problem) {
+      toast(problem);
+      return;
+    }
+    if (result !== null) setSum(String(result).replace(/-/g, "−"));
+  }
   return (
     <div>
       <div className="rounded-2xl bg-card-subtle px-4 py-3">
@@ -306,7 +555,13 @@ function CalculatorPad() {
           aria-label="Sum"
           className="w-full bg-transparent text-right text-[17px] tabular-nums text-ink-secondary outline-none"
           value={sum}
-          onChange={(e) => setSum(e.target.value)}
+          onChange={(e) => change(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === "=") {
+              e.preventDefault();
+              equals();
+            }
+          }}
           placeholder="200 × 360 + 3000"
           inputMode="decimal"
         />
@@ -320,7 +575,7 @@ function CalculatorPad() {
           <button
             key={k}
             type="button"
-            onClick={() => setSum((s) => s + k)}
+            onClick={() => change(sum + k)}
             className={cn("h-12 rounded-2xl text-[19px] font-medium", /\d|\./.test(k) ? "bg-hairline/60 text-ink hover:bg-hairline" : "bg-accent-soft text-accent hover:bg-accent/15")}
           >
             {k}
@@ -332,12 +587,7 @@ function CalculatorPad() {
         <button type="button" aria-label="Delete last" onClick={() => setSum((s) => s.slice(0, -1))} className="grid h-12 place-items-center rounded-2xl bg-hairline/60 text-ink hover:bg-hairline">
           <Delete size={20} strokeWidth={1.9} aria-hidden />
         </button>
-        <button
-          type="button"
-          disabled={result === null}
-          onClick={() => result !== null && setSum(String(result))}
-          className="h-12 rounded-2xl bg-accent text-[19px] font-semibold text-white disabled:opacity-40"
-        >
+        <button type="button" onClick={equals} className="h-12 rounded-2xl bg-accent text-[19px] font-semibold text-white hover:bg-accent-hover">
           =
         </button>
       </div>

@@ -1,14 +1,12 @@
 import type { Metadata } from "next";
 import { OwnerPage } from "@/components/auth/owner-only";
-import { SimpleForm } from "@/components/forms/simple-form";
-import { BackLink, SampleTag, SectionCard } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
+import { BackLink } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDesignations, getProfiles } from "@/lib/data";
-import { allRoles, roleLabels as roleNames } from "@/lib/labels";
+import { roleLabels as roleNames } from "@/lib/labels";
 
 export const metadata: Metadata = { title: "Users & roles" };
 
@@ -28,12 +26,7 @@ async function UserSettings() {
         back={<BackLink href="/settings">Settings</BackLink>}
         title="Users & roles"
         subtitle="Each person signs in with their mobile number or email; their first password is their mobile number"
-        actions={
-          <>
-            <DataOrigin of="staff" />
-            <ExportMenu title={"Users and roles"} />
-          </>
-        }
+        actions={<ExportMenu title={"Users and roles"} />}
       />
       <DataTable
         rows={profiles}
@@ -42,7 +35,6 @@ async function UserSettings() {
           title: (
             <>
               {p.fullName}
-              <SampleTag record={p} />
             </>
           ),
           subtitle: [designations[p.id], `+91 ${p.mobile}`, p.email].filter(Boolean).join(" · "),
@@ -55,7 +47,6 @@ async function UserSettings() {
             cell: (p) => (
               <>
                 {p.fullName}
-                <SampleTag record={p} />
               </>
             ),
           },
@@ -66,25 +57,6 @@ async function UserSettings() {
           { key: "status", header: "", align: "right", cell: (p) => (p.active ? <Chip tone="good">Active</Chip> : <Chip>Inactive</Chip>) },
         ]}
       />
-      <SectionCard title="Add a user">
-        <SimpleForm
-          thing="user"
-          submitLabel="Add user"
-          fields={[
-            { name: "name", label: "Full name", required: true },
-            { name: "mobile", label: "Mobile number", prefix: "+91", required: true, hint: "They sign in with it, and it is their first password" },
-            { name: "email", label: "Email (optional)", hint: "They can sign in with this instead of the mobile number" },
-            {
-              name: "role",
-              label: "Role",
-              type: "select",
-              wide: true,
-              options: allRoles.filter((r) => r !== "owner").map((r) => ({ value: r, label: roleNames[r] })),
-              hint: "Sets which screens they see; the owner can change it later",
-            },
-          ]}
-        />
-      </SectionCard>
     </div>
   );
 }

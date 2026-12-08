@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirm, getParties, getProfiles } from "@/lib/data";
 import { todayISO } from "@/lib/format";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "New receipt" };
 export default function NewReceiptPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[640px]">
-      <PageHeader back={<BackLink href="/money">Receipts & payments</BackLink>} title="New receipt" actions={<SampleChip />} />
+      <PageHeader back={<BackLink href="/money">Receipts & payments</BackLink>} title="New receipt" />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <FormForToday />
       </Suspense>

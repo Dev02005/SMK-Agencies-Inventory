@@ -25,6 +25,7 @@ export function DataTable<T>({
   columns,
   rowKey,
   rowHref,
+  tableLink,
   mobile,
   empty = "Nothing here yet.",
   footer,
@@ -33,6 +34,8 @@ export function DataTable<T>({
   columns: Column<T>[];
   rowKey: (row: T) => string;
   rowHref?: (row: T) => string | undefined;
+  /** On the table, false keeps a row's first cell from being a link (when it holds an input instead). */
+  tableLink?: (row: T) => boolean;
   mobile: (row: T) => MobileRow;
   empty?: ReactNode;
   footer?: ReactNode;
@@ -110,7 +113,7 @@ export function DataTable<T>({
                         c.className,
                       )}
                     >
-                      {i === 0 && href ? (
+                      {i === 0 && href && tableLink?.(row) !== false ? (
                         <Link href={href} className="font-medium text-ink hover:text-link hover:underline">
                           {c.cell(row)}
                         </Link>

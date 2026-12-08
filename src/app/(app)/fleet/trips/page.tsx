@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, StatCard, StatRow } from "@/components/ui/blocks";
+import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Trips" };
 function TripsPageContent({ searchParams }: PageProps<"/fleet/trips">) {
   return (
     <>
-      <PageHeader title="Trips" subtitle="Our lorry's delivery runs: stops, km, freight charged and diesel spent" actions={<SampleChip />} />
+      <PageHeader title="Trips" subtitle="Our lorry's delivery runs: stops, km, freight charged and diesel spent" />
       <Suspense fallback={<ListSkeleton />}>
         <TripList searchParams={searchParams} />
       </Suspense>

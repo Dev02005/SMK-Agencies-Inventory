@@ -1,7 +1,6 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { categoryLabel, DueChip, GpsChip, kindIcon } from "@/components/fleet/fleet-bits";
-import { SampleTag } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { isPersonalVehicle, type getVehicles } from "@/lib/data";
 import { formatINR, formatNumber } from "@/lib/format";
@@ -42,7 +41,6 @@ function VehicleCard({ v }: { v: VehicleRow }) {
             <p className="flex flex-wrap items-center gap-2">
               <span className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{v.number}</span>
               <Chip>{isPersonalVehicle(v) ? "Personal" : v.category === "own" ? "Commercial" : categoryLabel[v.category]}</Chip>
-              <SampleTag record={v} />
             </p>
             <p className="text-[13px] text-ink-secondary">
               {[v.model, v.capacityMT && `${v.capacityMT} MT`, v.driverName, v.rentDriver?.mobile && `+91 ${v.rentDriver.mobile}`, v.ownerName].filter(Boolean).join(" · ") || "Details not added yet"}

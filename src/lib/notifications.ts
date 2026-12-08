@@ -5,6 +5,7 @@
  */
 import "server-only";
 import {
+  getMyQuickNotes,
   getAgeingReport,
   getCashSummary,
   getCurrentUser,
@@ -28,6 +29,7 @@ import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/form
 import { CASH_LIMIT, isLowStock } from "@/lib/limits";
 import { dataVersion } from "@/lib/data/store";
 import { noticesFor, type Notice } from "@/lib/notices";
+import type { Role } from "@/lib/data/types";
 
 
 
@@ -42,11 +44,34 @@ export async function getMyNotifications(): Promise<Notice[]> {
   const [me, today] = await Promise.all([getCurrentUser(), getToday()]);
   const key = `${today}|${dataVersion()}`;
   const known = worked.get(me.id);
-  if (known?.key === key) return known.notices;
+  // Note reminders are worked out on every request (they come due by the minute); the rest once per day and data change.
+  const reminders = await dueNoteReminders(me);
+  if (known?.key === key) return [...reminders, ...known.notices];
   const all = await getNotifications();
   const notices = me.role === "owner" ? all : noticesFor(all, me.role, me.id);
   worked.set(me.id, { key, notices });
-  return notices;
+  return [...reminders, ...notices];
+}
+
+const indiaDate = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+
+/** The signed-in person's quick-note reminders that have come due and aren't ticked off, newest first. */
+async function dueNoteReminders(me: { id: string; role: Role }): Promise<Notice[]> {
+  const now = Date.now();
+  return (await getMyQuickNotes())
+    .filter((n) => n.remindAt && !n.done && Date.parse(n.remindAt) <= now)
+    .sort((a, b) => b.remindAt!.localeCompare(a.remindAt!))
+    .map((n) => ({
+      id: `reminder-${n.id}`,
+      kind: "reminder" as const,
+      title: "Reminder",
+      body: n.text.length > 140 ? `${n.text.slice(0, 140)}…` : n.text,
+      href: "/",
+      date: indiaDate(Date.parse(n.remindAt!)),
+      tone: "accent" as const,
+      roles: [me.role],
+      forProfile: me.id,
+    }));
 }
 
 async function getNotifications(): Promise<Notice[]> {

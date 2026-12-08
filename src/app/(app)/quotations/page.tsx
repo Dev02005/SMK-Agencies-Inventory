@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { ConfirmDelete } from "@/components/ui/confirm-delete";
+import { StopClick } from "@/components/ui/stop-click";
+import { RoleGuard } from "@/components/ui/sub-nav";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,6 +14,7 @@ import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { quotationStatus } from "@/lib/labels";
 import { pageDateFilter } from "@/lib/page-dates";
+import { deleteQuotationAction } from "./actions";
 
 export const metadata: Metadata = { title: "Quotations" };
 
@@ -22,7 +26,6 @@ export default function QuotationsPage({ searchParams }: PageProps<"/quotations"
         subtitle="Quotations and estimates in the SKA format"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/quotations/new">New quotation</ButtonLink>
           </>
         }
@@ -64,6 +67,19 @@ async function QuotationsTable({ searchParams }: { searchParams: PageProps<"/quo
           },
           { key: "total", header: "Amount", align: "right", cell: (q) => formatINR(total(q)) },
           { key: "status", header: "", cell: (q) => <Chip tone={quotationStatus[q.status].tone}>{quotationStatus[q.status].label}</Chip> },
+          {
+            key: "actions",
+            header: "",
+            className: "w-10 text-right",
+            // A bin for the owner and the office; the tap doesn't open the quotation.
+            cell: (q) => (
+              <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+                <StopClick>
+                  <ConfirmDelete what={`quotation ${q.quoteNo}`} compact onDelete={deleteQuotationAction.bind(null, q.id)} />
+                </StopClick>
+              </RoleGuard>
+            ),
+          },
         ]}
       />
     </div>

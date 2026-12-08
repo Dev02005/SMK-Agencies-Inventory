@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDesignations, getMyGodowns, getProducts, getProfiles, getStockBalances } from "@/lib/data";
@@ -16,12 +15,7 @@ export default function GodownSettingsPage() {
         back={<BackLink href="/settings">Settings</BackLink>}
         title="Godowns"
         subtitle="Our godowns and the cement companies' godowns where our stock is kept, with multiple in-charges and linked products"
-        actions={
-          <>
-            <DataOrigin of="godowns" />
-            <ExportMenu title={"Godowns"} />
-          </>
-        }
+        actions={<ExportMenu title={"Godowns"} />}
       />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <GodownSettingsContent />

@@ -3,7 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { MidnightSignOut, SignedInSync } from "@/components/shell/midnight-sign-out";
 import { requireSession } from "@/lib/auth";
-import { getCurrentUser, getFirm, getShellProfiles } from "@/lib/data";
+import { getAppName, getCurrentUser, getShellProfiles } from "@/lib/data";
 import { getMyNotifications } from "@/lib/notifications";
 
 /** Everything behind sign-in holds business records, so search engines are told not to list or follow it. */
@@ -16,10 +16,11 @@ export const metadata: Metadata = {
  * else gets only their own profile and notices. Both depend on who is signed in, so they stream in.
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
-  const firm = await getFirm();
+  // The sidebar is headed by the app's name (Settings › App name), not the firm's details.
+  const app = await getAppName();
   return (
     <>
-      <AppShell people={getShellProfiles()} firmName={firm.name} notices={getMyNotifications()}>
+      <AppShell people={getShellProfiles()} firmName={app.name} notices={getMyNotifications()}>
         {children}
       </AppShell>
       <Suspense>

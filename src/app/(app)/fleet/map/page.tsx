@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GpsChip, kindIcon } from "@/components/fleet/fleet-bits";
-import { ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFleetMap } from "@/lib/data";
 import { FleetMap } from "./fleet-map";
@@ -16,7 +16,6 @@ function MapPageContent() {
       <PageHeader
         title="Vehicle map"
         subtitle="Where each vehicle with a GPS device is, and the lorry's route today"
-        actions={<SampleChip />}
       />
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <MapData />

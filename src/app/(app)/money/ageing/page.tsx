@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -17,12 +17,7 @@ export default function AgeingPage() {
       <PageHeader
         title="Ageing & reminders"
         subtitle="Unpaid amounts by age. A reminder goes once a bill passes 7 days, then weekly."
-        actions={
-          <>
-            <SampleChip />
-            <ExportMenu title="Ageing" />
-          </>
-        }
+        actions={<ExportMenu title="Ageing" />}
       />
       <Suspense fallback={<ListSkeleton />}>
         <AgeingData />

@@ -55,3 +55,50 @@ export function calculate(input: string): number | null {
     return null;
   }
 }
+
+const SIGNS = "+−×÷";
+
+/**
+ * Cleans what is typed or pasted into the calculator: keeps numbers, the signs, brackets, % and a point; writes
+ * * / - as × ÷ −; a sign right after another replaces it (so "8××5" can't happen), and a number gets one point.
+ * `dropped` says whether anything (letters and the like) was left out.
+ */
+export function cleanSum(raw: string): { sum: string; dropped: boolean } {
+  const mapped = raw.replace(/\*/g, "×").replace(/\//g, "÷").replace(/-/g, "−").replace(/x/gi, "×");
+  let sum = "";
+  let dropped = false;
+  for (const ch of mapped) {
+    if (/\s|,/.test(ch)) continue;
+    if (!/[0-9.%()]/.test(ch) && !SIGNS.includes(ch)) {
+      dropped = true;
+      continue;
+    }
+    const last = sum.at(-1) ?? "";
+    if (SIGNS.includes(ch)) {
+      if (sum === "" && ch !== "−") continue; // only a minus can start a sum
+      if (SIGNS.includes(last)) {
+        sum = sum.slice(0, -1) + ch; // the new sign replaces the last one
+        continue;
+      }
+    }
+    if (ch === ".") {
+      const currentNumber = /[0-9.]*$/.exec(sum)?.[0] ?? "";
+      if (currentNumber.includes(".")) continue;
+    }
+    sum += ch;
+  }
+  return { sum, dropped };
+}
+
+/** Why a sum can't be worked out yet, in words for the toast; null when it can. */
+export function sumProblem(input: string): string | null {
+  if (!input.trim()) return "Type a sum first, like 200 × 360.";
+  if (calculate(input) !== null) return null;
+  const s = input.replace(/\s+/g, "");
+  if (SIGNS.includes(s.at(-1) ?? "")) return "Add a number after the last sign.";
+  const open = (s.match(/\(/g) ?? []).length;
+  const close = (s.match(/\)/g) ?? []).length;
+  if (open !== close) return open > close ? "Close the bracket with )." : "There is a ) without its (.";
+  if (/÷0(?![.\d]*[1-9])/.test(s)) return "Can't divide by zero.";
+  return "That sum doesn't work out. Check the signs and numbers.";
+}

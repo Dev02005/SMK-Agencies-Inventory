@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getEmployees, getParties } from "@/lib/data";
@@ -16,7 +16,6 @@ function MappingPageContent() {
       <PageHeader
         title="Sub-dealer mapping"
         subtitle="Which staff member looks after each customer and sub-dealer. They see only their own parties."
-        actions={<SampleChip />}
       />
       <RoleGuard roles={["owner", "office"]}>
         <Suspense fallback={<ListSkeleton />}>

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { ServiceWorker } from "@/components/shell/service-worker";
 import { ToastProvider } from "@/components/ui/toast";
-import { getFirm } from "@/lib/data";
+import { getAppName, getFirm } from "@/lib/data";
 import { siteDescriptionFor, siteNameFor, siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -12,19 +12,19 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-/** Titles and share previews name the primary firm (Settings › Firm details). */
+/** Titles and share previews use the app's name (Settings › App name); the description names the firm. */
 export async function generateMetadata(): Promise<Metadata> {
-  const firm = await getFirm();
-  const siteName = siteNameFor(firm.name);
+  const [firm, app] = await Promise.all([getFirm(), getAppName()]);
+  const siteName = siteNameFor(app);
   const siteDescription = siteDescriptionFor(firm);
   return {
     metadataBase: new URL(siteUrl),
     title: {
       default: siteName,
-      template: "%s · SKA",
+      template: `%s · ${app.shortName}`,
     },
     description: siteDescription,
-    applicationName: "SKA",
+    applicationName: app.shortName,
     category: "business",
     openGraph: {
       type: "website",
@@ -39,7 +39,7 @@ export async function generateMetadata(): Promise<Metadata> {
     formatDetection: { telephone: false, email: false, address: false },
     appleWebApp: {
       capable: true,
-      title: "SKA",
+      title: app.shortName,
       statusBarStyle: "default",
     },
   };

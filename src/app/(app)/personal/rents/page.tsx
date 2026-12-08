@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { DetailList, ListSkeleton, OriginChip, SampleTag, SectionCard } from "@/components/ui/blocks";
+import { DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { getRentals, getToday } from "@/lib/data";
@@ -48,7 +48,7 @@ async function RentList() {
   ];
   return (
     <>
-      <AddRent tag={<OriginChip records={rentals} />} today={today} />
+      <AddRent today={today} />
       <div className="space-y-6">
         {groups.map((g) => (
           <section key={g.title}>
@@ -64,7 +64,6 @@ async function RentList() {
                     title={
                       <>
                         {r.property}
-                        <SampleTag record={r} />
                       </>
                     }
                     action={<Chip tone={chip.tone}>{chip.label}</Chip>}
@@ -84,13 +83,8 @@ async function RentList() {
                         { label: "Agreement ends", value: formatDate(r.agreementEnd) },
                       ]}
                     />
-                    {r.status !== "paid" &&
-                      (r.original ? (
-                        <RecordRent id={r.id} direction={r.direction} month={shiftMonth(r.paidThrough, 1)} monthlyRent={r.monthlyRent} today={today} />
-                      ) : (
-                        <p className="mt-3 text-[13px] text-ink-secondary">Sample rent: only rents you add can be recorded.</p>
-                      ))}
-                    {r.original && <ConfirmDelete what={r.property} onDelete={removeRent.bind(null, r.id)} className="mt-3" />}
+                    {r.status !== "paid" && <RecordRent id={r.id} direction={r.direction} month={shiftMonth(r.paidThrough, 1)} monthlyRent={r.monthlyRent} today={today} />}
+                    <ConfirmDelete what={r.property} onDelete={removeRent.bind(null, r.id)} className="mt-3" />
                   </SectionCard>
                 );
               })}

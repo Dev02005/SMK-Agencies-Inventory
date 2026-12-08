@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getReminderSetup } from "@/lib/data";
@@ -16,7 +16,6 @@ export default function ReminderMessagesPage() {
           back={<BackLink href="/settings">Settings</BackLink>}
           title="Reminder messages"
           subtitle="What parties receive when a payment is due, and when it goes"
-          actions={<SampleChip />}
         />
         <Suspense fallback={<ListSkeleton rows={8} />}>
           <ReminderData />

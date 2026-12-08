@@ -1,7 +1,6 @@
-import { BellRing, ChevronRight, CircleUserRound, DatabaseBackup, Landmark, MapPin, MessageSquare, Package, ReceiptText, UserCog, Warehouse } from "lucide-react";
+import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, Landmark, MapPin, MessageSquare, Package, ReceiptText, UserCog, Warehouse } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SampleChip } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { cn } from "@/lib/cn";
@@ -13,6 +12,7 @@ export const metadata: Metadata = { title: "Settings" };
 type Item = { href: string; title: string; description: string; icon: typeof Landmark; live: boolean; tone: Tone; ownerOnly?: boolean };
 
 const masters: Item[] = [
+  { href: "/settings/app", title: "App name", description: "The name on the sign-in page, sidebar, browser tab and installed app", icon: AppWindow, live: true, tone: "blue" },
   { href: "/settings/firm", title: "Firm details", description: "Both firms: name, GSTIN, address and phone on bills", icon: Landmark, live: true, tone: "purple" },
   { href: "/settings/godowns", title: "Godowns", description: "Locations where stock is kept", icon: Warehouse, live: true, tone: "amber" },
   { href: "/settings/products", title: "Products", description: "Brands, types and units", icon: Package, live: true, tone: "teal" },
@@ -45,7 +45,7 @@ function ItemRow({ item }: { item: Item }) {
 export default function SettingsPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
-      <PageHeader title="Settings" subtitle="Your account, this device and the masters used across the app" actions={<SampleChip />} />
+      <PageHeader title="Settings" subtitle="Your account, this device and the masters used across the app" />
       <h2 className="mb-2 px-1 text-[13px] font-medium text-ink-secondary">You and this device</h2>
       <ul className="surface divide-y divide-hairline overflow-hidden">
         <ItemRow

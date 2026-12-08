@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { DetailList, ListSkeleton, OriginChip, SampleTag, SectionCard } from "@/components/ui/blocks";
+import { DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { getChits, getToday } from "@/lib/data";
@@ -45,7 +45,7 @@ async function ChitList() {
   const [chits, today] = await Promise.all([getChits(), getToday()]);
   return (
     <>
-      <AddChit tag={<OriginChip records={chits} />} today={today} />
+      <AddChit today={today} />
       {chits.length === 0 && <SectionCard>No chits yet. Add one with Add chit.</SectionCard>}
       <div className="grid gap-4 lg:grid-cols-2">
         {chits.map((c) => {
@@ -56,7 +56,6 @@ async function ChitList() {
               title={
                 <>
                   {c.organiser}
-                  <SampleTag record={c} />
                 </>
               }
               action={<Chip tone={c.scope === "business" ? "accent" : "neutral"}>{c.scope === "business" ? "Business" : "Personal"}</Chip>}
@@ -91,16 +90,10 @@ async function ChitList() {
                   { label: "Lifted", value: c.lifted ? `Month ${c.lifted.month} · ${formatINR(c.lifted.amount)} on ${formatDate(c.lifted.date)}` : "Not yet" },
                 ]}
               />
-              {c.original ? (
-                <>
-                  {c.remainingMonths > 0 && <RecordInstalment key={c.paidMonths} id={c.id} month={c.paidMonths + 1} months={c.months} instalment={c.instalment} today={today} />}
-                  {/* Keyed by instalments paid, so its month starts afresh after one is recorded. */}
-                  {!c.lifted && <RecordLifted key={c.paidMonths} id={c.id} months={c.months} paidMonths={c.paidMonths} today={today} />}
-                  <ConfirmDelete what={`${c.organiser} chit`} onDelete={removeChit.bind(null, c.id)} className="mt-3" />
-                </>
-              ) : (
-                <p className="mt-3 text-[13px] text-ink-secondary">Sample chit: only chits you add can be recorded.</p>
-              )}
+              {c.remainingMonths > 0 && <RecordInstalment key={c.paidMonths} id={c.id} month={c.paidMonths + 1} months={c.months} instalment={c.instalment} today={today} />}
+              {/* Keyed by instalments paid, so its month starts afresh after one is recorded. */}
+              {!c.lifted && <RecordLifted key={c.paidMonths} id={c.id} months={c.months} paidMonths={c.paidMonths} today={today} />}
+              <ConfirmDelete what={`${c.organiser} chit`} onDelete={removeChit.bind(null, c.id)} className="mt-3" />
             </SectionCard>
           );
         })}

@@ -2,11 +2,10 @@ import { MessageCircle, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { SampleActionButton } from "@/components/ui/sample-action";
 import { cn } from "@/lib/cn";
 import { getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
@@ -61,10 +60,6 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
         subtitle={[party.place, partyKindLabels[party.kind], party.gstin && `GSTIN ${party.gstin}`].filter(Boolean).join(" · ")}
         actions={
           <>
-            <SampleChip />
-            <SampleActionButton variant="secondary" message={`Statement for ${party.name} shared successfully.`}>
-              Share statement
-            </SampleActionButton>
             {isSupplier ? (
               <ButtonLink href="/money/payments/new">New payment</ButtonLink>
             ) : (

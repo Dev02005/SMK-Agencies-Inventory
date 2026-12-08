@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignInFallback, SignInShell } from "@/components/sign-in/sign-in-shell";
-import { getFirm, getSignInPeople } from "@/lib/data";
+import { getAppName, getFirm, getSignInPeople } from "@/lib/data";
 import { siteDescriptionFor } from "@/lib/site";
 import { LoginForm } from "./login-form";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const firm = await getFirm();
+  const [firm, app] = await Promise.all([getFirm(), getAppName()]);
   return {
-    title: `Sign in • ${firm.name}`,
+    title: `Sign in • ${app.name}`,
     description: siteDescriptionFor(firm),
     alternates: { canonical: "/login" },
     robots: { index: true, follow: false },

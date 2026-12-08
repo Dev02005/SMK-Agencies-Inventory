@@ -1,7 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addSale, approveSale, deleteSale, rejectSale, type AddSaleInput, type ApproveSaleInput } from "@/lib/data";
+import { addSale, approveSale, deleteSale, getCurrentUser, rejectSale, type AddSaleInput, type ApproveSaleInput } from "@/lib/data";
+
+/** Only the owner prices, approves or rejects a staff sale. */
+const notOwner = async () => (await getCurrentUser()).role !== "owner";
 
 export async function createSaleAction(input: AddSaleInput) {
   try {
@@ -22,6 +25,7 @@ export async function createSaleAction(input: AddSaleInput) {
 }
 
 export async function approveSaleAction(input: ApproveSaleInput) {
+  if (await notOwner()) return { ok: false as const, error: "Only the owner can approve sales." };
   try {
     const sale = await approveSale(input);
     revalidatePath("/sales");
@@ -40,6 +44,7 @@ export async function approveSaleAction(input: ApproveSaleInput) {
 }
 
 export async function rejectSaleAction(saleId: string, reason?: string) {
+  if (await notOwner()) return { ok: false as const, error: "Only the owner can reject sales." };
   try {
     const sale = await rejectSale(saleId, reason);
     revalidatePath("/sales");

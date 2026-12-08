@@ -5,7 +5,6 @@ import { OwnerOnly } from "@/components/auth/owner-only";
 import { LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
 import { LorryProgress } from "@/components/lorries/lorry-progress";
 import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
-import { DataOrigin } from "@/components/ui/data-origin";
 import { PageHeader } from "@/components/ui/page-header";
 import { getLorries, getProducts } from "@/lib/data";
 import { soldBills } from "@/lib/lorries";
@@ -16,7 +15,7 @@ export const metadata: Metadata = { title: "Lorry stock" };
 export default function LorryStockPage() {
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Lorry stock" subtitle="What is on company lorries still selling straight off the truck" actions={<DataOrigin of="lorries" />} />
+      <PageHeader title="Lorry stock" subtitle="What is on company lorries still selling straight off the truck" />
       <Suspense fallback={<ListSkeleton />}>
         <OwnerOnly what="lorry stock">
           <Lorries />

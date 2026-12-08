@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BackLink, DetailList, ListSkeleton, SampleChip, SectionCard } from "@/components/ui/blocks";
+import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getGodowns, getProducts, getPurchase } from "@/lib/data";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
@@ -45,7 +45,6 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
         }
         actions={
           <div className="flex items-center gap-2">
-            <SampleChip />
             <DeletePurchaseButton
               purchaseId={purchase.id}
               what={`Purchase Receipt #${purchase.purchaseNo}`}

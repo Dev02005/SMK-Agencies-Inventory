@@ -3,7 +3,7 @@
 import { addLorryPurchase, deleteLorry, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills } from "@/lib/data";
 import type { Lorry } from "@/lib/data/types";
 import { mobileOf } from "@/lib/mobile";
-import { isSavedLorry, lorrySaleValue, type DeviceLorry } from "@/lib/lorries";
+import { lorrySaleValue, type DeviceLorry } from "@/lib/lorries";
 
 export type LorryInput = {
   firmId: string;
@@ -79,7 +79,7 @@ async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit
   };
 }
 
-/** Deletes a lorry purchase you entered (with its sale); the sample lorry stays. */
+/** Deletes a lorry purchase (with its sale). */
 export async function removeLorry(id: string): Promise<LorryResult> {
   if (!(await isOwner())) return { ok: false, problem: "Only the owner can delete lorry purchases." };
   return (await deleteLorry(String(id))) ? { ok: true } : { ok: false, problem: "Only lorries you entered can be deleted." };
@@ -130,7 +130,6 @@ export async function updateLorrySale(id: string, input: LorrySaleInput): Promis
   if (!(await isOwner())) return { ok: false, problem: "Only the owner can update lorry sales." };
   const lorry = (await getLorries()).find((l) => l.id === id);
   if (!lorry) return { ok: false, problem: "That lorry is no longer there. Reload the page." };
-  if (!isSavedLorry(lorry)) return { ok: false, problem: "This is a sample lorry; only lorries you enter can be updated." };
 
   // Each bill; empty rows are dropped, and the same item twice on a bill is added together.
   const bills: NonNullable<NonNullable<Lorry["sale"]>["bills"]> = [];

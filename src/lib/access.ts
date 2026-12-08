@@ -17,7 +17,6 @@ const access: [path: string, roles: Role[]][] = [
   ["/money/payments", ["owner", "office"]],
   ["/money/cash", ["owner", "office", "field"]],
   ["/money/expenses", ["owner", "office"]],
-  ["/money/advances", ["owner", "office"]],
   ["/money/ageing", ["owner", "office"]],
   ["/money/banks", ["owner", "office"]],
   ["/money/bad-debts", ["owner"]],

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SampleChip } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
@@ -16,7 +16,6 @@ export default function MoneyPage() {
         subtitle="Money received from parties and paid to companies"
         actions={
           <>
-            <SampleChip />
             <ButtonLink href="/money/payments/new" variant="secondary">
               New payment
             </ButtonLink>
