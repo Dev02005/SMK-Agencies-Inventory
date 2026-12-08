@@ -142,51 +142,57 @@ export function LoadForm({
             <Select id={`${id}-godown`} label="Loaded from" value={godownId} onChange={chooseGodown} options={godowns.map((g) => ({ value: g.id, label: g.name }))} />
           </Field>
         </div>
+        {/* Same choice as on a sale: FOR is our own vehicle, Rent a rented one. */}
         <Segmented
-          label="Vehicle"
+          label="Transport mode"
           options={[
-            { value: "own", label: "Our vehicle" },
-            { value: "rented", label: "Rented vehicle" },
+            { value: "FOR", label: "FOR" },
+            { value: "RENT", label: "Rent" },
           ]}
-          value={rented ? "rented" : "own"}
+          value={rented ? "RENT" : "FOR"}
           onChange={(v) => {
-            setRented(v === "rented");
+            setRented(v === "RENT");
             setVehicleId("");
             setDriverId("");
             setDriverName("");
             setDriverMobile("");
           }}
         />
-        <Field label={rented ? "Rented vehicle" : "Our vehicle"} htmlFor={`${id}-vehicle`} hint={vehicles.length === 0 ? "None in Fleet yet: add it under Fleet first." : undefined}>
-          <Select
-            id={`${id}-vehicle`}
-            label={rented ? "Rented vehicle" : "Our vehicle"}
-            value={vehicleId}
-            onChange={chooseVehicle}
-            searchable
-            options={vehicles.map((v) => ({ value: v.id, label: v.label, hint: v.hint }))}
-          />
-        </Field>
-        {rented ? (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Driver's name" htmlFor={`${id}-dname`}>
-              <input id={`${id}-dname`} className={inputClass} value={driverName} onChange={(e) => setDriverName(e.target.value)} />
-            </Field>
-            <Field label="Driver's mobile" htmlFor={`${id}-dmob`}>
-              <input id={`${id}-dmob`} inputMode="tel" className={inputClass} value={driverMobile} onChange={(e) => setDriverMobile(e.target.value)} />
-            </Field>
-          </div>
-        ) : (
-          <Field label="Driver" htmlFor={`${id}-driver`}>
+        <p className="text-[13px] text-ink-secondary">{rented ? "Loaded on a rented vehicle, with its own driver." : "Loaded on our own vehicle, with our driver."}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={rented ? "Rented vehicle" : "Our vehicle"} htmlFor={`${id}-vehicle`} hint={vehicles.length === 0 ? "None in Fleet yet: add it under Fleet first." : undefined}>
             <Select
-              id={`${id}-driver`}
-              label="Driver"
-              value={driverId}
-              onChange={setDriverId}
-              options={[{ value: "", label: "Not chosen" }, ...drivers.map((d) => ({ value: d.id, label: d.name }))]}
+              id={`${id}-vehicle`}
+              label={rented ? "Rented vehicle" : "Our vehicle"}
+              placeholder="Choose a vehicle"
+              value={vehicleId}
+              onChange={chooseVehicle}
+              searchable
+              options={vehicles.map((v) => ({ value: v.id, label: v.label, hint: v.hint }))}
             />
           </Field>
-        )}
+          {rented ? (
+            <>
+              <Field label="Driver's name" htmlFor={`${id}-dname`}>
+                <input id={`${id}-dname`} className={inputClass} value={driverName} onChange={(e) => setDriverName(e.target.value)} />
+              </Field>
+              <Field label="Driver's mobile" htmlFor={`${id}-dmob`}>
+                <input id={`${id}-dmob`} inputMode="tel" className={inputClass} value={driverMobile} onChange={(e) => setDriverMobile(e.target.value)} />
+              </Field>
+            </>
+          ) : (
+            <Field label="Driver" htmlFor={`${id}-driver`}>
+              <Select
+                id={`${id}-driver`}
+                label="Driver"
+                placeholder="Choose our driver"
+                value={driverId}
+                onChange={setDriverId}
+                options={drivers.map((d) => ({ value: d.id, label: d.name }))}
+              />
+            </Field>
+          )}
+        </div>
       </section>
 
       <section className="surface p-5">

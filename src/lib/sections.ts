@@ -4,18 +4,21 @@ import {
   CircleSlash,
   ClipboardList,
   FileText,
+  FolderOpen,
   Fuel,
   HandCoins,
   Handshake,
   Hourglass,
   House,
   IdCard,
+  IndianRupee,
   Landmark,
   LayoutGrid,
   Lock,
   Package,
   ReceiptText,
   Settings,
+  Store,
   ShoppingCart,
   Truck,
   Users,
@@ -208,13 +211,14 @@ const sections: Section[] = [
 const byHref = (href: string) => sections.find((s) => s.href === href)!;
 
 /** Desktop sidebar groups. */
-export const sidebarGroups: { label?: string; items: Section[] }[] = [
+/** The sidebar's groups; when the sidebar is narrowed, each named group shows as its own icon with its pages beside it. */
+export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
   { items: [home] },
-  { label: "Sales", items: ["/sales", "/orders", "/quotations", "/purchases"].map(byHref) },
-  { label: "Money", items: ["/money", "/money/cash", "/money/expenses", "/money/advances", "/money/ageing", "/money/banks", "/money/bad-debts"].map(byHref) },
-  { label: "Records", items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
-  { label: "Insights", items: [byHref("/reports")] },
-  { label: "Private", items: [byHref("/personal")] },
+  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/quotations", "/purchases"].map(byHref) },
+  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/advances", "/money/ageing", "/money/banks", "/money/bad-debts"].map(byHref) },
+  { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
+  { label: "Insights", icon: ChartColumn, items: [byHref("/reports")] },
+  { label: "Private", icon: Lock, items: [byHref("/personal")] },
   { items: [byHref("/settings")] },
 ];
 

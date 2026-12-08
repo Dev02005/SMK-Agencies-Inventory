@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { activeHref, sidebarGroups } from "@/lib/sections";
+import { SidebarFlyout } from "./sidebar-flyout";
 
 export function Sidebar({
   pathname,
@@ -105,7 +106,7 @@ export function Sidebar({
           const isGroupCollapsed = Boolean(group.label && collapsedGroups[group.label] && !containsActive);
 
           return (
-            <div key={group.label ?? i} className="mt-4 first:mt-0">
+            <div key={group.label ?? i} className={cn("first:mt-0", collapsed ? "mt-1" : "mt-4")}>
               {group.label && !collapsed && (
                 <button
                   type="button"
@@ -124,9 +125,10 @@ export function Sidebar({
                 </button>
               )}
 
-              {group.label && collapsed && i > 0 && <div className="mx-2 mb-2 h-px bg-hairline" aria-hidden="true" />}
-
-              {(!isGroupCollapsed || collapsed) && (
+              {/* Narrowed: a group with several pages shows one icon, its pages listed beside it on hover or tap. */}
+              {collapsed && group.label && group.icon && group.items.length > 1 ? (
+                <SidebarFlyout label={group.label} icon={group.icon} items={group.items} active={active} />
+              ) : (!isGroupCollapsed || collapsed) && (
                 <div className={cn("space-y-0.5", !collapsed && group.label && "animate-pop-in")}>
                   {group.items.map((section) => {
                     const Icon = section.icon;
