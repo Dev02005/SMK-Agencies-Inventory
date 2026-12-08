@@ -359,6 +359,22 @@ textarea:focus-visible {
   -webkit-mask-image: radial-gradient(ellipse at 80% 85%, #000 20%, transparent 75%);
 }
 
+/* Sign-in doodles (lorry, house going up): each stroke draws itself in once. The shapes carry pathLength="1". */
+@keyframes doodle-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .doodle-draw :is(path, rect, circle, ellipse)[pathLength] {
+    stroke-dasharray: 1 1;
+    animation: doodle-draw 2.6s cubic-bezier(0.45, 0, 0.2, 1) 0.4s both;
+  }
+}
+
 @utility animate-pop-in {
   animation: pop-in 160ms var(--ease-out) both;
   transform-origin: top;

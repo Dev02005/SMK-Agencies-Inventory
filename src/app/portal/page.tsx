@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BlockStack } from "@/components/sign-in/block-stack";
+import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
 import { getCustomerAccount, getCustomerQuotations, getFirm } from "@/lib/data";
@@ -73,8 +73,8 @@ async function Account() {
       <header className="relative overflow-hidden bg-gradient-to-br from-[#03201e] via-[#06302c] to-[#021614] text-white">
         <div className="blueprint-grid pointer-events-none absolute inset-0" aria-hidden />
         <div className="pointer-events-none absolute -bottom-24 right-0 size-80 rounded-full bg-[#f59e0b]/10 blur-3xl motion-safe:animate-glow" aria-hidden />
-        <div className="pointer-events-none absolute -bottom-10 -right-16 hidden w-[420px] select-none text-[#99f6e4]/35 sm:block motion-safe:animate-drift" aria-hidden>
-          <BlockStack className="h-auto w-full" />
+        <div className="pointer-events-none absolute -bottom-1 right-0 hidden w-[380px] select-none text-[#99f6e4]/40 sm:block" aria-hidden>
+          <SiteDoodle className="h-auto w-full" />
         </div>
 
         <div className="relative z-10 mx-auto max-w-[960px] px-4 pb-8 pt-5 md:px-8 md:pb-10">

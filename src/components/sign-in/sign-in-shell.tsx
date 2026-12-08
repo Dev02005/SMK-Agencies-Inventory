@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { FileDown, Receipt, Truck, Wallet, Warehouse } from "lucide-react";
 import { getAppName, getFirm, getGodowns, getOwnerName, getProducts } from "@/lib/data";
 import { siteDescriptionFor, siteUrl } from "@/lib/site";
-import { BlockStack } from "./block-stack";
-import { SteelMesh } from "./steel-mesh";
+import { LorryDoodle } from "./lorry-doodle";
+import { SiteDoodle } from "./site-doodle";
 
 /** Shown for a moment while the firm's details load: the same split, so nothing jumps. */
 export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
@@ -116,19 +116,21 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
               className="absolute top-1/2 right-0 size-80 rounded-full bg-[#38bdf8]/10 blur-3xl pointer-events-none motion-safe:animate-glow [animation-delay:-4s]"
               aria-hidden="true"
             />
-            {/* Steel reinforcement mesh across the whole panel, strongest towards the bottom right, with light sweeping over it */}
-            <SteelMesh className="steel-fade absolute inset-0 size-full pointer-events-none select-none" />
+            {/* A lorry loaded with cement bags and a bundle of TMT rods, drawn in line along the foot of the panel */}
+            <div className="absolute bottom-10 right-6 w-[440px] xl:w-[540px] text-[#93c5fd]/45 pointer-events-none select-none" aria-hidden="true">
+              <LorryDoodle className="w-full h-auto" />
+            </div>
           </>
         ) : (
           <>
-            {/* Customers: a blueprint grid and building blocks stacking up, in the saffron of the logo */}
+            {/* Customers: a blueprint grid and a house going up, drawn in line, with bags in the saffron of the logo */}
             <div className="blueprint-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
             <div
               className="absolute -bottom-24 right-0 size-96 rounded-full bg-[#f59e0b]/10 blur-3xl pointer-events-none motion-safe:animate-glow"
               aria-hidden="true"
             />
-            <div className="absolute -bottom-16 -right-10 w-[360px] xl:w-[420px] text-[#99f6e4]/45 pointer-events-none select-none motion-safe:animate-drift">
-              <BlockStack className="w-full h-auto" />
+            <div className="absolute bottom-8 right-6 w-[320px] xl:w-[360px] text-[#99f6e4]/45 pointer-events-none select-none" aria-hidden="true">
+              <SiteDoodle className="w-full h-auto" />
             </div>
           </>
         )}
