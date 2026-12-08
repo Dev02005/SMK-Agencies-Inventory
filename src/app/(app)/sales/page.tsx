@@ -3,9 +3,12 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getGodowns, getNextBillNo, getProducts, getProfiles, getSales } from "@/lib/data";
+import { getFirms, getGodowns, getNextBillNo, getParties, getProducts, getProfiles, getSales } from "@/lib/data";
+import { formatDate } from "@/lib/format";
+import { lineQty } from "@/lib/quantities";
 import { toMT, unitLabel } from "@/lib/sales";
-import type { PendingRequest } from "./sales-list";
+import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
+import type { PendingRequest, ShareBill } from "./sales-list";
 import { SalesList } from "./sales-list";
 
 export const metadata: Metadata = { title: "Godown sales" };
@@ -30,7 +33,15 @@ export default function SalesPage() {
 }
 
 async function SalesData() {
-  const [all, products, profiles, godowns, nextBillNo] = await Promise.all([getSales(), getProducts(), getProfiles(), getGodowns(), getNextBillNo()]);
+  const [all, products, profiles, godowns, nextBillNo, parties, firms] = await Promise.all([
+    getSales(),
+    getProducts(),
+    getProfiles(),
+    getGodowns(),
+    getNextBillNo(),
+    getParties(),
+    getFirms(),
+  ]);
   const sales = all.filter((s) => s.source !== "lorry");
   // For each sale waiting approval, what the owner's price-and-approve dialog shows (the same as on the bill page).
   const pending: Record<string, PendingRequest> = Object.fromEntries(
@@ -50,5 +61,37 @@ async function SalesData() {
         },
       ]),
   );
-  return <SalesList sales={sales} products={products} pending={pending} nextBillNo={nextBillNo} />;
+  // For each approved bill, the same WhatsApp message as on the bill page, so it can be shared from the list.
+  const share: Record<string, ShareBill> = Object.fromEntries(
+    sales
+      .filter((s) => s.status === "saved")
+      .map((s) => {
+        const party = parties.find((p) => p.id === s.partyId);
+        const firm = firms.find((f) => f.id === s.firmId) ?? firms[0];
+        const text = buildApprovedBillMessage(
+          {
+            billNo: s.billNo ?? "",
+            date: formatDate(s.billDate),
+            partyName: s.partyName,
+            items: s.lines.map((l) => {
+              const product = products.find((p) => p.id === l.productId);
+              return { name: product?.name ?? "Item", qty: lineQty(l.qty, product), rate: l.rate, amount: l.qty * l.rate };
+            }),
+            discount: s.discountAmount,
+            charges: [
+              { name: "Transport", amount: s.transportCharge },
+              { name: "Unloading", amount: s.unloadingCharge },
+              { name: "Other charges", amount: s.otherCharge },
+            ],
+            total: s.total,
+            balance: s.partyId === "cash" || !party ? undefined : party.balance,
+          },
+          firm,
+        );
+        const mobile = party?.mobile?.replace(/\D/g, "").slice(-10);
+        return [s.id, { href: mobile?.length === 10 ? `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, toNumber: mobile?.length === 10 }];
+      }),
+  );
+  const godownNames = Object.fromEntries(godowns.map((g) => [g.id, g.name]));
+  return <SalesList sales={sales} products={products} pending={pending} nextBillNo={nextBillNo} share={share} godownNames={godownNames} />;
 }

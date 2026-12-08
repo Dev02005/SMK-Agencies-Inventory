@@ -5,8 +5,8 @@ import { cn } from "@/lib/cn";
 
 export type Column<T> = {
   key: string;
-  /** Leave empty for a chip or icon column; screen readers then hear srHeader (default "Status"). */
-  header: string;
+  /** Leave empty for a chip or icon column; screen readers then hear srHeader (default "Status"). Can be a sort button. */
+  header: ReactNode;
   srHeader?: string;
   align?: "right";
   /** e.g. "hidden lg:table-cell" to drop a column on tablets. */

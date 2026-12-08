@@ -1,7 +1,8 @@
 "use client";
 
+import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { StatCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
@@ -12,10 +13,11 @@ import { FilterChips, SearchInput } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import type { SaleWithParty } from "@/lib/data";
 import type { Product, SaleStatus } from "@/lib/data/types";
+import { cn } from "@/lib/cn";
 import { inDateFilter, salesPresets } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { billName, saleStatus } from "@/lib/labels";
-import { describeQuantities, sumQuantities } from "@/lib/quantities";
+import { lineQty, sumQuantities } from "@/lib/quantities";
 import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
 import { DeleteSaleButton } from "./[id]/delete-sale-button";
@@ -29,6 +31,11 @@ export type PendingRequest = {
   transportMode: TransportMode;
 };
 
+/** An approved bill's WhatsApp link, with the bill message; toNumber is false when the party has no mobile saved. */
+export type ShareBill = { href: string; toNumber: boolean };
+
+type GodownSort = "none" | "asc" | "desc";
+
 /** What the owner has typed into a waiting sale's row so far. */
 type Draft = { billNo?: string; rates: Record<string, string> };
 
@@ -36,23 +43,54 @@ const num = (v: string | undefined) => (v !== undefined && Number.isFinite(parse
 const cellInput =
   "h-9 rounded-lg border border-hairline bg-card px-2.5 text-[14px] tabular-nums text-ink outline-none transition-colors placeholder:text-ink-tertiary focus:border-accent focus:ring-2 focus:ring-accent/20";
 
-export function SalesList({ sales, products, pending, nextBillNo }: { sales: SaleWithParty[]; products: Product[]; pending: Record<string, PendingRequest>; nextBillNo: number }) {
+export function SalesList({
+  sales,
+  products,
+  pending,
+  nextBillNo,
+  share,
+  godownNames,
+}: {
+  sales: SaleWithParty[];
+  products: Product[];
+  pending: Record<string, PendingRequest>;
+  nextBillNo: number;
+  share: Record<string, ShareBill>;
+  godownNames: Record<string, string>;
+}) {
   const router = useRouter();
   const toast = useToast();
   const [role] = useViewAs();
   const dates = useDateFilter(salesPresets);
-  const [status, setStatus] = useState<SaleStatus | "all">("all");
+  // Home's "Needs your approval" opens this list with ?status=pending_approval&godown=<name>.
+  const params = useSearchParams();
+  const [status, setStatus] = useState<SaleStatus | "all">(() => (params.get("status") === "pending_approval" ? "pending_approval" : "all"));
   const [query, setQuery] = useState("");
+  const [godown, setGodown] = useState<string>(() => params.get("godown") || "all");
+  const [godownSort, setGodownSort] = useState<GodownSort>("none");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [approving, setApproving] = useState<string | null>(null);
 
   const q = query.trim().toLowerCase();
+  const godownOf = (s: SaleWithParty) => (s.godownId ? (godownNames[s.godownId] ?? "Godown not set") : "Godown not set");
+  const productName = (id: string) => products.find((p) => p.id === id)?.name ?? "Item";
   const inPeriod = sales.filter((s) => inDateFilter(s.billDate, dates));
-  const rows = inPeriod.filter(
+  const filtered = inPeriod.filter(
     (s) =>
       (status === "all" || s.status === status) &&
-      (!q || `${s.partyName} ${s.billNo ?? ""} ${s.destination ?? ""} ${s.paperMemo ?? ""}`.toLowerCase().includes(q)),
+      (godown === "all" || godownOf(s) === godown) &&
+      (!q ||
+        `${s.partyName} ${s.billNo ?? ""} ${s.destination ?? ""} ${s.paperMemo ?? ""} ${godownOf(s)} ${s.lines.map((l) => productName(l.productId)).join(" ")}`
+          .toLowerCase()
+          .includes(q)),
   );
+  // Sorting by godown keeps each godown's bills newest first, as they come.
+  const rows =
+    godownSort === "none" ? filtered : [...filtered].sort((a, b) => (godownSort === "asc" ? 1 : -1) * godownOf(a).localeCompare(godownOf(b)));
+  // From every bill, not just the dates picked, so the chips are the same on the server and in the browser.
+  const godownOptions = [...new Set(sales.map(godownOf))].sort((a, b) => a.localeCompare(b));
+  const nextSort: Record<GodownSort, GodownSort> = { none: "asc", asc: "desc", desc: "none" };
+  const SortIcon = godownSort === "asc" ? ArrowUp : godownSort === "desc" ? ArrowDown : ArrowUpDown;
 
   const saved = rows.filter((s) => s.status === "saved");
   const qty = sumQuantities(saved.flatMap((s) => s.lines), products);
@@ -121,8 +159,19 @@ export function SalesList({ sales, products, pending, nextBillNo }: { sales: Sal
               { value: "cancelled", label: "Cancelled" },
             ]}
           />
+          {godownOptions.length > 1 && (
+            <FilterChips
+              label="Godown"
+              value={godown}
+              onChange={setGodown}
+              options={[
+                { value: "all", label: "All godowns" },
+                ...godownOptions.map((name) => ({ value: name, label: name })),
+              ]}
+            />
+          )}
         </div>
-        <SearchInput value={query} onChange={setQuery} placeholder="Search party, bill or memo no." className="lg:w-80" />
+        <SearchInput value={query} onChange={setQuery} placeholder="Search party, bill, cement or godown" className="lg:w-80" />
       </div>
 
       <DataTable
@@ -134,11 +183,12 @@ export function SalesList({ sales, products, pending, nextBillNo }: { sales: Sal
         empty="No bills for these dates."
         mobile={(s) => ({
           title: s.partyName,
-          subtitle: `${billName(s)} · ${formatShortDate(s.billDate)} · ${describeQuantities(s.lines, products)}`,
+          subtitle: `${billName(s)} · ${formatShortDate(s.billDate)} · ${godownOf(s)} · ${s.lines.map((l) => `${productName(l.productId)} ${lineQty(l.qty, products.find((p) => p.id === l.productId))}`).join(", ")}`,
           value: <SaleTotal sale={s} />,
           meta: (
             <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
               {s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>}
+              {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
               <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
             </div>
           ),
@@ -167,14 +217,38 @@ export function SalesList({ sales, products, pending, nextBillNo }: { sales: Sal
             className: "whitespace-nowrap font-medium text-ink",
           },
           { key: "date", header: "Date", cell: (s) => formatDate(s.billDate), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "party", header: "Party", cell: (s) => s.partyName },
+          { key: "party", header: "Party", cell: (s) => s.partyName, className: "min-w-[160px]" },
+          {
+            key: "godown",
+            header: (
+              <button
+                type="button"
+                onClick={() => setGodownSort(nextSort[godownSort])}
+                aria-label={`Sort by godown${godownSort === "none" ? "" : godownSort === "asc" ? ", A to Z" : ", Z to A"}`}
+                className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", godownSort !== "none" && "text-accent")}
+              >
+                Godown
+                <SortIcon size={13} strokeWidth={2.2} aria-hidden />
+              </button>
+            ),
+            cell: (s) => godownOf(s),
+            className: "hidden max-w-[180px] text-ink-secondary lg:table-cell",
+          },
           {
             key: "items",
-            header: "Quantity",
-            cell: (s) => describeQuantities(s.lines, products),
-            className: "hidden whitespace-nowrap text-ink-secondary lg:table-cell",
+            header: "Cement / item",
+            cell: (s) => (
+              <ul className="space-y-0.5">
+                {s.lines.map((l, i) => (
+                  <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
+                    <span className="font-medium text-ink">{productName(l.productId)}</span>
+                    <span className="text-[14px] tabular-nums text-ink-secondary">{lineQty(l.qty, products.find((p) => p.id === l.productId))}</span>
+                  </li>
+                ))}
+              </ul>
+            ),
           },
-          { key: "transport", header: "Transport", cell: (s) => s.transportMode, className: "hidden text-ink-secondary lg:table-cell" },
+          { key: "transport", header: "Transport", cell: (s) => s.transportMode, className: "hidden whitespace-nowrap text-ink-secondary xl:table-cell" },
           {
             key: "total",
             header: "Total",
@@ -232,9 +306,11 @@ export function SalesList({ sales, products, pending, nextBillNo }: { sales: Sal
           {
             key: "actions",
             header: "",
-            className: "w-10 text-right",
+            srHeader: "Share or delete",
+            className: "w-[88px] text-right",
             cell: (s) => (
-              <div onClick={(e) => e.stopPropagation()} className="inline-flex justify-end">
+              <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-1">
+                {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
                 <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
               </div>
             ),
@@ -242,6 +318,26 @@ export function SalesList({ sales, products, pending, nextBillNo }: { sales: Sal
         ]}
       />
     </div>
+  );
+}
+
+/** Opens WhatsApp with the approved bill's message, to the party's number when one is saved. */
+function ShareButton({ bill, what }: { bill: ShareBill; what: string }) {
+  return (
+    // A button, not a link: on phones the whole row is already a link to the bill.
+    <button
+      type="button"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.open(bill.href, "_blank", "noopener,noreferrer");
+      }}
+      aria-label={`Share ${what} on WhatsApp`}
+      title={bill.toNumber ? "Send on WhatsApp" : "Share on WhatsApp (no mobile number saved for this party)"}
+      className="grid size-8 cursor-pointer place-items-center rounded-full text-[#1e9e55] transition-colors hover:bg-[#25d366]/12"
+    >
+      <MessageCircle size={17} strokeWidth={2} aria-hidden />
+    </button>
   );
 }
 

@@ -1,4 +1,4 @@
-import { CircleAlert, Warehouse } from "lucide-react";
+import { ChevronRight, CircleAlert, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
@@ -75,7 +75,7 @@ async function Dashboard() {
 
 type Approval = { id: string; godown: string; title: string; detail: string; href: string };
 
-/** Sales waiting for the owner, grouped under the godown they go out from. Nothing shows when none are waiting. */
+/** The godowns with sales waiting for the owner, each with how many waiting; tapping one opens Sales filtered to it. */
 export function ApprovalsCard({ approvals }: { approvals: Approval[] }) {
   if (approvals.length === 0) return null;
   return (
@@ -85,31 +85,21 @@ export function ApprovalsCard({ approvals }: { approvals: Approval[] }) {
       iconTone="danger"
       action={<Chip tone="danger">{approvals.length}</Chip>}
     >
-      {/* Grouped by godown, so the owner sees first which godown each waiting sale goes out from. */}
-      <div className="space-y-4">
+      <ul className="divide-y divide-hairline">
         {byGodown(approvals).map(([godown, items]) => (
-          <section key={godown} aria-label={`${godown}: ${items.length} waiting`}>
-            <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink">
-              <Warehouse size={16} strokeWidth={1.9} className="text-ink-secondary" aria-hidden />
-              {godown}
-              <span className="text-[13px] font-normal text-ink-secondary">{items.length} waiting</span>
-            </h3>
-            <ul className="mt-1 divide-y divide-hairline">
-              {items.map((item) => (
-                <li key={item.id}>
-                  <Link href={item.href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-card-subtle">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] text-ink">{item.title}</p>
-                      <p className="text-[13px] text-danger">{item.detail}</p>
-                    </div>
-                    <span className="text-[15px] text-link">Review</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <li key={godown}>
+            <Link
+              href={`/sales?dates=all&status=pending_approval&godown=${encodeURIComponent(godown)}`}
+              className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-3 transition-colors hover:bg-card-subtle"
+            >
+              <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-ink-secondary" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">{godown}</span>
+              <Chip tone="danger">{items.length} waiting</Chip>
+              <ChevronRight size={18} strokeWidth={1.9} className="shrink-0 text-ink-tertiary" aria-hidden />
+            </Link>
+          </li>
         ))}
-      </div>
+      </ul>
     </SectionCard>
   );
 }
