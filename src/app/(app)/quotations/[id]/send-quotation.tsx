@@ -11,6 +11,7 @@ import { asFile, downloadFile, shareFile } from "@/lib/export/save";
 import { quotationFileName, quotationPdf, type QuotationFirm } from "@/lib/export/quotation-pdf";
 import { formatINR } from "@/lib/format";
 import { mobileOf } from "@/lib/mobile";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { quotationInPortalAction, quotationSentOnWhatsAppAction } from "../actions";
 
 const when = (iso: string) =>
@@ -54,11 +55,7 @@ export function SendQuotation({
 
   const makeFile = async () => asFile(await quotationPdf(q, firm, owner), quotationFileName(q), "pdf");
   const portalLink = () => (q.portalSharedAt ? `${window.location.origin}/portal/login` : null);
-  const chatUrl = () => {
-    const mobile = q.contact ? mobileOf(q.contact) : "";
-    const text = encodeURIComponent(message(q, firm, portalLink()));
-    return mobile.length === 10 ? `https://wa.me/91${mobile}?text=${text}` : `https://wa.me/?text=${text}`;
-  };
+  const chatUrl = () => whatsappUrl(message(q, firm, portalLink()), q.contact ? mobileOf(q.contact) : "");
 
   async function markSent() {
     const result = await quotationSentOnWhatsAppAction(q.id);

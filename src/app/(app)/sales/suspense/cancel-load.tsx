@@ -2,35 +2,35 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { cancelLoadAction } from "./actions";
 
-/** Cancel with a second tap: the goods come back off the vehicle and the stock returns to the godown. */
+/** "Cancel load" asks first in the app's dialog: the goods come back off the vehicle and the stock returns to the godown. */
 export function CancelLoad({ id, loadNo }: { id: string; loadNo: number }) {
   const router = useRouter();
   const toast = useToast();
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  if (!asking) {
-    return (
-      <button type="button" onClick={() => setAsking(true)} className="text-[14px] font-medium text-danger hover:underline">
-        Cancel load
-      </button>
-    );
-  }
   return (
-    <div className="flex flex-wrap items-center gap-2 text-[13px] text-ink-secondary">
-      <span>Cancel load #{loadNo}? The stock goes back to the godown.</span>
-      <Button variant="outline" size="sm" disabled={pending} onClick={() => setAsking(false)}>
-        Keep
-      </Button>
-      <Button
-        variant="danger"
-        size="sm"
-        loading={pending}
-        onClick={() =>
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() => setAsking(true)}
+        className="whitespace-nowrap text-[14px] font-medium text-danger hover:underline disabled:opacity-50"
+      >
+        {pending ? "Cancelling…" : "Cancel load"}
+      </button>
+      <ConfirmDialog
+        open={asking}
+        title={`Cancel load #${loadNo}?`}
+        text="The goods come off the vehicle and the stock goes back to the godown."
+        keepLabel="Keep load"
+        confirmLabel="Cancel load"
+        onClose={() => setAsking(false)}
+        onConfirm={() =>
           startTransition(async () => {
             const result = await cancelLoadAction(id);
             if (!result.ok) {
@@ -38,13 +38,10 @@ export function CancelLoad({ id, loadNo }: { id: string; loadNo: number }) {
               return;
             }
             toast(`Load #${loadNo} cancelled. Stock is back in the godown.`);
-            setAsking(false);
             router.refresh();
           })
         }
-      >
-        Cancel load
-      </Button>
-    </div>
+      />
+    </>
   );
 }

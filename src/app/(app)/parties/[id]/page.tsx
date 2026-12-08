@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { getCurrentUser, getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { formatBalance, formatINR } from "@/lib/format";
 import { partyKindLabels } from "@/lib/labels";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -136,11 +137,12 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
             <a
               href={
                 party.mobile
-                  ? `https://wa.me/91${party.mobile}?text=${encodeURIComponent(
+                  ? whatsappUrl(
                       party.balance > 0
                         ? `Dear ${party.name}, from ${firm.name}. Your balance with us is ${formatINR(party.balance)}. Please pay${payBy ? ` by ${payBy.replaceAll("ఖాతా", "A/c").replaceAll(" లేదా ", " or ")}` : ""}. Thank you!\n\nనమస్కారం ${party.name} గారు, ${firm.name} నుండి. మీ ఖాతా బకాయి మొత్తం ${formatINR(party.balance)}. దయచేసి ${payBy ? `${payBy} ద్వారా ` : ""}చెల్లించగలరు. ధన్యవాదాలు!${firm.phone ? `\n📞 ${firm.phone}` : ""}`
                         : `Dear ${party.name}, from ${firm.name}. You have no dues with us. Thank you!\n\nనమస్కారం ${party.name} గారు, ${firm.name} నుండి. మీ ఖాతాలో ఎలాంటి బకాయి లేదు. ధన్యవాదాలు!`,
-                    )}`
+                      party.mobile,
+                    )
                   : undefined
               }
               target="_blank"

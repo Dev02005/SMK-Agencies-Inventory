@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/format";
 import { lineQty } from "@/lib/quantities";
 import { toMT, unitLabel } from "@/lib/sales";
 import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import type { PendingRequest, ShareBill } from "./sales-list";
 import { SalesList } from "./sales-list";
 
@@ -34,7 +35,7 @@ export default function SalesPage() {
 
 async function SalesData() {
   const [all, products, profiles, godowns, nextBillNo, parties, firms] = await Promise.all([
-    getSales(),
+    getSales({ samples: true }),
     getProducts(),
     getProfiles(),
     getGodowns(),
@@ -89,7 +90,7 @@ async function SalesData() {
           firm,
         );
         const mobile = party?.mobile?.replace(/\D/g, "").slice(-10);
-        return [s.id, { href: mobile?.length === 10 ? `https://wa.me/91${mobile}?text=${encodeURIComponent(text)}` : `https://wa.me/?text=${encodeURIComponent(text)}`, toNumber: mobile?.length === 10 }];
+        return [s.id, { href: whatsappUrl(text, mobile), toNumber: mobile?.length === 10 }];
       }),
   );
   const godownNames = Object.fromEntries(godowns.map((g) => [g.id, g.name]));

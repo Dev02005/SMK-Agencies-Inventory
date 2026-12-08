@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
 import { Chip, type ChipTone } from "@/components/ui/chip";
@@ -58,7 +58,7 @@ export function BusinessAnalytics({ activity }: { activity: Activity[] }) {
 
   return (
     <div className="space-y-4">
-      <DateFilterBar presets={salesPresets} />
+      <DateFilterBar presets={salesPresets} shallow />
       <p className="text-[13px] text-ink-secondary">Showing {filter.label}</p>
 
       <StatRow label="Figures for these dates" className="md:[grid-template-columns:repeat(5,minmax(0,1fr))]">
@@ -73,8 +73,6 @@ export function BusinessAnalytics({ activity }: { activity: Activity[] }) {
         <SalesChart activity={activity} from={filter.from} to={filter.to} className="lg:col-span-2" />
         <MoneyOut purchases={purchases} paid={paid} spent={spent} />
       </div>
-
-      <ActivityList items={inRange} />
     </div>
   );
 }
@@ -238,8 +236,24 @@ function MoneyOut({ purchases, paid, spent }: { purchases: Activity[]; paid: Act
 
 const PAGE = 40;
 
-/** Every transaction in these dates, newest first, under a heading for each day. */
-function ActivityList({ items }: { items: Activity[] }) {
+/** Every transaction in the picked dates, newest first, paired beside the dashboard Calendar. */
+export function DashboardActivity({ activity, className }: { activity: Activity[]; className?: string }) {
+  return (
+    <Suspense
+      fallback={
+        <section className={cn("surface p-5 md:p-6 lg:max-h-[480px]", className)} aria-label="Activities for picked dates">
+          <div className="h-[340px] animate-pulse rounded-xl bg-card-subtle" />
+        </section>
+      }
+    >
+      <LiveDashboardActivity activity={activity} className={className} />
+    </Suspense>
+  );
+}
+
+function LiveDashboardActivity({ activity, className }: { activity: Activity[]; className?: string }) {
+  const filter = useDateFilter(salesPresets);
+  const items = useMemo(() => activity.filter((a) => inDateFilter(a.date, filter)), [activity, filter]);
   const [show, setShow] = useState<Show>("all");
   const [limit, setLimit] = useState(PAGE);
   const listed = items.filter((a) => showKinds[show].includes(a.kind));
@@ -248,9 +262,12 @@ function ActivityList({ items }: { items: Activity[] }) {
   const count = (s: Show) => items.filter((a) => showKinds[s].includes(a.kind)).length;
 
   return (
-    <section className="surface p-5 md:p-6" aria-label="Everything that happened">
-      <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">Everything that happened</h2>
-      <div className="mt-3">
+    <section className={cn("surface flex flex-col p-5 md:p-6 lg:max-h-[480px]", className)} aria-label="Activities for picked dates">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">Activities</h2>
+        <p className="text-[13px] font-medium text-ink-secondary">{filter.label}</p>
+      </div>
+      <div className="mt-3 shrink-0">
         <FilterChips<Show>
           label="Show"
           value={show}
@@ -269,12 +286,12 @@ function ActivityList({ items }: { items: Activity[] }) {
       </div>
 
       {listed.length === 0 ? (
-        <p className="mt-4 text-[15px] text-ink-secondary">Nothing on these dates. Pick other dates above to see more.</p>
+        <p className="mt-4 text-[15px] text-ink-secondary">Nothing on these dates. Pick another day on the calendar to see more.</p>
       ) : (
-        <div className="mt-2">
+        <div className="mt-2 min-h-0 flex-1 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent]">
           {days.map((day) => (
             <div key={day}>
-              <h3 className="sticky top-14 z-[1] -mx-1 mt-3 bg-card/95 px-1 py-1.5 text-[13px] font-semibold text-ink-secondary backdrop-blur-sm">{formatDate(day)}</h3>
+              <h3 className="sticky top-0 z-[1] -mx-1 mt-2 bg-card/95 px-1 py-1.5 text-[13px] font-semibold text-ink-secondary backdrop-blur-sm">{formatDate(day)}</h3>
               <ul className="divide-y divide-hairline">
                 {visible
                   .filter((a) => a.date.slice(0, 10) === day)

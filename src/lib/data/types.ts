@@ -115,6 +115,10 @@ export type Sale = {
   overrideReason?: string;
   createdBy: string;
   lines: SaleLine[];
+  /** Mock data (lib/data/mock.ts): shown with a Sample chip, never saved. */
+  sample?: true;
+  /** The made-up customer a sample bill is for. */
+  samplePartyName?: string;
 };
 
 export type Receipt = {
@@ -518,6 +522,10 @@ export type VehicleLoad = {
   createdBy: string;
   assigned?: { partyId: string; saleId: string; date: string };
   cancelled?: { date: string };
+  /** Mock data (lib/data/mock.ts): shown with a Sample chip, never saved. */
+  sample?: true;
+  /** The made-up customer a sample load was billed to. */
+  samplePartyName?: string;
 };
 
 export type VehicleKind = "van" | "lorry" | "car" | "bike";

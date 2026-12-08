@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { EDITED_EVENT, SAVED_EVENT } from "@/lib/unsaved";
@@ -33,6 +33,14 @@ function saveButton(form: HTMLFormElement | undefined) {
  * catches links in the app (menu, tabs, Cancel links); closing or reloading the tab gets the browser's own question.
  */
 export function UnsavedGuard() {
+  return (
+    <Suspense fallback={null}>
+      <LiveUnsavedGuard />
+    </Suspense>
+  );
+}
+
+function LiveUnsavedGuard() {
   const router = useRouter();
   const pathname = usePathname();
   const [leaving, setLeaving] = useState<{ href: string; canSave: boolean } | null>(null);

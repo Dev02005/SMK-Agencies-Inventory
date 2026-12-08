@@ -3,7 +3,9 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
+import { BankLinesPanel } from "@/components/money/bank-lines-panel";
+import { getBankAccounts, getCurrentUser, getParties, getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
+import { getBankLines } from "@/lib/data/bank-lines";
 import { MoneyLists } from "./money-lists";
 
 export const metadata: Metadata = { title: "Receipts & payments" };
@@ -31,8 +33,25 @@ export default function MoneyPage() {
 }
 
 async function MoneyData() {
-  const [receipts, payments, profiles] = await Promise.all([getReceipts(), getPayments(), getProfiles()]);
+  const [receipts, payments, profiles, user] = await Promise.all([getReceipts(), getPayments(), getProfiles(), getCurrentUser()]);
   const staff = Object.fromEntries(profiles.map((p) => [p.id, p.fullName]));
   const fieldStaff = profiles.filter((p) => p.role === "field").map((p) => p.id);
-  return <MoneyLists receipts={receipts} payments={payments} staff={staff} fieldStaff={fieldStaff} month={(await getToday()).slice(0, 7)} />;
+  const lists = <MoneyLists receipts={receipts} payments={payments} staff={staff} fieldStaff={fieldStaff} month={(await getToday()).slice(0, 7)} />;
+  if (user.role !== "owner" && user.role !== "office") return lists;
+  // Owner and office: statement lines from the bank, waiting to be assigned and authorised.
+  const [lines, accounts, parties] = await Promise.all([getBankLines(), getBankAccounts("business"), getParties()]);
+  const person = (p: (typeof parties)[number]) => ({ id: p.id, name: p.name, hint: p.place, mobile: p.mobile });
+  return (
+    <>
+      <BankLinesPanel
+        lines={lines}
+        accounts={accounts.map((a) => ({ id: a.id, bank: a.bank, name: a.name, accountNo: a.accountNo }))}
+        customers={parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner").map(person)}
+        suppliers={parties.filter((p) => p.kind === "company" || p.kind === "lorry_owner").map(person)}
+        staff={profiles.filter((p) => p.active && p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName, hint: p.role }))}
+        isOwner={user.role === "owner"}
+      />
+      {lists}
+    </>
+  );
 }

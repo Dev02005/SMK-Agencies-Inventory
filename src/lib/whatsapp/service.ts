@@ -9,6 +9,7 @@ import {
   buildReceiptMessage,
   buildReminderMessage,
 } from "./templates";
+import { whatsappUrl } from "./url";
 import type {
   SendDailySummaryParams,
   SendInvoiceParams,
@@ -101,7 +102,7 @@ export async function sendWhatsAppMessage({
   body: string;
 }): Promise<{ ok: boolean; messageId: string; waLink: string; error?: string }> {
   const clean = mobileOf(recipientMobile);
-  const waLink = `https://wa.me/91${clean}?text=${encodeURIComponent(body)}`;
+  const waLink = whatsappUrl(body, clean);
   const messageId = `wa-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const config = await getWhatsAppConfig();
 

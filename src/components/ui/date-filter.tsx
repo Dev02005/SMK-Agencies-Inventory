@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, useMemo, useSyncExternalStore } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FilterChips } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
@@ -9,9 +9,31 @@ import { cn } from "@/lib/cn";
 import { defaultPresets, presetLabels, resolveDateFilter, withDateFilter, type DateFilter, type DatePreset } from "@/lib/date-filter";
 import { addDaysISO, todayISO } from "@/lib/format";
 
+const URL_EVENT = "ska:url-change";
+
+function subscribeUrl(onChange: () => void) {
+  window.addEventListener(URL_EVENT, onChange);
+  window.addEventListener("popstate", onChange);
+  return () => {
+    window.removeEventListener(URL_EVENT, onChange);
+    window.removeEventListener("popstate", onChange);
+  };
+}
+
+function useLiveSearchParams() {
+  const routerParams = useSearchParams();
+  const fallback = routerParams.toString();
+  const search = useSyncExternalStore(
+    subscribeUrl,
+    () => (typeof window === "undefined" ? fallback : window.location.search.replace(/^\?/, "")),
+    () => fallback,
+  );
+  return useMemo(() => new URLSearchParams(search), [search]);
+}
+
 /** The date filter in the address, for lists that filter in the browser. */
 export function useDateFilter(presets: DatePreset[] = defaultPresets): DateFilter {
-  return resolveDateFilter(useSearchParams(), todayISO(), presets);
+  return resolveDateFilter(useLiveSearchParams(), todayISO(), presets);
 }
 
 type Choice = DatePreset | "day" | "range";
@@ -20,10 +42,10 @@ type Choice = DatePreset | "day" | "range";
  * All dates · Today · Last 7 days · This month · Pick a day · From – to. The choice goes into the address
  * (see lib/date-filter), so the page and its download both follow it.
  */
-export function DateFilterBar({ presets = defaultPresets, compact = false }: { presets?: DatePreset[]; compact?: boolean }) {
+export function DateFilterBar({ presets = defaultPresets, compact = false, shallow = false }: { presets?: DatePreset[]; compact?: boolean; shallow?: boolean }) {
   return (
     <Suspense fallback={compact ? <DatesSelect presets={presets} value={presets[0]} onChange={() => {}} /> : <Chips presets={presets} value={presets[0]} onChange={() => {}} />}>
-      <LiveDateFilter presets={presets} compact={compact} />
+      <LiveDateFilter presets={presets} compact={compact} shallow={shallow} />
     </Suspense>
   );
 }
@@ -64,16 +86,23 @@ export type DateChoice = Choice;
  * The date filter in the address and how to change it, for a page that draws its own controls (e.g. inside a
  * Filter & sort panel): pick a preset, "day" or "range", or go to an exact day or range.
  */
-export function useDateFilterControl(presets: DatePreset[] = defaultPresets) {
+export function useDateFilterControl(presets: DatePreset[] = defaultPresets, shallow = false) {
   const router = useRouter();
   const pathname = usePathname();
-  const params = useSearchParams();
+  const params = useLiveSearchParams();
   const today = todayISO();
   const filter = resolveDateFilter(params, today, presets);
 
   const go = (choice: Parameters<typeof withDateFilter>[1]) => {
     const query = withDateFilter(new URLSearchParams(params.toString()), choice, presets[0]).toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    const nextUrl = query ? `${pathname}?${query}` : pathname;
+    if (shallow && typeof window !== "undefined") {
+      // Browser-filtered screens update the address directly so changing dates does not re-fetch the server page.
+      window.history.replaceState(window.history.state, "", nextUrl);
+      window.dispatchEvent(new Event(URL_EVENT));
+    } else {
+      router.replace(nextUrl, { scroll: false });
+    }
   };
 
   const pick = (choice: Choice) => {
@@ -85,8 +114,8 @@ export function useDateFilterControl(presets: DatePreset[] = defaultPresets) {
   return { filter, today, go, pick };
 }
 
-function LiveDateFilter({ presets, compact }: { presets: DatePreset[]; compact: boolean }) {
-  const { filter, go, pick } = useDateFilterControl(presets);
+function LiveDateFilter({ presets, compact, shallow }: { presets: DatePreset[]; compact: boolean; shallow: boolean }) {
+  const { filter, go, pick } = useDateFilterControl(presets, shallow);
 
   if (compact) {
     // One button; a picked day or range shows its dates in it, with the calendars right beside.

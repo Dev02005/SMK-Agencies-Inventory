@@ -18,16 +18,13 @@ export async function generateMetadata(): Promise<Metadata> {
 function LoginFormSkeleton() {
   return (
     <div className="w-full animate-pulse space-y-6">
-      <div>
-        <div className="h-9 w-48 bg-slate-200 rounded-xl mb-2" />
-        <div className="h-4 w-64 bg-slate-100 rounded-md" />
-      </div>
-      <div className="space-y-4 pt-2">
+      <div className="h-9 w-32 bg-slate-200 rounded-xl" />
+      <div className="space-y-5">
         <div>
-          <div className="h-3 w-20 bg-slate-100 rounded mb-2" />
-          <div className="h-[52px] w-full bg-slate-100 rounded-2xl" />
+          <div className="h-4 w-28 bg-slate-100 rounded mb-2" />
+          <div className="h-12 w-full bg-slate-100 rounded-xl" />
         </div>
-        <div className="h-[50px] w-full bg-slate-200 rounded-2xl" />
+        <div className="h-12 w-full bg-slate-200 rounded-xl" />
       </div>
     </div>
   );

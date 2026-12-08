@@ -135,24 +135,20 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
 
         {/* TOP BRAND HEADER */}
         <div className="relative z-10 flex items-center gap-3 animate-rise">
-          <div className="size-10 sm:size-11 rounded-xl bg-gradient-to-tr from-[#ea580c] via-[#f59e0b] to-[#fbbf24] p-0.5 shadow-md flex items-center justify-center shrink-0 border border-white/20">
-            <div className="size-full rounded-[10px] bg-[#0c1e38]/90 flex items-center justify-center p-1 backdrop-blur-sm">
-              <Image
-                src="/logo.png"
-                alt="SKA"
-                width={34}
-                height={14}
-                priority
-                className="object-contain" style={{ height: "auto" }}
-              />
-            </div>
-          </div>
+          <Image
+            src="/logo-mark-clear.png"
+            alt="SKA"
+            width={56}
+            height={56}
+            priority
+            className="size-12 sm:size-13 shrink-0 object-contain"
+          />
           <div>
             <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-white leading-tight">
               {app.name}
             </h2>
-            <p className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${variant === "staff" ? "text-[#38bdf8]" : "text-[#fbbf24]"}`}>
-              Cement &amp; Steel Wholesale &amp; Retail
+            <p className={`text-[12px] font-medium ${variant === "staff" ? "text-[#7dd3fc]" : "text-[#fcd34d]"}`}>
+              Cement and steel, wholesale and retail
             </p>
             {owner && <p className="text-[11.5px] text-white/75 font-medium">Proprietor: {owner}</p>}
           </div>
@@ -160,14 +156,6 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
 
         {/* MIDDLE HERO CONTENT & CUSTOMER-FACING HIGHLIGHT CARDS */}
         <div className="relative z-10 my-auto py-2 max-w-xl">
-          {/* Eyebrow */}
-          <div className="inline-flex items-center gap-1.5 mb-1.5 animate-rise [animation-delay:150ms]">
-            <span className={`size-1.5 rounded-full ${variant === "staff" ? "bg-[#38bdf8]" : "bg-[#fbbf24]"}`} />
-            <span className={`text-[10px] sm:text-[10.5px] font-bold tracking-[0.22em] uppercase ${variant === "staff" ? "text-[#38bdf8]" : "text-[#fbbf24]"}`}>
-              {variant === "staff" ? "DEALERSHIP PORTAL" : "CUSTOMER PORTAL"}
-            </span>
-          </div>
-
           {/* Hero Headline */}
           <h1 className="font-serif text-[26px] sm:text-[32px] xl:text-[36px] font-normal leading-[1.12] text-white tracking-tight animate-rise [animation-delay:270ms]">
             {variant === "staff" ? (
@@ -209,10 +197,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         </div>
 
         {/* BOTTOM FOOTER */}
-        <div className="relative z-10 pt-2 text-[11px] text-slate-400/70 font-medium flex items-center justify-between">
-          <p>© 2026 D2W</p>
-          <p className="hidden sm:block text-slate-500/60">Authorized Commercial Dealership</p>
-        </div>
+        <p className="relative z-10 pt-2 text-[11px] text-slate-400/70 font-medium">© 2026 D2W</p>
       </section>
 
       {/* RIGHT COLUMN: Clean White Sign-in Form */}
@@ -220,16 +205,10 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         <div className="w-full max-w-[400px] animate-rise [animation-delay:120ms]">
           {/* Phone and tablet brand header (the dark showcase panel is desktop only) */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="size-12 rounded-xl bg-gradient-to-tr from-[#ea580c] via-[#f59e0b] to-[#fbbf24] p-0.5 shadow-md flex items-center justify-center shrink-0">
-              <div className="size-full rounded-[10px] bg-[#0c1e38] flex items-center justify-center p-1">
-                <Image src="/logo.png" alt="SKA" width={36} height={15} priority className="object-contain" style={{ height: "auto" }} />
-              </div>
-            </div>
+            <Image src="/logo.png" alt="SKA" width={110} height={46} priority className="h-auto w-14 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="font-serif text-[18px] font-semibold leading-tight tracking-tight text-[#0f172a]">{app.name}</p>
-              <p className="mt-0.5 text-[10.5px] font-semibold tracking-[0.12em] text-[#b45309] uppercase">
-                Cement &amp; Steel Wholesale &amp; Retail
-              </p>
+              <p className="mt-0.5 text-[12.5px] font-medium text-[#b45309]">Cement and steel, wholesale and retail</p>
             </div>
           </div>
           {children}

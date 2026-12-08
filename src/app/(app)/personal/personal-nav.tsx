@@ -3,6 +3,7 @@
 import { Lock } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { cn } from "@/lib/cn";
 import { lockPersonal } from "./actions";
 
@@ -18,7 +19,18 @@ const tabs = [
 ];
 
 export function PersonalNav() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<PersonalNavTabs pathname="" />}>
+      <LivePersonalNav />
+    </Suspense>
+  );
+}
+
+function LivePersonalNav() {
+  return <PersonalNavTabs pathname={usePathname()} />;
+}
+
+function PersonalNavTabs({ pathname }: { pathname: string }) {
   return (
     <div className="mb-5 flex items-center gap-2">
       <nav aria-label="Personal" className="no-scrollbar -mx-4 flex flex-1 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">

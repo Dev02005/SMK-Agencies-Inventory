@@ -40,7 +40,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
     // Only the godowns this person may see (getStockBalances), so everyone sees the same stock for a godown.
     getStockBalances(),
     // The owner's suspense loads (empty for everyone else).
-    getVehicleLoads(),
+    getVehicleLoads({ samples: true }),
   ]);
   const loads = allLoads
     .filter((l) => !l.assigned && !l.cancelled)

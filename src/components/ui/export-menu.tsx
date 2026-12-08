@@ -9,6 +9,7 @@ import { resolveDateFilter, type DatePreset } from "@/lib/date-filter";
 import { asFile, copyPicture, downloadFile, shareFile, type FileKind } from "@/lib/export/save";
 import { fileNameFor, filtersOnPage, tablesOnPage, type ExportDoc, type TableData } from "@/lib/export/table";
 import { formatDate, todayISO } from "@/lib/format";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 
 type Props = {
   title: string;
@@ -148,7 +149,7 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
   function sendVia(app: "whatsapp" | "email", made: Made) {
     downloadFile(made.file);
     const note = `${made.message}. File attached: ${made.file.name}`;
-    if (app === "whatsapp") window.open(`https://wa.me/?text=${encodeURIComponent(note)}`, "_blank", "noopener");
+    if (app === "whatsapp") window.open(whatsappUrl(note), "_blank", "noopener");
     else window.location.href = `mailto:?subject=${encodeURIComponent(made.message)}&body=${encodeURIComponent(note)}`;
     toast(`${made.file.name} saved. Attach it in ${app === "whatsapp" ? "WhatsApp" : "the email"}.`);
     setShareStep(null);

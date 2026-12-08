@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 
 /**
  * The approved bill's message for the customer, ready to send on WhatsApp or copy. The owner can change the words and
@@ -83,7 +84,7 @@ export function CustomerMessage({ message, mobile, billNo }: { message: string; 
           </Button>
           {phone.length === 10 ? (
             <a
-              href={`https://wa.me/91${phone}?text=${encodeURIComponent(text)}`}
+              href={whatsappUrl(text, phone)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex h-10 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-good px-4.5 text-[15px] font-medium text-white transition-[background-color,transform] duration-150 hover:bg-good/90 active:scale-[0.98]"

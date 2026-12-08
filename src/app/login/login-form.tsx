@@ -1,22 +1,6 @@
 "use client";
 
-import {
-  AlertCircle,
-  ArrowLeft,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  Eye,
-  EyeOff,
-  Info,
-  LoaderCircle,
-  Lock,
-  Phone,
-  Search,
-  ShieldCheck,
-  User,
-  X,
-} from "lucide-react";
+import { AlertCircle, ArrowRight, Check, ChevronDown, Eye, EyeOff, LoaderCircle, Search, ShieldCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState, useTransition } from "react";
 import { CODE_LENGTH } from "@/lib/password-rules";
@@ -33,31 +17,40 @@ function getInitials(name: string) {
   return "SK";
 }
 
+const roleLabel = (p: SignInPerson) => p.designation || (p.role === "owner" ? "Admin" : p.role);
+
+const inputClass =
+  "h-12 w-full rounded-xl border border-[#e2e8f0] bg-white text-[16px] text-[#0f172a] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-all focus:border-[#0068d1] focus:outline-none focus:ring-2 focus:ring-[#0068d1]/15";
+const primaryButton =
+  "flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#0c192c] text-[15px] font-semibold text-white shadow-sm transition-all hover:bg-[#15253e] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50";
+const linkButton = "cursor-pointer font-medium text-[#0068d1] hover:underline";
+
+/**
+ * Staff sign-in in two steps: who you are (mobile number, or your name from the list), then your 6-digit code.
+ * Each step says what it needs once: one heading, one label per field, no repeated hints.
+ */
 export function LoginForm({ people }: { people: SignInPerson[] }) {
   const id = useId();
   const router = useRouter();
 
-  // Step 1 = Enter mobile number & fetch account; Step 2 = Display confirmed name & enter 6-digit PIN
   const [step, setStep] = useState<1 | 2>(1);
-  // Who to ask for help: the owner as saved in Settings › Users.
+  // Who to ask for help: the owner as saved in Settings > Users.
   const ownerName = people.find((p) => p.role === "owner")?.fullName || "the owner";
 
-  // Step 1 state: mobile number is primary
+  // Step 1: mobile number, or a name picked from the list.
   const [mobileNumber, setMobileNumber] = useState("");
   const [useDirectoryView, setUseDirectoryView] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState<SignInPerson | null>(null);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Step 2 state: confirmed account fetched from database
+  // Step 2: the account found, and its code.
   const [confirmedPerson, setConfirmedPerson] = useState<{
     name: string;
     initials: string;
     designation: string;
     loginId: string;
   } | null>(null);
-
-  // Step 2 PIN state
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
@@ -69,7 +62,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
   const mobileInputRef = useRef<HTMLInputElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
 
-  // Check remembered mobile login on mount
+  // The number used last time on this device.
   useEffect(() => {
     try {
       const remembered = localStorage.getItem("ska_remembered_login");
@@ -83,7 +76,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
     }
   }, []);
 
-  // Click outside listener for dropdown
+  // Close the name list on a click outside it.
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -96,27 +89,31 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isDropdownOpen]);
 
-  // Auto focus PIN when step 2 is active
+  // Focus the field the step needs.
   useEffect(() => {
-    if (step === 2) {
-      const timer = setTimeout(() => passwordInputRef.current?.focus(), 80);
-      return () => clearTimeout(timer);
-    } else {
-      const timer = setTimeout(() => mobileInputRef.current?.focus(), 80);
-      return () => clearTimeout(timer);
-    }
+    const timer = setTimeout(() => (step === 2 ? passwordInputRef : mobileInputRef).current?.focus(), 80);
+    return () => clearTimeout(timer);
   }, [step]);
 
-  // Step 1: Look up account by mobile number from database
+  function backToStep1() {
+    setStep(1);
+    setPassword("");
+    setProblem(null);
+    setShowForgotNotice(false);
+  }
+
   function handleFetchAccount() {
     setProblem(null);
 
-    // If using the staff directory picker
-    if (useDirectoryView && selectedPerson) {
+    if (useDirectoryView) {
+      if (!selectedPerson) {
+        setProblem("Choose your name from the list.");
+        return;
+      }
       setConfirmedPerson({
         name: selectedPerson.fullName,
         initials: getInitials(selectedPerson.fullName),
-        designation: selectedPerson.designation || (selectedPerson.role === "owner" ? "Admin" : selectedPerson.role),
+        designation: roleLabel(selectedPerson),
         loginId: selectedPerson.mobile || selectedPerson.fullName,
       });
       setStep(2);
@@ -124,14 +121,8 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
     }
 
     const trimmed = mobileNumber.trim().replace(/[\s+-]/g, "");
-    if (!trimmed) {
-      setProblem("Please enter your registered 10-digit mobile number.");
-      mobileInputRef.current?.focus();
-      return;
-    }
-
     if (trimmed.length < 5) {
-      setProblem("Please enter a valid 10-digit mobile number.");
+      setProblem("Type your 10-digit mobile number.");
       mobileInputRef.current?.focus();
       return;
     }
@@ -149,15 +140,14 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
       } else {
         setProblem(
           result.reason === "too-many"
-            ? "Too many attempts from this device. Please wait 10 minutes."
-            : `No staff account found for +91 ${trimmed}. Please check the number or contact ${ownerName}.`,
+            ? "Too many tries from this device. Wait 10 minutes and try again."
+            : `This number isn't registered. Check it, or ask ${ownerName} to add you.`,
         );
         mobileInputRef.current?.focus();
       }
     });
   }
 
-  // Step 2: Sign in with 6-digit PIN
   function handleSignIn() {
     setProblem(null);
     if (!confirmedPerson) {
@@ -165,14 +155,8 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
       return;
     }
 
-    if (!password) {
-      setProblem("Please enter your 6-digit PIN code.");
-      passwordInputRef.current?.focus();
-      return;
-    }
-
     if (password.length !== CODE_LENGTH) {
-      setProblem(`PIN code must be exactly ${CODE_LENGTH} digits. Default is 000000.`);
+      setProblem(`Type all ${CODE_LENGTH} digits of your code.`);
       passwordInputRef.current?.focus();
       return;
     }
@@ -182,7 +166,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
     startTransition(async () => {
       const result = await signIn(confirmedPerson.loginId, password, next);
       if (!result.ok) {
-        setProblem("That sign-in code is incorrect. Default code is 000000.");
+        setProblem("That code is wrong. Try again.");
         setPassword("");
         passwordInputRef.current?.focus();
         return;
@@ -206,177 +190,114 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
   const filteredPeople = people.filter((p) => {
     if (!searchQuery.trim()) return true;
     const q = searchQuery.toLowerCase().trim();
-    return (
-      p.fullName.toLowerCase().includes(q) ||
-      p.mobile.includes(q) ||
-      (p.designation && p.designation.toLowerCase().includes(q))
-    );
+    return p.fullName.toLowerCase().includes(q) || p.mobile.includes(q) || (p.designation && p.designation.toLowerCase().includes(q));
   });
 
   return (
     <div className="w-full">
-      {/* Title & Subtitle */}
-      <div>
-        <h1 className="font-serif text-[26px] sm:text-[30px] font-medium tracking-tight text-[#0f172a]">
-          {step === 1 ? "Welcome back" : `Welcome back, ${confirmedPerson?.name.split(" ")[0]}`}
-        </h1>
-        <p className="mt-1 text-[13px] text-[#64748b]">
-          {step === 1
-            ? "Enter your registered mobile number to continue."
-            : "Confirm your account and enter your 6-digit security PIN."}
-        </p>
-      </div>
+      <h1 className="font-serif text-[28px] font-medium tracking-tight text-[#0f172a] sm:text-[30px]">
+        {step === 1 ? "Sign in" : "Enter your code"}
+      </h1>
 
       <Suspense>
         <SignedOutNotice />
       </Suspense>
 
-      {/* Forgot Password guidance */}
-      {showForgotNotice && (
-        <div className="mt-3.5 rounded-xl bg-[#0068d1]/10 border border-[#0068d1]/20 p-3 text-[12.5px] text-[#0f172a] flex items-start gap-2.5">
-          <Info className="size-4 text-[#0068d1] shrink-0 mt-0.5" />
-          <div className="flex-1">
-            <p className="font-semibold text-[#0f172a]">Sign-in PIN Help</p>
-            <p className="mt-0.5 text-[12px] leading-relaxed text-[#475569]">
-              Default PIN for all accounts is <span className="font-mono font-bold text-[#0f172a]">000000</span>.
-              If you updated your PIN and forgot it, please contact {ownerName} to reset it.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowForgotNotice(false)}
-            className="text-[#94a3b8] hover:text-[#0f172a] p-0.5 cursor-pointer"
-            aria-label="Dismiss notice"
-          >
-            <X className="size-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* Problem error banner */}
       {problem && (
         <div
           role="alert"
-          className="mt-3.5 rounded-xl bg-danger-soft border border-danger/20 px-3.5 py-2.5 text-[13px] text-danger flex items-center gap-2"
+          className="mt-4 flex items-center gap-2 rounded-xl border border-danger/20 bg-danger-soft px-3.5 py-2.5 text-[13.5px] text-danger"
         >
           <AlertCircle className="size-4 shrink-0" />
           <span>{problem}</span>
         </div>
       )}
 
-      {/* STEP 1: Enter Mobile Number & Fetch Account */}
       {step === 1 ? (
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleFetchAccount();
           }}
-          className="mt-4 space-y-3.5"
+          className="mt-6 space-y-5"
         >
           {!useDirectoryView ? (
-            /* Primary Mobile Number Input */
             <div>
-              <label
-                htmlFor={`${id}-mobile`}
-                className="block text-[10px] font-bold tracking-[0.1em] text-[#64748b] uppercase mb-1.5"
-              >
-                REGISTERED MOBILE NUMBER
+              <label htmlFor={`${id}-mobile`} className="mb-2 block text-[13.5px] font-semibold text-[#334155]">
+                Mobile number
               </label>
-
               <div className="relative">
-                <div className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 text-[#64748b] font-medium text-[14.5px]">
-                  <Phone className="size-4 text-[#94a3b8]" />
-                  <span>+91</span>
-                </div>
+                <span className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-[16px] font-medium text-[#64748b]">
+                  +91
+                </span>
                 <input
                   id={`${id}-mobile`}
                   ref={mobileInputRef}
                   type="tel"
                   inputMode="numeric"
-                  autoComplete="tel"
+                  autoComplete="tel-national"
                   value={mobileNumber}
                   onChange={(e) => {
-                    const cleaned = e.target.value.replace(/\D/g, "").slice(0, 10);
-                    setMobileNumber(cleaned);
+                    setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10));
                     if (problem) setProblem(null);
                   }}
-                  placeholder="Enter 10-digit mobile number"
-                  className="h-[46px] w-full rounded-xl border border-[#e2e8f0] bg-white pl-18 pr-4 text-[15px] text-[#0f172a] font-medium tracking-wide shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus:border-[#0068d1] focus:ring-2 focus:ring-[#0068d1]/15 focus:outline-none transition-all"
+                  className={`${inputClass} pr-4 pl-14 font-medium tracking-wide`}
                   autoFocus
                 />
               </div>
-
-              <div className="mt-1.5 flex justify-between items-center text-[11.5px] px-1">
-                <span className="text-[#94a3b8]">Owner / Staff 10-digit number</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUseDirectoryView(true);
-                    setSelectedPerson(people[0] ?? null);
-                    if (problem) setProblem(null);
-                  }}
-                  className="font-medium text-[#0068d1] hover:underline cursor-pointer"
-                >
-                  Or pick from staff directory →
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUseDirectoryView(true);
+                  setSelectedPerson(null);
+                  setIsDropdownOpen(true);
+                  if (problem) setProblem(null);
+                }}
+                className={`${linkButton} mt-2.5 text-[13px]`}
+              >
+                Pick your name instead
+              </button>
             </div>
           ) : (
-            /* Secondary Directory Dropdown View */
             <div className="relative" ref={dropdownRef}>
-              <label
-                className="block text-[10px] font-bold tracking-[0.1em] text-[#64748b] uppercase mb-1.5"
-              >
-                SELECT STAFF ACCOUNT
-              </label>
-
+              <span id={`${id}-name`} className="mb-2 block text-[13.5px] font-semibold text-[#334155]">
+                Your name
+              </span>
               <button
                 type="button"
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                className="h-[46px] w-full rounded-xl border border-[#e2e8f0] bg-white px-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:border-[#cbd5e1] focus:border-[#0068d1] focus:ring-2 focus:ring-[#0068d1]/15 transition-all flex items-center justify-between gap-3 cursor-pointer"
+                className={`${inputClass} flex cursor-pointer items-center justify-between gap-3 px-4 text-left hover:border-[#cbd5e1]`}
                 aria-expanded={isDropdownOpen}
+                aria-labelledby={`${id}-name`}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <User className="size-4 text-[#94a3b8] shrink-0" aria-hidden />
-                  <div className="min-w-0 flex items-center gap-2">
-                    <span className="text-[14.5px] font-medium text-[#0f172a] truncate">
-                      {selectedPerson ? selectedPerson.fullName : "Choose staff account"}
-                    </span>
-                    {selectedPerson?.designation && (
-                      <span className="shrink-0 text-[11px] font-semibold text-[#0068d1] bg-[#0068d1]/10 px-2 py-0.5 rounded-full">
-                        {selectedPerson.designation}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                <span className={`truncate font-medium ${selectedPerson ? "text-[#0f172a]" : "text-[#94a3b8]"}`}>
+                  {selectedPerson ? selectedPerson.fullName : "Choose"}
+                </span>
                 <ChevronDown
-                  className={`size-4 text-[#94a3b8] shrink-0 transition-transform duration-200 ${
-                    isDropdownOpen ? "rotate-180" : ""
-                  }`}
+                  className={`size-4 shrink-0 text-[#94a3b8] transition-transform duration-200 ${isDropdownOpen ? "rotate-180" : ""}`}
                   aria-hidden
                 />
               </button>
 
-              {/* Dropdown menu */}
               {isDropdownOpen && (
-                <div className="absolute z-30 mt-1.5 w-full rounded-2xl border border-[#e2e8f0] bg-white shadow-xl overflow-hidden animate-fade-up">
+                <div className="animate-fade-up absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-[#e2e8f0] bg-white shadow-xl">
                   {people.length > 5 && (
-                    <div className="p-2 border-b border-[#f1f5f9]">
+                    <div className="border-b border-[#f1f5f9] p-2">
                       <div className="relative flex items-center">
-                        <Search className="size-4 text-[#94a3b8] absolute left-3 pointer-events-none" />
+                        <Search className="pointer-events-none absolute left-3 size-4 text-[#94a3b8]" />
                         <input
-                          type="text"
+                          type="search"
                           value={searchQuery}
                           onChange={(e) => setSearchQuery(e.target.value)}
-                          placeholder="Search staff name..."
-                          className="w-full h-9 pl-9 pr-3 text-[13.5px] rounded-xl bg-[#f8fafc] border border-transparent focus:border-[#0068d1]/30 focus:outline-none"
+                          placeholder="Search"
+                          aria-label="Search names"
+                          className="h-9 w-full rounded-xl border border-transparent bg-[#f8fafc] pr-3 pl-9 text-[14px] focus:border-[#0068d1]/30 focus:outline-none"
                           autoFocus
                         />
                       </div>
                     </div>
                   )}
-
-                  <ul className="max-h-[260px] overflow-y-auto divide-y divide-[#f8fafc] p-1.5" role="listbox">
+                  <ul className="max-h-[260px] overflow-y-auto p-1.5" role="listbox" aria-labelledby={`${id}-name`}>
                     {filteredPeople.map((p) => {
                       const isSelected = selectedPerson?.id === p.id;
                       return (
@@ -390,54 +311,51 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
                             setSearchQuery("");
                             if (problem) setProblem(null);
                           }}
-                          className={`flex items-center justify-between p-2.5 rounded-xl cursor-pointer transition-colors ${
-                            isSelected ? "bg-[#0068d1]/10 text-[#0068d1]" : "hover:bg-[#f8fafc] text-[#0f172a]"
+                          className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 transition-colors ${
+                            isSelected ? "bg-[#0068d1]/10 text-[#0068d1]" : "text-[#0f172a] hover:bg-[#f8fafc]"
                           }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="grid size-8 place-items-center rounded-full bg-gradient-to-tr from-[#0068d1] to-[#38bdf8] text-[12px] font-bold text-white shrink-0">
+                          <span className="flex min-w-0 items-center gap-3">
+                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#0c192c] text-[12px] font-bold text-white">
                               {getInitials(p.fullName)}
                             </span>
-                            <div className="min-w-0">
-                              <p className="text-[14px] font-medium truncate">{p.fullName}</p>
-                              <p className="text-[11.5px] text-[#64748b]">
-                                {p.designation || (p.role === "owner" ? "Admin" : p.role)} · {p.mobile}
-                              </p>
-                            </div>
-                          </div>
-                          {isSelected && <Check className="size-4 text-[#0068d1] shrink-0" />}
+                            <span className="min-w-0">
+                              <span className="block truncate text-[14px] font-medium">{p.fullName}</span>
+                              <span className="block text-[12px] text-[#64748b] capitalize">{roleLabel(p)}</span>
+                            </span>
+                          </span>
+                          {isSelected && <Check className="size-4 shrink-0 text-[#0068d1]" />}
                         </li>
                       );
                     })}
+                    {filteredPeople.length === 0 && <li className="px-2.5 py-3 text-[13px] text-[#64748b]">No one by that name.</li>}
                   </ul>
                 </div>
               )}
 
-              <div className="mt-2 flex justify-end text-[12px] px-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setUseDirectoryView(false);
-                    if (problem) setProblem(null);
-                  }}
-                  className="font-medium text-[#0068d1] hover:underline cursor-pointer"
-                >
-                  ← Back to mobile number entry
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setUseDirectoryView(false);
+                  setIsDropdownOpen(false);
+                  if (problem) setProblem(null);
+                }}
+                className={`${linkButton} mt-2.5 text-[13px]`}
+              >
+                Type your number instead
+              </button>
             </div>
           )}
 
-          {/* CONTINUE BUTTON */}
           <button
             type="submit"
-            disabled={pending || (!useDirectoryView && mobileNumber.trim().length < 5)}
-            className="w-full h-[46px] rounded-xl bg-[#0c192c] hover:bg-[#15253e] active:scale-[0.99] text-white font-semibold text-[14.5px] shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
+            disabled={pending || (useDirectoryView ? !selectedPerson : mobileNumber.trim().length < 5)}
+            className={primaryButton}
           >
             {pending ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" />
-                <span>Fetching account from database…</span>
+                <span>Checking</span>
               </>
             ) : (
               <>
@@ -448,147 +366,111 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
           </button>
         </form>
       ) : (
-        /* STEP 2: Confirmed Account Fetched from Database + Enter PIN */
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSignIn();
           }}
-          className="mt-3.5 space-y-3"
+          className="mt-6 space-y-5"
         >
-          {/* Confirmed Person Card from Database */}
           {confirmedPerson && (
-            <div className="rounded-xl bg-[#f8fafc] border border-[#e2e8f0] p-2.5 flex items-center justify-between gap-3 shadow-xs">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="grid h-9 w-9 place-items-center rounded-xl bg-ink-900 text-gold-300 text-[13px] font-bold shrink-0 shadow-xs">
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-[#e2e8f0] bg-[#f8fafc] p-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink-900 text-[13px] font-bold text-gold-300">
                   {confirmedPerson.initials}
                 </div>
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <p className="text-[14px] font-bold text-[#0f172a] truncate">
-                      {confirmedPerson.name}
-                    </p>
-                    <ShieldCheck className="size-3.5 text-[#10b981] shrink-0" aria-label="Verified staff" />
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
-                    {confirmedPerson.designation && (
-                      <span className="text-[10.5px] font-semibold text-gold-600 bg-gold-50 border border-gold-200/60 px-1.5 py-0.2 rounded-full">
-                        {confirmedPerson.designation}
-                      </span>
-                    )}
-                    <span className="text-[11.5px] text-[#64748b] truncate">
-                      +91 {confirmedPerson.loginId}
-                    </span>
-                  </div>
+                  <p className="flex items-center gap-1.5 text-[15px] font-semibold text-[#0f172a]">
+                    <span className="truncate">{confirmedPerson.name}</span>
+                    <ShieldCheck className="size-3.5 shrink-0 text-[#10b981]" aria-label="Registered staff" />
+                  </p>
+                  {confirmedPerson.designation && (
+                    <p className="text-[12.5px] text-[#64748b] capitalize">{confirmedPerson.designation}</p>
+                  )}
                 </div>
               </div>
-
               <button
                 type="button"
-                onClick={() => {
-                  setStep(1);
-                  setPassword("");
-                  setProblem(null);
-                }}
-                className="text-[11.5px] font-semibold text-[#0068d1] hover:underline cursor-pointer shrink-0 px-2 py-1 rounded-lg hover:bg-[#0068d1]/5"
+                onClick={backToStep1}
+                className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-[13px] font-semibold text-[#0068d1] hover:bg-[#0068d1]/5"
               >
-                Change
+                Not you?
               </button>
             </div>
           )}
 
-          {/* 6-DIGIT PIN INPUT */}
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <label
-                htmlFor={`${id}-password`}
-                className="text-[10px] font-bold tracking-[0.1em] text-[#64748b] uppercase"
-              >
-                6-DIGIT SIGN-IN PIN
-              </label>
-              <span className="text-[10.5px] text-[#94a3b8] font-medium">Default: 000000</span>
-            </div>
-
+            <label htmlFor={`${id}-password`} className="mb-2 block text-[13.5px] font-semibold text-[#334155]">
+              {CODE_LENGTH}-digit code
+            </label>
             <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 size-4 text-[#94a3b8]" />
               <input
                 id={`${id}-password`}
                 ref={passwordInputRef}
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => {
-                  const val = e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH);
-                  setPassword(val);
+                  setPassword(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH));
                   if (problem) setProblem(null);
                 }}
-                placeholder="••••••"
                 maxLength={CODE_LENGTH}
                 inputMode="numeric"
                 autoComplete="current-password"
-                className="h-[46px] w-full rounded-xl border border-[#e2e8f0] bg-white pl-10 pr-11 text-[17px] text-[#0f172a] tracking-widest font-mono shadow-[0_1px_2px_rgba(0,0,0,0.03)] focus:border-[#0068d1] focus:ring-2 focus:ring-[#0068d1]/15 focus:outline-none transition-all"
+                className={`${inputClass} pr-12 pl-4 font-mono text-[18px] tracking-[0.4em]`}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide PIN" : "Show PIN"}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#94a3b8] hover:text-[#475569] p-1 cursor-pointer transition-colors"
+                aria-label={showPassword ? "Hide code" : "Show code"}
+                className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer p-1 text-[#94a3b8] transition-colors hover:text-[#475569]"
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
           </div>
 
-          {/* REMEMBER ME & FORGOT PIN */}
-          <div className="flex items-center justify-between text-[12px] pt-0.5">
-            <label className="flex items-center gap-2 text-[#475569] cursor-pointer select-none">
+          <div className="flex items-center justify-between text-[13px]">
+            <label className="flex cursor-pointer items-center gap-2 text-[#475569] select-none">
               <input
                 type="checkbox"
                 checked={rememberMe}
                 onChange={(e) => setRememberMe(e.target.checked)}
-                className="size-3.5 rounded border-[#cbd5e1] text-[#0068d1] accent-[#0068d1] focus:ring-[#0068d1] cursor-pointer"
+                className="size-4 cursor-pointer rounded border-[#cbd5e1] accent-[#0068d1]"
               />
-              <span className="text-[12.5px]">Remember me</span>
+              Remember me on this device
             </label>
-            <button
-              type="button"
-              onClick={() => setShowForgotNotice(true)}
-              className="font-medium text-[#0068d1] hover:underline focus:outline-none cursor-pointer text-[12px]"
-            >
-              Forgot PIN?
+            <button type="button" onClick={() => setShowForgotNotice((v) => !v)} className={linkButton} aria-expanded={showForgotNotice}>
+              Forgot code?
             </button>
           </div>
 
-          {/* SIGN IN BUTTON */}
-          <button
-            type="submit"
-            disabled={pending || password.length !== CODE_LENGTH}
-            className="w-full h-[46px] rounded-xl bg-[#0c192c] hover:bg-[#15253e] active:scale-[0.99] text-white font-semibold text-[14.5px] shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50"
-          >
+          {showForgotNotice && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-[#0068d1]/20 bg-[#0068d1]/[0.06] p-3 text-[13px] leading-relaxed text-[#334155]">
+              <p className="flex-1">
+                A new account&apos;s code is <span className="font-mono font-semibold text-[#0f172a]">000000</span>. If you changed
+                it and forgot it, ask {ownerName} to reset it.
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowForgotNotice(false)}
+                className="cursor-pointer p-0.5 text-[#94a3b8] hover:text-[#0f172a]"
+                aria-label="Close"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+          )}
+
+          <button type="submit" disabled={pending || password.length !== CODE_LENGTH} className={primaryButton}>
             {pending ? (
               <>
                 <LoaderCircle className="size-4 animate-spin" />
-                <span>Signing in…</span>
+                <span>Signing in</span>
               </>
             ) : (
               <span>Sign in</span>
             )}
           </button>
-
-          {/* Back button */}
-          <div className="text-center pt-0.5">
-            <button
-              type="button"
-              onClick={() => {
-                setStep(1);
-                setPassword("");
-                setProblem(null);
-              }}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#64748b] hover:text-[#0f172a] cursor-pointer"
-            >
-              <ArrowLeft size={13} />
-              <span>Back to change mobile number</span>
-            </button>
-          </div>
         </form>
       )}
     </div>
@@ -599,11 +481,8 @@ function SignedOutNotice() {
   const searchParams = useSearchParams();
   if (searchParams.get("reason") !== "midnight") return null;
   return (
-    <div
-      role="status"
-      className="mt-4 rounded-2xl bg-warning-soft border border-warning/20 px-4 py-2.5 text-[13px] text-warning"
-    >
-      It&apos;s past 12 midnight, so your session expired. Please sign in again.
+    <div role="status" className="mt-4 rounded-xl border border-warning/20 bg-warning-soft px-3.5 py-2.5 text-[13.5px] text-warning">
+      Your session ended at midnight. Sign in again to carry on.
     </div>
   );
 }

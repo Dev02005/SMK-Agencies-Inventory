@@ -10,11 +10,12 @@ import { todayISO } from "@/lib/format";
 import { billName, expenseHeadLabels } from "@/lib/labels";
 import { checkCredit } from "@/lib/sales";
 import * as base from "./masters";
+import { isMockId, mockSales, mockVehicleLoads, SAMPLE_REFUSAL } from "./mock";
 import { loadAppName } from "./app-name";
 import { loadFirms } from "./firms";
 import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
 import { reminderRules, reminderTemplates } from "./reminder-defaults";
-import { saving, syncRecords, whenRecordsChange } from "./store";
+import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
@@ -442,10 +443,9 @@ function daysBetween(fromIso: string, toIso: string) {
   return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86_400_000);
 }
 
-/** Unpaid amounts by age; payments clear the oldest bills first. */
-function ageingFor(partyId: string): Ageing {
+/** Unpaid amounts by age from an already-computed ledger; payments clear the oldest bills first. */
+function ageingFromLedger(entries: LedgerEntry[]): Ageing {
   const ageing: Ageing = { "0-7": 0, "8-30": 0, "31-60": 0, "61-90": 0, "90+": 0 };
-  const entries = ledgerFor(partyId);
   let credits = entries.reduce((s, e) => s + e.credit, 0);
   for (const e of entries.filter((x) => x.debit > 0)) {
     const unpaid = Math.max(0, e.debit - credits);
@@ -459,19 +459,44 @@ function ageingFor(partyId: string): Ageing {
   return ageing;
 }
 
-function withBalance(party: Party): PartyWithBalance {
-  const ledger = ledgerFor(party.id);
-  const ageing = ageingFor(party.id);
+function ageingFor(partyId: string): Ageing {
+  return ageingFromLedger(ledgerFor(partyId));
+}
+
+function buildPartySummary(party: Party, entries = ledgerFor(party.id)): { party: PartyWithBalance; ageing: Ageing } {
+  const ageing = ageingFromLedger(entries);
   return {
-    ...party,
-    balance: ledger.at(-1)?.balance ?? 0,
-    overdue30: ageing["31-60"] + ageing["61-90"] + ageing["90+"],
+    party: {
+      ...party,
+      balance: entries.at(-1)?.balance ?? 0,
+      overdue30: ageing["31-60"] + ageing["61-90"] + ageing["90+"],
+    },
+    ageing,
   };
+}
+
+// Memoized per (today, dataVersion) so dashboard, notifications, parties, and ageing reuse one pass.
+let partyCache: { key: string; parties: PartyWithBalance[]; byId: Map<string, PartyWithBalance>; ageingById: Map<string, Ageing> } | null = null;
+
+function partySnapshot() {
+  const key = `${today}|${dataVersion()}`;
+  if (partyCache?.key === key) return partyCache;
+  const parties: PartyWithBalance[] = [];
+  const byId = new Map<string, PartyWithBalance>();
+  const ageingById = new Map<string, Ageing>();
+  for (const p of base.parties) {
+    const { party, ageing } = buildPartySummary(p);
+    parties.push(party);
+    byId.set(party.id, party);
+    ageingById.set(party.id, ageing);
+  }
+  partyCache = { key, parties, byId, ageingById };
+  return partyCache;
 }
 
 export async function getParties(): Promise<PartyWithBalance[]> {
   await live();
-  return base.parties.map(withBalance);
+  return [...partySnapshot().parties];
 }
 
 /** Adds a customer or sub-dealer (New sale › New customer); they can be billed straight away. No credit until the owner sets a limit. */
@@ -484,7 +509,7 @@ export async function addParty(input: Omit<Party, "id" | "original">): Promise<P
   await live();
   const party: Party = { ...input, id: `c-${Date.now().toString(36)}` };
   await saving(() => addLocalCustomer(base.parties, party));
-  return withBalance(party);
+  return buildPartySummary(party).party;
 }
 
 /** Changes a party added in the app or a supplier; false when it can't be changed here. */
@@ -504,8 +529,7 @@ export async function deleteParty(id: string): Promise<boolean> {
 
 export async function getParty(id: string): Promise<PartyWithBalance | undefined> {
   await live();
-  const party = base.parties.find((p) => p.id === id);
-  return party && withBalance(party);
+  return partySnapshot().byId.get(id);
 }
 
 // ── Customer portal (only ever one party's own account) ────────────────────────────────────────────────────
@@ -526,7 +550,9 @@ export async function getCustomerAccount(partyId: string) {
   await live();
   const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
   if (!party) return undefined;
-  const ledger: LedgerEntry[] = ledgerFor(partyId).map((e) => ({
+  const fullLedger = ledgerFor(partyId);
+  const { party: summary, ageing } = buildPartySummary(party, fullLedger);
+  const ledger: LedgerEntry[] = fullLedger.map((e) => ({
     date: e.date,
     kind: e.kind,
     ref: e.ref,
@@ -535,7 +561,7 @@ export async function getCustomerAccount(partyId: string) {
     credit: e.credit,
     balance: e.balance,
   }));
-  return { party: withBalance(party), ledger, ageing: ageingFor(partyId) };
+  return { party: summary, ledger, ageing };
 }
 
 export async function getPartyLedger(id: string) {
@@ -645,6 +671,7 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
     const id = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     // From a suspense load: only one still waiting for a buyer, and only by the owner (who loads them).
+    if (isMockId(input.suspenseLoadId)) throw new Error(SAMPLE_REFUSAL.load);
     const load = input.suspenseLoadId ? localVehicleLoads().find((l) => l.id === input.suspenseLoadId) : undefined;
     if (input.suspenseLoadId) {
       if (!load) throw new Error("That suspense load wasn't found.");
@@ -730,6 +757,7 @@ export type UpdateSaleInput = Pick<
  * items go out. A cancelled sale can't be changed.
  */
 export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sale> {
+  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const old = localSales().find((s) => s.id === id);
     if (!old || deletedSales().includes(id)) throw new Error("This sale is no longer there. Reload the page.");
@@ -794,6 +822,7 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
 }
 
 export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
+  if (isMockId(input.saleId)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === input.saleId);
@@ -834,6 +863,7 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
 }
 
 export async function rejectSale(saleId: string, reason?: string): Promise<Sale> {
+  if (isMockId(saleId)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === saleId);
@@ -865,14 +895,16 @@ export async function rejectSale(saleId: string, reason?: string): Promise<Sale>
   });
 }
 
-export async function getSales(): Promise<SaleWithParty[]> {
+/** `samples`: also the sample bills (mock.ts), for the Sales list only; reports, notices and WhatsApp never get them. */
+export async function getSales({ samples = false }: { samples?: boolean } = {}): Promise<SaleWithParty[]> {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedSales();
-  const combined = localSales().filter((s) => !deleted.includes(s.id));
+  // Sample bills (mock.ts) are listed with the saved ones but never saved.
+  const combined = [...localSales().filter((s) => !deleted.includes(s.id)), ...(samples ? mockSales(today) : [])];
   return combined
     .filter((s) => canSee(visible, s.godownId))
-    .map((s) => ({ ...s, partyName: partyName(s.partyId) }))
+    .map((s) => ({ ...s, partyName: s.samplePartyName ?? partyName(s.partyId) }))
     .sort((a, b) => newestFirst(a, b) || billOrder(b) - billOrder(a));
 }
 
@@ -881,12 +913,13 @@ export async function getSale(id: string): Promise<SaleWithParty | undefined> {
   const visible = await visibleGodowns();
   const deleted = deletedSales();
   if (deleted.includes(id)) return undefined;
-  const combined = localSales().filter((s) => !deleted.includes(s.id));
+  const combined = [...localSales().filter((s) => !deleted.includes(s.id)), ...mockSales(today)];
   const sale = combined.find((s) => s.id === id && canSee(visible, s.godownId));
-  return sale && { ...sale, partyName: partyName(sale.partyId) };
+  return sale && { ...sale, partyName: sale.samplePartyName ?? partyName(sale.partyId) };
 }
 
 export async function deleteSale(id: string): Promise<boolean> {
+  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === id);
@@ -1304,12 +1337,13 @@ export async function getStockMovements() {
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
 /** The dashboard's "right now" figures and the sales waiting for approval; notifications also read the personal dues. */
-export async function getDashboard() {
+/** `samples`: the sample bills (mock.ts) wait for approval too, for the home card only; notices never get them. */
+export async function getDashboard({ samples = false }: { samples?: boolean } = {}) {
   await live();
   const parties = await getParties();
   const customers = parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner");
 
-  const pending = localSales().filter((s) => s.status === "pending_approval");
+  const pending = [...localSales(), ...(samples ? mockSales(today) : [])].filter((s) => s.status === "pending_approval");
   const approvals = pending.map((s) => {
     const party = parties.find((p) => p.id === s.partyId);
     const credit = party && checkCredit(party.creditLimit, party.balance, s.total);
@@ -1317,7 +1351,7 @@ export async function getDashboard() {
       id: s.id,
       /** The godown the goods go out from: the home card groups approvals under it. */
       godown: s.godownId ? godownName(s.godownId) : "Godown not set",
-      title: `${party?.name ?? "Customer"} · ${billName(s)}`,
+      title: `${s.samplePartyName ? `${s.samplePartyName} (sample)` : (party?.name ?? "Customer")} · ${billName(s)}`,
       detail: credit?.overLimit ? `Over credit limit by ₹${credit.over.toLocaleString("en-IN")}` : "Staff sale: add the bill no. and prices, then approve",
       href: `/sales/${s.id}`,
     };
@@ -1568,10 +1602,11 @@ export async function updateExpense(id: string, input: Omit<Expense, "id" | "exp
 
 export async function getAgeingReport() {
   await live();
-  const parties = (await getParties()).filter((p) => isBuyer(p.kind));
+  const { parties, ageingById } = partySnapshot();
   return parties
+    .filter((p) => isBuyer(p.kind))
     .map((p) => {
-      const ageing = ageingFor(p.id);
+      const ageing = ageingById.get(p.id) ?? ageingFor(p.id);
       const unpaid = Object.values(ageing).reduce((s, v) => s + v, 0);
       const lastReminder = notStoredYet.reminders.filter((r) => r.partyId === p.id).sort((a, b) => b.date.localeCompare(a.date))[0];
       const overdue = unpaid - ageing["0-7"];
@@ -2088,22 +2123,24 @@ function loadView(l: VehicleLoad): VehicleLoadView {
       const p = base.products.find((pr) => pr.id === x.productId);
       return { ...x, name: p?.name ?? x.productId, unit: p?.unit ?? "bag" };
     }),
-    partyName: l.assigned ? partyName(l.assigned.partyId) : undefined,
+    partyName: l.assigned ? (l.samplePartyName ?? partyName(l.assigned.partyId)) : undefined,
   };
 }
 
 /** Waiting for a buyer first, then billed and cancelled ones; newest first within each. Owner only. */
-export async function getVehicleLoads(): Promise<VehicleLoadView[]> {
+/** `samples`: also the sample loads (mock.ts), for the suspense-load screens and home only; notices never get them. */
+export async function getVehicleLoads({ samples = false }: { samples?: boolean } = {}): Promise<VehicleLoadView[]> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return [];
   const waiting = (l: VehicleLoad) => (l.assigned || l.cancelled ? 1 : 0);
-  return [...localVehicleLoads()].sort((a, b) => waiting(a) - waiting(b) || b.date.localeCompare(a.date) || b.loadNo - a.loadNo).map(loadView);
+  // Sample loads (mock.ts) are listed with the saved ones but never saved.
+  return [...localVehicleLoads(), ...(samples ? mockVehicleLoads(today) : [])].sort((a, b) => waiting(a) - waiting(b) || b.date.localeCompare(a.date) || b.loadNo - a.loadNo).map(loadView);
 }
 
 export async function getVehicleLoad(id: string): Promise<VehicleLoadView | undefined> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return undefined;
-  const load = localVehicleLoads().find((l) => l.id === id);
+  const load = [...localVehicleLoads(), ...mockVehicleLoads(today)].find((l) => l.id === id);
   return load && loadView(load);
 }
 
@@ -2134,6 +2171,7 @@ export async function addVehicleLoad(input: AddVehicleLoadInput): Promise<Vehicl
 
 /** Cancels a load still waiting for a buyer: its stock goes back to the godown. */
 export async function cancelVehicleLoad(id: string, date: string): Promise<VehicleLoad> {
+  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.load);
   const user = await getCurrentUser();
   if (user.role !== "owner") throw new Error("Only the owner can cancel a suspense load.");
   return saving(() => {

@@ -8,7 +8,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getActivity, getCurrentUser, getDashboard, getFirm, getLorries, getNow, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
 import { ActiveLorries } from "./active-lorries";
-import { BusinessAnalytics } from "./business-analytics";
+import { BusinessAnalytics, DashboardActivity } from "./business-analytics";
+import { DashboardCalendar } from "./dashboard-calendar";
 import { SuspenseLoads } from "./suspense-loads";
 
 /** Owner and office: what needs doing, then the figures and everything that happened on the dates picked. */
@@ -51,12 +52,23 @@ export async function TodayLine() {
 
 async function Dashboard() {
   // Lorries and suspense loads are the owner's alone; nobody else gets any.
-  const [d, activity, lorries, products, user, loads] = await Promise.all([getDashboard(), getActivity(), getLorries(), getProducts(), getCurrentUser(), getVehicleLoads()]);
+  const [d, activity, lorries, products, user, loads, today] = await Promise.all([
+    getDashboard({ samples: true }),
+    getActivity(),
+    getLorries(),
+    getProducts(),
+    getCurrentUser(),
+    getVehicleLoads({ samples: true }),
+    getToday(),
+  ]);
   const cashWithStaff = d.cashWithStaff.reduce((s, p) => s + p.amount, 0);
 
   return (
     <div className="space-y-4">
-      <ApprovalsCard approvals={d.approvals} />
+      <div className="grid items-stretch gap-4 lg:grid-cols-3">
+        <DashboardCalendar activity={activity} today={today} />
+        <DashboardActivity activity={activity} className="lg:col-span-2" />
+      </div>
 
       <section aria-label="Balances right now">
         <h2 className="mb-2 text-[13px] font-semibold text-ink-secondary">Right now</h2>
@@ -67,6 +79,7 @@ async function Dashboard() {
         </StatRow>
       </section>
 
+      <ApprovalsCard approvals={d.approvals} />
       {user.role === "owner" && <ActiveLorries lorries={lorries} products={products} />}
       {user.role === "owner" && <SuspenseLoads loads={loads} />}
 

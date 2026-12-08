@@ -1,20 +1,19 @@
-import { Truck } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
-import { Chip } from "@/components/ui/chip";
-import { DataTable } from "@/components/ui/data-table";
+import { DataTools } from "@/components/ui/data-tools";
+import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { getVehicleLoads, type VehicleLoadView } from "@/lib/data";
-import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
-import { unitLabel } from "@/lib/sales";
-import { CancelLoad } from "./cancel-load";
+import { inDateFilter } from "@/lib/date-filter";
+import { formatDate } from "@/lib/format";
+import { pageDateFilter } from "@/lib/page-dates";
+import { itemsText, stateOf, SuspenseTable, type State } from "./suspense-table";
 
 export const metadata: Metadata = { title: "Suspense loads" };
 
-export default function SuspenseLoadsPage() {
+export default function SuspenseLoadsPage({ searchParams }: PageProps<"/sales/suspense">) {
   return (
     <div className="animate-fade-up">
       <PageHeader
@@ -23,21 +22,16 @@ export default function SuspenseLoadsPage() {
         actions={<ButtonLink href="/sales/suspense/new">New suspense load</ButtonLink>}
       />
       <Suspense fallback={<ListSkeleton />}>
-        <Loads />
+        <Loads searchParams={searchParams} />
       </Suspense>
     </div>
   );
 }
 
-const qty = (i: VehicleLoadView["items"][number]) => `${formatNumber(i.qty)} ${unitLabel[i.unit] ?? i.unit}`;
-const itemsText = (l: VehicleLoadView) => l.items.map((i) => `${qty(i)} ${i.name}`).join(", ");
+async function Loads({ searchParams }: { searchParams: PageProps<"/sales/suspense">["searchParams"] }) {
+  const [all, dates, params] = await Promise.all([getVehicleLoads({ samples: true }), pageDateFilter(searchParams), searchParams]);
 
-async function Loads() {
-  const loads = await getVehicleLoads();
-  const waiting = loads.filter((l) => !l.assigned && !l.cancelled);
-  const done = loads.filter((l) => l.assigned || l.cancelled);
-
-  if (loads.length === 0) {
+  if (all.length === 0) {
     return (
       <div className="surface px-5 py-14 text-center">
         <p className="text-[15px] text-ink-secondary">No suspense loads yet.</p>
@@ -49,78 +43,58 @@ async function Loads() {
     );
   }
 
+  const dated = all.filter((l) => inDateFilter(l.date, dates));
+  const count = (s: State) => dated.filter((l) => stateOf(l) === s).length;
+  const status = params.status === "waiting" || params.status === "billed" || params.status === "cancelled" ? params.status : "all";
+  const order = (l: VehicleLoadView) => (stateOf(l) === "waiting" ? 0 : 1);
+  const loads = dated
+    .filter((l) => status === "all" || stateOf(l) === status)
+    // Loads still without a buyer first, then by date (newest first unless "Oldest first").
+    .sort((a, b) => order(a) - order(b) || (params.sort === "oldest" ? 1 : -1) * (a.date.localeCompare(b.date) || a.loadNo - b.loadNo));
+  const waiting = count("waiting");
+
   return (
     <div className="space-y-4">
-      {waiting.length > 0 ? (
-        <>
-          <p className="text-[13px] text-warning">
-            {waiting.length} load{waiting.length === 1 ? "" : "s"} still without a buyer
-          </p>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {waiting.map((l) => (
-              <SectionCard
-                key={l.id}
-                icon={Truck}
-                iconTone={l.rented ? "amber" : "accent"}
-                title={`Load #${l.loadNo} · ${l.vehicleNo}`}
-                action={<Chip tone="warning">No buyer yet</Chip>}
-              >
-                <p className="-mt-1 text-[13px] text-ink-secondary">
-                  {[l.rented ? "Rented vehicle" : "Our vehicle", l.driver?.name && `driver ${l.driver.name}`, `from ${l.godownName}`, formatDate(l.date)].filter(Boolean).join(" · ")}
-                </p>
-                <ul className="mt-3 divide-y divide-hairline rounded-2xl border border-hairline">
-                  {l.items.map((i) => (
-                    <li key={i.productId} className="flex items-center justify-between gap-3 px-4 py-2.5 text-[15px]">
-                      <span className="min-w-0 truncate text-ink">{i.name}</span>
-                      <span className="shrink-0 tabular-nums text-ink-secondary">{qty(i)}</span>
-                    </li>
-                  ))}
-                </ul>
-                {l.note && <p className="mt-3 text-[14px] text-ink-secondary">{l.note}</p>}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                  <ButtonLink href={`/sales/new?load=${l.id}`}>Bill to a party</ButtonLink>
-                  <CancelLoad id={l.id} loadNo={l.loadNo} />
-                </div>
-              </SectionCard>
-            ))}
-          </div>
-        </>
-      ) : (
-        <p className="surface px-5 py-6 text-center text-[15px] text-ink-secondary">Every load has been billed or cancelled.</p>
+      {/* One Filter & sort button: dates, order and status. */}
+      <DataTools
+        title="Suspense loads"
+        result={`Show ${loads.length} ${loads.length === 1 ? "load" : "loads"}`}
+        urlFilters={[
+          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }] },
+          {
+            param: "status",
+            title: "Status",
+            options: [
+              { value: "all", label: "All loads" },
+              { value: "waiting", label: `No buyer yet (${waiting})` },
+              { value: "billed", label: `Billed (${count("billed")})` },
+              { value: "cancelled", label: `Cancelled (${count("cancelled")})` },
+            ],
+          },
+        ]}
+      />
+      {waiting > 0 && (
+        <p className="text-[13px] text-warning">
+          {waiting} load{waiting === 1 ? "" : "s"} still without a buyer
+        </p>
       )}
-
-      {done.length > 0 && (
-        <SectionCard title="Billed and cancelled">
-          <DataTable
-            rows={done}
-            rowKey={(l) => l.id}
-            empty="None yet."
-            mobile={(l) => ({
-              title: `Load #${l.loadNo} · ${l.vehicleNo}`,
-              subtitle: `${formatShortDate(l.date)} · ${itemsText(l)}`,
-              meta: l.cancelled ? <Chip tone="neutral">Cancelled</Chip> : <Chip tone="good">{l.partyName}</Chip>,
-            })}
-            columns={[
-              { key: "no", header: "Load", cell: (l) => `#${l.loadNo}`, className: "whitespace-nowrap" },
-              { key: "date", header: "Loaded", cell: (l) => formatDate(l.date), className: "whitespace-nowrap text-ink-secondary" },
-              { key: "vehicle", header: "Vehicle", cell: (l) => `${l.vehicleNo}${l.rented ? " (rented)" : ""}`, className: "whitespace-nowrap" },
-              { key: "items", header: "Items", cell: itemsText, className: "text-ink-secondary" },
-              {
-                key: "to",
-                header: "Billed to",
-                cell: (l) =>
-                  l.cancelled ? (
-                    <span className="text-ink-tertiary">Cancelled {formatShortDate(l.cancelled.date)}</span>
-                  ) : (
-                    <Link href={`/sales/${l.assigned!.saleId}`} className="text-link hover:underline">
-                      {l.partyName}
-                    </Link>
-                  ),
-              },
-            ]}
-          />
-        </SectionCard>
-      )}
+      <ExportTable
+        title="Suspense loads"
+        columns={["Load no.", "Loaded on", "Vehicle", "Our or rented", "Driver", "From godown", "Items", "Status", "Billed to", "Note"]}
+        rows={loads.map((l) => [
+          `#${l.loadNo}`,
+          formatDate(l.date),
+          l.vehicleNo,
+          l.rented ? "Rented" : "Our vehicle",
+          l.driver?.name ?? "",
+          l.godownName,
+          itemsText(l),
+          { waiting: "No buyer yet", billed: "Billed", cancelled: "Cancelled" }[stateOf(l)] + (l.sample ? " (sample)" : ""),
+          l.assigned ? (l.partyName ?? "") : "",
+          l.note ?? "",
+        ])}
+      />
+      <SuspenseTable loads={loads} />
     </div>
   );
 }

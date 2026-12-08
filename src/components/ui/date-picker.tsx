@@ -3,40 +3,10 @@
 import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { fieldButtonClass, fieldSizes, PopoverPanel, usePopover } from "@/components/ui/popover";
+import { MONTH_NAMES, WEEKDAYS_SHORT, monthGrid, moveCalendarFocus, partsOf, shiftCalendarMonths } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
-import { addDaysISO, formatDate, todayISO } from "@/lib/format";
+import { formatDate, todayISO } from "@/lib/format";
 import { markEdited } from "@/lib/unsaved";
-
-const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-
-const pad = (n: number) => String(n).padStart(2, "0");
-const isoOf = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`;
-const partsOf = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return { y, m: m - 1, d };
-};
-const weekdayOf = (iso: string) => {
-  const { y, m, d } = partsOf(iso);
-  return new Date(Date.UTC(y, m, d)).getUTCDay();
-};
-
-/** The 42 days (six weeks, Sunday first) shown for a month, with the edges of the months either side. */
-function monthGrid(y: number, m: number) {
-  const first = isoOf(y, m, 1);
-  const start = addDaysISO(first, -weekdayOf(first));
-  return Array.from({ length: 42 }, (_, i) => addDaysISO(start, i));
-}
-
-/** The same day in another month, kept inside that month ("31 Jan" + 1 month → "28 Feb"). */
-function shiftMonths(iso: string, by: number) {
-  const { y, m, d } = partsOf(iso);
-  const total = y * 12 + m + by;
-  const ny = Math.floor(total / 12);
-  const nm = total % 12;
-  const last = new Date(Date.UTC(ny, nm + 1, 0)).getUTCDate();
-  return isoOf(ny, nm, Math.min(d, last));
-}
 
 /**
  * The app's date field, used instead of the browser's own so it looks the same everywhere. A calendar panel
@@ -108,19 +78,10 @@ export function DatePicker({
   }, [open, focus]);
 
   function onGridKey(e: KeyboardEvent) {
-    const moves: Record<string, () => string> = {
-      ArrowLeft: () => addDaysISO(focus, -1),
-      ArrowRight: () => addDaysISO(focus, 1),
-      ArrowUp: () => addDaysISO(focus, -7),
-      ArrowDown: () => addDaysISO(focus, 7),
-      PageUp: () => shiftMonths(focus, e.shiftKey ? -12 : -1),
-      PageDown: () => shiftMonths(focus, e.shiftKey ? 12 : 1),
-      Home: () => addDaysISO(focus, -weekdayOf(focus)),
-      End: () => addDaysISO(focus, 6 - weekdayOf(focus)),
-    };
-    if (moves[e.key]) {
+    const moved = moveCalendarFocus(e.key, focus, e.shiftKey);
+    if (moved) {
       e.preventDefault();
-      setFocus(moves[e.key]());
+      setFocus(moved);
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       pick(focus);
@@ -133,7 +94,7 @@ export function DatePicker({
   const step = (by: number, label: string, Icon: typeof ChevronLeft) => (
     <button
       type="button"
-      onClick={() => setFocus(shiftMonths(focus, by))}
+      onClick={() => setFocus(shiftCalendarMonths(focus, by))}
       aria-label={label}
       className="grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-hairline hover:text-ink"
     >
@@ -169,13 +130,13 @@ export function DatePicker({
           {step(-12, "Previous year", ChevronsLeft)}
           {step(-1, "Previous month", ChevronLeft)}
           <p id={`${autoId}-month`} className="flex-1 text-center text-[16px] font-semibold tracking-[-0.2px] text-ink" aria-live="polite">
-            {monthNames[m]} {y}
+            {MONTH_NAMES[m]} {y}
           </p>
           {step(1, "Next month", ChevronRight)}
           {step(12, "Next year", ChevronsRight)}
         </div>
         <div className="grid grid-cols-7 px-3 pt-2 text-center text-[12px] font-medium text-ink-tertiary" aria-hidden>
-          {weekdays.map((w) => (
+          {WEEKDAYS_SHORT.map((w) => (
             <span key={w} className="py-1">
               {w}
             </span>

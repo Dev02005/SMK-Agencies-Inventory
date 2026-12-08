@@ -14,6 +14,7 @@ import { billName, saleStatus, transportLabels } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
 import { toMT, unitLabel } from "@/lib/sales";
 import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { ConfirmRequest, type RequestLine } from "./confirm-request";
 import { CustomerMessage } from "./customer-message";
 import { CancelSaleButton } from "./cancel-sale-button";
@@ -69,7 +70,7 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
     },
     firm,
   );
-  const waBillLink = party?.mobile ? `https://wa.me/91${party.mobile}?text=${encodeURIComponent(customerMessage)}` : undefined;
+  const waBillLink = party?.mobile ? whatsappUrl(customerMessage, party.mobile) : undefined;
   const requestLines: RequestLine[] = sale.lines.map((l) => {
     const product = products.find((p) => p.id === l.productId);
     const unit = product?.unit ?? "bag";
@@ -91,8 +92,10 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
         title={billName(sale)}
         subtitle={
           <span className="flex flex-wrap items-center gap-2">
-            {formatDate(sale.billDate)} · <Link href={`/parties/${sale.partyId}`} className="text-link hover:underline">{sale.partyName}</Link>
+            {formatDate(sale.billDate)} ·{" "}
+            {sale.sample ? sale.partyName : <Link href={`/parties/${sale.partyId}`} className="text-link hover:underline">{sale.partyName}</Link>}
             <Chip tone={status.tone}>{status.label}</Chip>
+            {sale.sample && <Chip tone="accent">Sample (can&apos;t be saved)</Chip>}
             {firms.length > 1 && <Chip tone="accent">{firm.name}</Chip>}
           </span>
         }

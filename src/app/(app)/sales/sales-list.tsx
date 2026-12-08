@@ -230,7 +230,13 @@ export function SalesList({
         tableLink={(s) => !editable(s)}
         empty="No bills for these dates."
         mobile={(s) => ({
-          title: s.partyName,
+          title: s.sample ? (
+            <span className="flex flex-wrap items-center gap-2">
+              {s.partyName} <Chip tone="accent">Sample</Chip>
+            </span>
+          ) : (
+            s.partyName
+          ),
           subtitle: `${billName(s)} · ${formatShortDate(s.billDate)} · ${godownOf(s)} · ${s.lines.map((l) => `${productName(l.productId)} ${lineQty(l.qty, products.find((p) => p.id === l.productId))}`).join(", ")}`,
           value: <SaleTotal sale={s} />,
           meta: (
@@ -297,7 +303,10 @@ export function SalesList({
             ),
             cell: (s) => (
               <div className="min-w-0 py-0.5">
-                <span className="block text-ink">{s.partyName}</span>
+                <span className="flex flex-wrap items-center gap-2 text-ink">
+                  {s.partyName}
+                  {s.sample && <Chip tone="accent">Sample</Chip>}
+                </span>
                 <span className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-secondary">
                   <Warehouse size={13} strokeWidth={1.9} className="shrink-0" aria-hidden />
                   {godownOf(s)}

@@ -10,6 +10,7 @@ import { getCustomerAccount, getCustomerQuotations, getFirm } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { partyKindLabels } from "@/lib/labels";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { customerSignOut } from "./actions";
 import { SetPinDialog } from "./set-pin-dialog";
 import { StatementView } from "./statement-view";
@@ -79,11 +80,7 @@ async function Account() {
         <div className="relative z-10 mx-auto max-w-[960px] px-4 pb-8 pt-5 md:px-8 md:pb-10">
           <div className="flex items-center justify-between gap-3 animate-rise">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-gradient-to-tr from-[#ea580c] via-[#f59e0b] to-[#fbbf24] p-0.5">
-                <div className="flex size-full items-center justify-center rounded-[10px] bg-[#0c1e38]/90 p-1">
-                  <Image src="/logo.png" alt="" width={34} height={14} priority className="object-contain" style={{ height: "auto" }} />
-                </div>
-              </div>
+              <Image src="/logo-mark-clear.png" alt="SKA" width={48} height={48} priority className="size-11 shrink-0 object-contain" />
               <p className="truncate text-[15px] font-bold tracking-tight">{firm.name}</p>
             </div>
             <form action={customerSignOut}>
@@ -153,7 +150,7 @@ async function Account() {
                   <Phone size={16} strokeWidth={2} aria-hidden /> Call {firm.phone}
                 </a>
                 <a
-                  href={`https://wa.me/91${firm.phone}?text=${encodeURIComponent(`Hello, this is ${party.name}.`)}`}
+                  href={whatsappUrl(`Hello, this is ${party.name}.`, firm.phone)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex h-10 items-center gap-2 rounded-xl bg-good-soft px-4 text-[14.5px] font-medium text-good hover:bg-good/10"

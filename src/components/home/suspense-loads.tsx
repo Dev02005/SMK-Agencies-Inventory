@@ -1,12 +1,13 @@
 import { Truck } from "lucide-react";
 import Link from "next/link";
 import { SectionCard } from "@/components/ui/blocks";
+import { Chip } from "@/components/ui/chip";
 import type { VehicleLoadView } from "@/lib/data";
 import { formatDate, formatNumber } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 
 /**
- * Home (owner): suspense loads still on a vehicle without a buyer, each with what is on it and a Bill button.
+ * Home (owner): suspense loads still on a vehicle without a buyer, each with what is on it and "Bill to a party".
  * Hidden when every load has been billed or cancelled.
  */
 export function SuspenseLoads({ loads, className }: { loads: VehicleLoadView[]; className?: string }) {
@@ -29,8 +30,9 @@ export function SuspenseLoads({ loads, className }: { loads: VehicleLoadView[]; 
               <Truck size={20} strokeWidth={1.75} aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-semibold text-ink">
+              <p className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-ink">
                 Load #{l.loadNo} · {l.vehicleNo}
+                {l.sample && <Chip tone="accent">Sample</Chip>}
               </p>
               <p className="truncate text-[13px] text-ink-secondary">
                 {[l.rented ? "Rented vehicle" : "Our vehicle", `from ${l.godownName}`, `since ${formatDate(l.date)}`].join(" · ")}
@@ -39,9 +41,9 @@ export function SuspenseLoads({ loads, className }: { loads: VehicleLoadView[]; 
             </div>
             <Link
               href={`/sales/new?load=${l.id}`}
-              className="shrink-0 self-center rounded-full bg-card px-3.5 py-1.5 text-[14px] font-medium text-accent shadow-card hover:bg-accent-soft"
+              className="shrink-0 self-center whitespace-nowrap rounded-full bg-card px-3.5 py-1.5 text-[14px] font-medium text-accent shadow-card hover:bg-accent-soft"
             >
-              Bill
+              Bill to a party
             </Link>
           </li>
         ))}

@@ -147,3 +147,26 @@
 ## [2026-12-08] One app-wide guard for unsaved forms
 - Chose: a single listener in the app shell that marks a form edited on input (pickers that are buttons call markEdited), catches in-app link clicks and the tab closing, and asks Save / Discard / Keep editing. Save presses the form's own save button.
 - Why: every form gets it without wiring each one, and saving still goes through the form's own checks. The phone's back button is not caught, because the App Router gives no reliable way to stop it.
+
+## [2026-12-08] Mock data lives in code and is opt-in per screen
+- Chose: sample suspense loads and bills are built in src/lib/data/mock.ts on every read (ids start with "mock-"), never written to the records. getSales, getVehicleLoads and getDashboard add them only when a screen passes `samples: true` (Sales list, Suspense loads, new bill form, home); reports, notifications, WhatsApp, ledgers and stock never see them, and every save refuses a "mock-" id.
+- Why: the records are the firm's real Supabase data; the owner wants to try the screens with samples without them reaching stock, ledgers or messages.
+
+## [2026-12-08] Bank statement lines wait for the owner before becoming receipts
+- Chose: imported statement lines are kept apart (bank-lines.json) until someone says who paid and the owner authorises; authorising makes the receipt or payment, or links one entered by hand (same amount within 3 days), in one save.
+- Why: money in the bank often was already entered as a receipt by the staff who collected it; this way nothing is counted twice and no receipt appears without the owner's yes. The PDF is still read on the device only.
+
+## [2026-12-08] Home dashboard calendar tied to the shared date filter
+- Chose: an interactive `DashboardCalendar` card beside "Sales and purchases by day" in `BusinessAnalytics`, sharing calendar grid/navigation helpers with `DatePicker` via `src/lib/calendar.ts`, and wired to `useDateFilterControl(salesPresets)`.
+- Over: a static display-only calendar widget or duplicating `DatePicker`'s grid math.
+- Why: clicking any day, "This month", or "Today" on the calendar immediately filters the dashboard's figures, chart, money-out breakdown, and activity list using the same URL date filter, while showing inflow/outflow activity dots in the SKA indigo and saffron palette.
+
+## [2026-12-08] Read-sync coalescing, party balance caching, and shallow dashboard date filters
+- Chose: coalesce concurrent `syncRecords()` calls with a 3-second read TTL in `store.ts` while `saving()` always calls `syncRecords(true)`; cache party balances and ageing per `(today, dataVersion)` in `data/index.ts`; and use `history.replaceState` + `useSyncExternalStore` (`shallow: true`) for Home Dashboard date/calendar controls.
+- Over: hitting Supabase `eu-west-3` on every overlapping read call, recomputing full party ledgers multiple times per request, and running a full RSC round-trip on every calendar day click.
+- Why: cuts redundant remote round-trips and repeated CPU work across the shell and notifications while preserving exact multi-server conflict safety on writes and instant zero-network date filtering on the dashboard.
+
+## [2026-12-08] Use api.whatsapp.com/send instead of wa.me for pre-filled messages
+- Chose: build all click-to-chat URLs via `whatsappUrl()` in `src/lib/whatsapp/url.ts` targeting `https://api.whatsapp.com/send?phone=91...&text=...` with `encodeURIComponent`.
+- Over: `https://wa.me/...` short links.
+- Why: WhatsApp's `wa.me` redirector corrupts emojis (`✅`, `▫️`, `🙏`, `📞`) into `U+FFFD` replacement characters when handing off to desktop WhatsApp, while `api.whatsapp.com/send` preserves UTF-8 emoji byte sequences intact.

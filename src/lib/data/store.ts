@@ -31,6 +31,9 @@ export const recordsOnline = Boolean(online);
 const held = new Map<string, { data: unknown; version: number }>();
 // The newest version this server has fetched; -1 until the first fetch, and again after a save that didn't go through.
 let since = -1;
+const SYNC_TTL_MS = 3_000;
+let lastSyncedAt = 0;
+let inFlightSync: Promise<void> | null = null;
 let pending: { name: string; data: unknown; base: number }[] = [];
 let changes = 0;
 const reloaders: (() => void)[] = [];
@@ -85,30 +88,49 @@ async function call(fn: "ska_records_since" | "ska_save_records", args: Record<s
   return response.json();
 }
 
-/** Online: fetches the records changed since this server last looked, then rebuilds the lists if any did. */
-export async function syncRecords() {
+/**
+ * Online: fetches the records changed since this server last looked, then rebuilds the lists if any did.
+ * Concurrent calls coalesce onto one network request, and read syncs within SYNC_TTL_MS reuse the fresh in-memory
+ * snapshot; writes pass force=true so they always merge against the latest remote version.
+ */
+export async function syncRecords(force = false) {
   if (!online) return;
-  const first = since < 0;
-  const rows = (await call("ska_records_since", { p_since: Math.max(since, 0) })) as { name: string; data: unknown; version: number }[];
-  let changed = first;
-  for (const row of rows) {
-    since = Math.max(since, row.version);
-    // A fetch that started earlier can finish later; it never replaces a newer copy.
-    if (row.version > (held.get(row.name)?.version ?? 0)) {
-      held.set(row.name, { data: row.data, version: row.version });
-      changed = true;
-    }
+  if (!force && since >= 0 && Date.now() - lastSyncedAt < SYNC_TTL_MS) return;
+  if (inFlightSync) {
+    await inFlightSync;
+    if (!force) return;
   }
-  since = Math.max(since, 0);
-  if (!changed) return;
-  changes++;
-  for (const reload of reloaders) reload();
+  const run = (async () => {
+    const first = since < 0;
+    const rows = (await call("ska_records_since", { p_since: Math.max(since, 0) })) as { name: string; data: unknown; version: number }[];
+    let changed = first;
+    for (const row of rows) {
+      since = Math.max(since, row.version);
+      // A fetch that started earlier can finish later; it never replaces a newer copy.
+      if (row.version > (held.get(row.name)?.version ?? 0)) {
+        held.set(row.name, { data: row.data, version: row.version });
+        changed = true;
+      }
+    }
+    since = Math.max(since, 0);
+    lastSyncedAt = Date.now();
+    if (!changed) return;
+    changes++;
+    for (const reload of reloaders) reload();
+  })();
+  inFlightSync = run;
+  try {
+    await run;
+  } finally {
+    if (inFlightSync === run) inFlightSync = null;
+  }
 }
 
 /** Starts again from the database: the next syncRecords() fetches every record and rebuilds every list. */
 function forget() {
   held.clear();
   since = -1;
+  lastSyncedAt = 0;
 }
 
 /** Online: sends the change just made, all or nothing; false when someone else saved one of its records first. */
@@ -131,6 +153,7 @@ async function saveRecords(): Promise<boolean> {
     const record = held.get(name);
     if (record && saved[name] > record.version) held.set(name, { ...record, version: saved[name] });
   }
+  lastSyncedAt = Date.now();
   return true;
 }
 
@@ -150,7 +173,7 @@ export function saving<T>(change: () => T): Promise<T> {
 
 async function saveNow<T>(change: () => T): Promise<T> {
   for (let attempt = 1; ; attempt++) {
-    await syncRecords();
+    await syncRecords(true);
     let result: T;
     try {
       result = change();

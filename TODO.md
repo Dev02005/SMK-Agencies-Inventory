@@ -6,6 +6,7 @@
 - [ ] Ask every staff member to change their sign-in code from 000000 (Settings › Account).
 - [ ] Assign each driver to their commercial vehicle (People › driver › Edit, or Vehicles › vehicle › Edit).
 - [ ] Fix the one driver whose mobile number has only 9 digits on the staff list (People shows it in orange).
+- [ ] Delete the mock data in src/lib/data/mock.ts (and its imports and `samples` flags in index.ts) when the owner says.
 
 ## Later
 - [ ] Decide whether "Unloading charges" should count as missing on lorries that have none.

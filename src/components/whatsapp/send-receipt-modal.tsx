@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { formatINR } from "@/lib/format";
 import { buildReceiptMessage } from "@/lib/whatsapp/templates";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 
 export function SendReceiptModal({
   receiptNo,
@@ -42,7 +43,7 @@ export function SendReceiptModal({
     firm,
   );
 
-  const waLink = `https://wa.me/91${cleanPhone}?text=${encodeURIComponent(previewMessage)}`;
+  const waLink = whatsappUrl(previewMessage, cleanPhone);
 
   function handleSend() {
     if (!cleanPhone) {

@@ -71,6 +71,24 @@ const BANKS: [RegExp, string][] = [
 /** Bank names for pickers, in the order of the list above. */
 export const BANK_NAMES = [...new Set(BANKS.map(([, name]) => name))];
 
+// The bank's own name, for statements that print no IFSC above the table (KVB prints only "KVB" and its name).
+const BANK_WORDS: [RegExp, string][] = [
+  [/karur\s*vysya|\bKVB\b/i, "Karur Vysya Bank"],
+  [/state\s*bank\s*of\s*india|\bSBI\b/i, "State Bank of India"],
+  [/\bHDFC\s*bank/i, "HDFC Bank"],
+  [/union\s*bank\s*of\s*india/i, "Union Bank of India"],
+  [/bank\s*of\s*baroda/i, "Bank of Baroda"],
+  [/\bICICI\s*bank/i, "ICICI Bank"],
+  [/\baxis\s*bank/i, "Axis Bank"],
+  [/canara\s*bank/i, "Canara Bank"],
+  [/indian\s*overseas\s*bank/i, "Indian Overseas Bank"],
+  [/\bindian\s*bank\b/i, "Indian Bank"],
+];
+
+function bankByName(text: string) {
+  return BANK_WORDS.find(([re]) => re.test(text))?.[1];
+}
+
 export function bankFromIfsc(ifsc: string) {
   return BANKS.find(([re]) => re.test(ifsc.toUpperCase()))?.[1];
 }
@@ -139,7 +157,9 @@ function readHeading(line: Line): Column[] | undefined {
 function findMeta(head: string, text: string) {
   const ifsc = /IFSC?(?:\s*Code)?\s*[:-]?\s*([A-Z]{4}0[A-Z0-9]{6})\b/i.exec(head)?.[1] ?? /\b([A-Z]{4}0[A-Z0-9]{6})\b/.exec(head)?.[1];
   const accountNo = /account\s*(?:no\.?|number)\s*[:-]?\s*([0-9Xx*]{6,20})/i.exec(head)?.[1];
-  const bank = /grameena|\bAPGB/i.test(head) ? "Andhra Pradesh Grameena Bank" : ifsc ? BANKS.find(([re]) => re.test(ifsc))?.[1] : undefined;
+  const bank = /grameena|\bAPGB/i.test(head)
+    ? "Andhra Pradesh Grameena Bank"
+    : ((ifsc ? BANKS.find(([re]) => re.test(ifsc))?.[1] : undefined) ?? bankByName(head) ?? bankByName(text));
   const DATE = String.raw`(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{1,2}[\s-][A-Za-z]{3}[a-z]*[\s,-]+\d{2,4})`;
   const periodRe = new RegExp(String.raw`(?:from|period)(?:\s*date)?\s*:?\s*-?\s*${DATE}[\s\S]{0,40}?\bto(?:\s*date)?\s*:?\s*-?\s*${DATE}`, "i");
   const period = periodRe.exec(head) ?? periodRe.exec(text);
