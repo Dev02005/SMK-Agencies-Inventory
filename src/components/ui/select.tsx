@@ -4,6 +4,7 @@ import { Check, ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fieldButtonClass, fieldSizes, PopoverPanel, usePopover } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
+import { markEdited } from "@/lib/unsaved";
 
 export type SelectOption = {
   value: string;
@@ -103,6 +104,7 @@ export function Select({
 
   function choose(option: SelectOption) {
     onChange(option.value);
+    markEdited(triggerRef.current);
     close();
   }
 

@@ -421,6 +421,33 @@ export function addLocalCustomer(parties: Party[], customer: Party) {
   writeCustomers();
 }
 
+/**
+ * Saves changes to a party added in the app or a supplier (suppliers keep only name, place, GSTIN, mobile and their
+ * brands); false when it is neither.
+ */
+export function saveLocalPartyEdit(parties: Party[], party: Party): boolean {
+  const at = customers.findIndex((c) => c.id === party.id);
+  let saved: Party;
+  if (at >= 0) {
+    saved = { ...party, original: true };
+    customers[at] = saved;
+    writeCustomers();
+  } else {
+    const s = suppliers.find((x) => x.id === party.id);
+    if (!s) return false;
+    s.name = party.name;
+    s.place = party.place;
+    s.gstin = party.gstin;
+    s.mobile = party.mobile;
+    const file = (readRecord("suppliers.json") as Record<string, unknown> | undefined) ?? {};
+    writeRecord("suppliers.json", { ...file, suppliers });
+    saved = { ...party, kind: "company", creditLimit: null, openingBalance: 0, brands: s.brands, original: true };
+  }
+  const i = parties.findIndex((p) => p.id === party.id);
+  if (i >= 0) parties[i] = saved;
+  return true;
+}
+
 /** Takes the first item matching out of a list; false when there is none. */
 function removeFrom<T>(list: T[], match: (item: T) => boolean): boolean {
   const at = list.findIndex(match);

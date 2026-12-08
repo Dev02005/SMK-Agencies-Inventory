@@ -1,10 +1,10 @@
 "use server";
 
-import { addLorryPurchase, deleteLorry, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills } from "@/lib/data";
+import { addLorryPurchase, deleteLorry, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills, updateLorryPurchase } from "@/lib/data";
 import type { Lorry } from "@/lib/data/types";
 import { checkDamaged } from "@/lib/damaged-bags";
 import { mobileOf } from "@/lib/mobile";
-import { lorrySaleValue, type DeviceLorry } from "@/lib/lorries";
+import { lorryPapersMissing, lorrySaleValue, type DeviceLorry } from "@/lib/lorries";
 
 export type LorryInput = {
   firmId: string;
@@ -34,9 +34,10 @@ const isOwner = async () => (await getCurrentUser()).role === "owner";
 
 /**
  * Checks a lorry purchase against the saved firms, companies and products; returns it ready to save, or the problem.
- * `requireDriver` is off only for lorries an older version kept, which may have no driver's number.
+ * Only the truck number is needed: the invoice no., total invoice value, driver and items can come later (the invoice
+ * no., value and items are needed before it is marked sold out).
  */
-async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit<Lorry, "id" | "original"> | string> {
+async function checkLorry(input: LorryInput): Promise<Omit<Lorry, "id" | "original"> | string> {
   const [firms, parties, products] = await Promise.all([getFirms(), getParties(), getProducts()]);
   const firm = firms.find((f) => f.id === input?.firmId);
   if (!firm) return "Choose which firm this lorry is bought for.";
@@ -46,7 +47,7 @@ async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit
   if (!lorryNo) return "Enter the truck number.";
   const invoiceNo = text(input.invoiceNo, 40);
   const driverMobile = mobileOf(text(input.driverMobile, 20));
-  if (driverMobile.length !== 10 && (requireDriver || driverMobile)) return "Enter the driver's 10-digit mobile number.";
+  if (driverMobile && driverMobile.length !== 10) return "Enter the driver's 10-digit mobile number, or leave it empty.";
   if (!isDate(input.invoiceDate)) return "Enter the invoice date.";
   if (input.receivedOn !== undefined && !isDate(input.receivedOn)) return "Enter the day the truck was received.";
   if (input.receivedOn && input.receivedOn < input.invoiceDate) return "The truck can't arrive before the invoice date.";
@@ -60,8 +61,6 @@ async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit
     if (same) same.qty += qty;
     else lines.push({ productId: line.productId, qty });
   }
-  if (lines.length === 0) return "Enter what's on the lorry.";
-
   const invoiceValue = money(input.invoiceValue);
   if (invoiceValue === null) return "Enter the total invoice value in rupees.";
 
@@ -104,6 +103,30 @@ export async function saveLorryPurchase(input: LorryInput): Promise<LorryResult>
   if (typeof lorry === "string") return { ok: false, problem: lorry };
   await addLorryPurchase(lorry);
   return { ok: true };
+}
+
+/**
+ * Saves changes to a lorry purchase (owner only). Its sale stays: no item can drop below what has already been
+ * sold from the lorry.
+ */
+export async function editLorryPurchase(id: string, input: LorryInput): Promise<LorryResult> {
+  if (!(await isOwner())) return { ok: false, problem: "Only the owner can change lorry purchases." };
+  const old = (await getLorries()).find((l) => l.id === String(id));
+  if (!old) return { ok: false, problem: "This lorry is no longer there. Reload the page." };
+  const lorry = await checkLorry(input);
+  if (typeof lorry === "string") return { ok: false, problem: lorry };
+  const products = await getProducts();
+  for (const sold of old.sale?.lines ?? []) {
+    const loaded = lorry.lines.find((l) => l.productId === sold.productId)?.qty ?? 0;
+    if (sold.qty > loaded) {
+      const name = products.find((p) => p.id === sold.productId)?.name ?? "An item";
+      return { ok: false, problem: `${name}: ${sold.qty} already sold from this lorry, so it can't be less than that.` };
+    }
+  }
+  const { invoicePaperKept: _paper, unloadingCharges: _unloading, ...change } = lorry;
+  void _paper;
+  void _unloading;
+  return (await updateLorryPurchase(old.id, change)) ? { ok: true } : { ok: false, problem: "This lorry is no longer there. Reload the page." };
 }
 
 export type LorrySaleInput = {
@@ -208,6 +231,9 @@ export async function updateLorrySale(id: string, input: LorrySaleInput): Promis
   if (input.soldOut) {
     if (!isDate(input.soldOn) || input.soldOn < lorry.invoiceDate) return { ok: false, problem: "Enter the day it sold out (not before the invoice date)." };
     if (!(value > 0)) return { ok: false, problem: "Enter what was sold before marking it sold out." };
+    // Saved without them is fine, but the lorry's papers must be complete before it is closed.
+    const papers = lorryPapersMissing(lorry);
+    if (papers.length) return { ok: false, problem: `Add the ${papers.join(" and ")} (Purchases › Lorry › Edit purchase) before marking it sold out.` };
     sold = { on: input.soldOn, value, notes };
   }
   // New bills are numbered here, next in the series that godown and lorry bills share.
@@ -247,7 +273,7 @@ export async function importDeviceLorries(list: DeviceLorry[]): Promise<{ ok: tr
       invoiceDate: invoiceDate ?? "",
       lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })),
       invoiceValue: lines.length > 0 && lines.every((l) => l.rate) ? lines.reduce((s, l) => s + (l.rate ?? 0) * l.qty, 0) : 0,
-    }, false);
+    });
     if (typeof lorry === "string") {
       skipped++;
       continue;

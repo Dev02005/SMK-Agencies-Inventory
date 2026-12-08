@@ -1,18 +1,22 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addPurchase, deletePurchase, getProducts, type AddPurchaseInput } from "@/lib/data";
+import { addPurchase, deletePurchase, getCurrentUser, getProducts, updatePurchase, type AddPurchaseInput } from "@/lib/data";
 import { checkDamaged } from "@/lib/damaged-bags";
+
+async function checkedDamaged(input: AddPurchaseInput) {
+  const products = await getProducts();
+  return checkDamaged(
+    input.damaged,
+    input.lines,
+    (id) => products.find((p) => p.id === id)?.unit === "bag",
+    (id) => products.find((p) => p.id === id)?.name ?? "That item",
+  );
+}
 
 export async function createPurchaseAction(input: AddPurchaseInput) {
   try {
-    const products = await getProducts();
-    const damaged = checkDamaged(
-      input.damaged,
-      input.lines,
-      (id) => products.find((p) => p.id === id)?.unit === "bag",
-      (id) => products.find((p) => p.id === id)?.name ?? "That item",
-    );
+    const damaged = await checkedDamaged(input);
     if (typeof damaged === "string") return { ok: false as const, error: damaged };
     const purchase = await addPurchase({ ...input, damaged });
     revalidatePath("/purchases");
@@ -48,5 +52,23 @@ export async function deletePurchaseAction(purchaseId: string) {
       ok: false as const,
       error: err instanceof Error ? err.message : "Failed to delete purchase",
     };
+  }
+}
+
+/** Saves changes to a godown purchase (owner and office); its stock is redone to match. */
+export async function updatePurchaseAction(purchaseId: string, input: AddPurchaseInput) {
+  try {
+    const user = await getCurrentUser();
+    if (user?.role !== "owner" && user?.role !== "office") return { ok: false as const, error: "Only the owner and the office can change a purchase." };
+    if (!input.invoiceNo.trim() || !input.lines.length || !(input.total > 0)) return { ok: false as const, error: "Fill in the invoice no., items and total." };
+    const damaged = await checkedDamaged(input);
+    if (typeof damaged === "string") return { ok: false as const, error: damaged };
+    const purchase = await updatePurchase(purchaseId, { ...input, damaged });
+    revalidatePath("/purchases", "layout");
+    revalidatePath("/stock");
+    revalidatePath("/reports");
+    return { ok: true as const, purchase };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
   }
 }

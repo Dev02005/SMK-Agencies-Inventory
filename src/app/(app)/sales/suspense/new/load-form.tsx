@@ -117,7 +117,7 @@ export function LoadForm({
     });
     setSaving(false);
     if (!result.ok) {
-      toast(result.problem);
+      toast(result.problem, "error");
       return;
     }
     toast("Load saved. Bill it from Suspense loads when you know who takes it.");

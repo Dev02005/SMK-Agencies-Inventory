@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { chargesTotal, filledCharges, OtherCharges, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { AffixInput, Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { formatINR, formatNumber } from "@/lib/format";
@@ -41,6 +42,7 @@ export function ConfirmRequest({
   const [discount, setDiscount] = useState("");
   const [vehicleCosts, setVehicleCosts] = useState<OtherCharge[]>([]);
   const [saving, setSaving] = useState(false);
+  const [asking, setAsking] = useState(false);
   const charged = transportMode !== "EX";
 
   const totals = computeTotals({
@@ -73,7 +75,7 @@ export function ConfirmRequest({
     });
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to approve sale");
+      toast(result.error ?? "Failed to approve sale", "error");
       return;
     }
     toast(`Bill #${bill} approved. Send the customer the message below.`);
@@ -84,12 +86,11 @@ export function ConfirmRequest({
 
   async function handleReject() {
     if (saving) return;
-    if (!confirm("Are you sure you want to reject this sale request?")) return;
     setSaving(true);
     const result = await rejectSaleAction(saleId, "Rejected by owner");
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to reject sale");
+      toast(result.error ?? "Failed to reject sale", "error");
       return;
     }
     toast("Sale request rejected");
@@ -151,9 +152,18 @@ export function ConfirmRequest({
           {missing && <p className="text-[13px] text-warning">{missing}</p>}
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" disabled={saving} onClick={handleReject}>
+          <Button variant="secondary" disabled={saving} onClick={() => setAsking(true)}>
             Reject
           </Button>
+          <ConfirmDialog
+            open={asking}
+            title="Reject this sale request?"
+            text="The godown's request is turned down and no bill is made."
+            keepLabel="Keep request"
+            confirmLabel="Reject"
+            onConfirm={handleReject}
+            onClose={() => setAsking(false)}
+          />
           <Button
             disabled={Boolean(missing) || saving}
             onClick={handleApprove}

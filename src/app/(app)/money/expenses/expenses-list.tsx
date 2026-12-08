@@ -8,6 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { EditButton } from "@/components/ui/edit-button";
 import { SearchInput } from "@/components/ui/filters";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Expense, ExpenseHead } from "@/lib/data/types";
@@ -104,7 +105,12 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
           title: e.description,
           subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabels[e.head]}${e.tag ? ` · ${e.tag.label}` : ""}`,
           value: formatINR(e.amount),
-          meta: <span className="text-[12px] text-ink-secondary">{e.paidFromLabel}</span>,
+          meta: (
+            <span className="flex items-center gap-1">
+              <span className="text-[12px] text-ink-secondary">{e.paidFromLabel}</span>
+              <EditButton href={`/money/expenses/${e.id}/edit`} label={`Edit expense: ${e.description}`} />
+            </span>
+          ),
         })}
         columns={[
           { key: "date", header: "Date", cell: (e) => formatDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
@@ -119,6 +125,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
             cell: (e) => e.hasPhoto && <Camera size={16} strokeWidth={1.75} className="text-ink-tertiary" aria-label="Bill photo attached" />,
           },
           { key: "amount", header: "Amount", align: "right", cell: (e) => formatINR(e.amount) },
+          { key: "edit", header: "", cell: (e) => <EditButton href={`/money/expenses/${e.id}/edit`} label={`Edit expense: ${e.description}`} />, className: "w-10" },
         ]}
       />
     </div>

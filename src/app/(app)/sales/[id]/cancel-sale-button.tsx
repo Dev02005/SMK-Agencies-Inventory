@@ -19,7 +19,7 @@ export function CancelSaleButton({ saleId, billNo }: { saleId: string; billNo?: 
     const result = await rejectSaleAction(saleId, reason || "Cancelled by owner");
     setCancelling(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to cancel bill");
+      toast(result.error ?? "Failed to cancel bill", "error");
       return;
     }
     toast(billNo ? `Bill #${billNo} has been cancelled and stock restored.` : "Sale request has been cancelled.");

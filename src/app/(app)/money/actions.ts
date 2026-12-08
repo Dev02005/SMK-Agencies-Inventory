@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addExpense, addPayment, addReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
+import { addExpense, addPayment, addReceipt, getCurrentUser, updateExpense, updatePayment, updateReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
 
 export async function createExpenseAction(input: Omit<Expense, "id" | "expenseNo">) {
   try {
@@ -36,5 +36,55 @@ export async function createPaymentAction(input: Omit<Payment, "id" | "paymentNo
     return { ok: true as const, payment };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Failed to record payment" };
+  }
+}
+
+/** Receipts, payments and expenses are changed by the owner and the office. */
+const cannotEdit = async () => {
+  const role = (await getCurrentUser()).role;
+  return role !== "owner" && role !== "office";
+};
+
+const moneyProblem = (input: { amount: number; date: string }) =>
+  !(Number.isFinite(input.amount) && input.amount > 0) ? "Enter the amount." : !/^\d{4}-\d{2}-\d{2}$/.test(input.date) ? "Choose the date." : null;
+
+export async function updateReceiptAction(id: string, input: Omit<Receipt, "id" | "receiptNo">) {
+  if (await cannotEdit()) return { ok: false as const, error: "Only the owner and the office can change a receipt." };
+  const problem = moneyProblem(input);
+  if (problem) return { ok: false as const, error: problem };
+  try {
+    const receipt = await updateReceipt(id, input);
+    revalidatePath("/money", "layout");
+    revalidatePath("/parties", "layout");
+    return { ok: true as const, receipt };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
+  }
+}
+
+export async function updatePaymentAction(id: string, input: Omit<Payment, "id" | "paymentNo">) {
+  if (await cannotEdit()) return { ok: false as const, error: "Only the owner and the office can change a payment." };
+  const problem = moneyProblem(input);
+  if (problem) return { ok: false as const, error: problem };
+  try {
+    const payment = await updatePayment(id, input);
+    revalidatePath("/money", "layout");
+    revalidatePath("/parties", "layout");
+    return { ok: true as const, payment };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
+  }
+}
+
+export async function updateExpenseAction(id: string, input: Omit<Expense, "id" | "expenseNo">) {
+  if (await cannotEdit()) return { ok: false as const, error: "Only the owner and the office can change an expense." };
+  const problem = moneyProblem(input) ?? (!input.description?.trim() ? "Say what it was for." : null);
+  if (problem) return { ok: false as const, error: problem };
+  try {
+    const expense = await updateExpense(id, input);
+    revalidatePath("/money", "layout");
+    return { ok: true as const, expense };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
   }
 }

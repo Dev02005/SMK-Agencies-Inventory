@@ -1,3 +1,4 @@
+import { Pencil } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,6 +50,11 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
           <>
             {order.status === "new" && (
               <ConfirmOrderButton orderId={order.id} />
+            )}
+            {open && (
+              <ButtonLink href={`/orders/${order.id}/edit`} variant="secondary" icon={Pencil}>
+                Edit
+              </ButtonLink>
             )}
             {open && <ButtonLink href="/sales/new">Make bill and send</ButtonLink>}
           </>

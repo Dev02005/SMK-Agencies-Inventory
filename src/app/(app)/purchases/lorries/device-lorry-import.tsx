@@ -54,7 +54,7 @@ export function DeviceLorryImport() {
           startTransition(async () => {
             const result = await importDeviceLorries(lorries);
             if (!result.ok) {
-              toast(result.problem);
+              toast(result.problem, "error");
               return;
             }
             try {

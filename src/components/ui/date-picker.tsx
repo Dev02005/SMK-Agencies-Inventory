@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { fieldButtonClass, fieldSizes, PopoverPanel, usePopover } from "@/components/ui/popover";
 import { cn } from "@/lib/cn";
 import { addDaysISO, formatDate, todayISO } from "@/lib/format";
+import { markEdited } from "@/lib/unsaved";
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -95,6 +96,7 @@ export function DatePicker({
   function pick(iso: string) {
     if (!allowed(iso)) return;
     onChange(iso);
+    markEdited(triggerRef.current);
     close();
   }
 
@@ -221,6 +223,7 @@ export function DatePicker({
               type="button"
               onClick={() => {
                 onChange("");
+                markEdited(triggerRef.current);
                 close();
               }}
               className="text-[15px] text-ink-secondary hover:text-ink hover:underline"

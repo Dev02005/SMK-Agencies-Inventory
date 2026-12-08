@@ -1,4 +1,4 @@
-import { FileText, MessageCircle, Package, Printer, Truck } from "lucide-react";
+import { FileText, MessageCircle, Package, Pencil, Printer, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -114,6 +114,14 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
               <IconButtonLink href={`/sales/${sale.id}/print`} label="Print bill" variant="primary">
                 <Printer size={19} strokeWidth={1.9} aria-hidden />
               </IconButtonLink>
+            )}
+            {sale.status !== "cancelled" && (
+              // The owner changes any bill; the office a sale still waiting for approval.
+              <RoleGuard roles={sale.status === "pending_approval" ? ["owner", "office"] : ["owner"]} fallback={<></>}>
+                <IconButtonLink href={`/sales/${sale.id}/edit`} label="Edit bill">
+                  <Pencil size={19} strokeWidth={1.9} aria-hidden />
+                </IconButtonLink>
+              </RoleGuard>
             )}
             <DeleteSaleButton saleId={sale.id} what={billName(sale)} compact />
           </div>

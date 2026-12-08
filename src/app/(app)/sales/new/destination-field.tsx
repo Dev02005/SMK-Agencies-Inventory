@@ -50,7 +50,7 @@ function PickOrAddField({
     startTransition(async () => {
       const result = await onAdd(name);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       if (!list.includes(result.name)) setList((current) => [...current, result.name]);

@@ -1,4 +1,4 @@
-import { MessageCircle, Phone } from "lucide-react";
+import { MessageCircle, Pencil, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getCurrentUser, getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { formatBalance, formatINR } from "@/lib/format";
 import { partyKindLabels } from "@/lib/labels";
@@ -34,13 +34,15 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
   const { id } = await params;
   const party = await getParty(id);
   if (!party) notFound();
-  const [ledger, ageing, staff, firm, wa] = await Promise.all([
+  const [ledger, ageing, staff, firm, wa, user] = await Promise.all([
     getPartyLedger(id),
     getPartyAgeing(id),
     getProfile(party.assignedTo),
     getFirm(),
     getWhatsAppConfig(),
+    getCurrentUser(),
   ]);
+  const canEdit = (user.role === "owner" || user.role === "office") && party.kind !== "cash";
   // How to pay, from Settings › WhatsApp; each part is left out when it isn't filled in there.
   const payBy = [
     wa.accountNo && `${wa.bankName ? `${wa.bankName} ` : ""}ఖాతా ${wa.accountNo}${wa.ifsc ? ` (IFSC: ${wa.ifsc})` : ""}`,
@@ -60,6 +62,11 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
         subtitle={[party.place, partyKindLabels[party.kind], party.gstin && `GSTIN ${party.gstin}`].filter(Boolean).join(" · ")}
         actions={
           <>
+            {canEdit && (
+              <ButtonLink href={`/parties/${party.id}/edit`} variant="secondary" icon={Pencil}>
+                Edit
+              </ButtonLink>
+            )}
             {isSupplier ? (
               <ButtonLink href="/money/payments/new">New payment</ButtonLink>
             ) : (

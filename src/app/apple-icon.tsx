@@ -6,5 +6,5 @@ export const contentType = "image/png";
 
 /** Home-screen icon for iPhone and iPad; iOS rounds the corners itself. */
 export default function AppleIcon() {
-  return new ImageResponse(<AppIconArt size={180} rounded={false} />, size);
+  return new ImageResponse(<AppIconArt size={180} clear={false} />, size);
 }

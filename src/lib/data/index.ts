@@ -12,7 +12,7 @@ import { checkCredit } from "@/lib/sales";
 import * as base from "./masters";
 import { loadAppName } from "./app-name";
 import { loadFirms } from "./firms";
-import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
+import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
 import { reminderRules, reminderTemplates } from "./reminder-defaults";
 import { saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -487,6 +487,16 @@ export async function addParty(input: Omit<Party, "id" | "original">): Promise<P
   return withBalance(party);
 }
 
+/** Changes a party added in the app or a supplier; false when it can't be changed here. */
+export async function updateParty(id: string, change: Omit<Party, "id" | "original">): Promise<boolean> {
+  await live();
+  return saving(() => {
+    const old = base.parties.find((p) => p.id === id);
+    if (!old) return false;
+    return saveLocalPartyEdit(base.parties, { ...old, ...change, id });
+  });
+}
+
 /** Deletes a party added in the app or a supplier; false when there is no such party. */
 export async function deleteParty(id: string): Promise<boolean> {
   return saving(() => removeLocalParty(base.parties, id));
@@ -678,11 +688,107 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
         productId: l.productId,
         qty: -Math.abs(l.qty),
         kind: "sale",
-        ref: sale.billNo ? `Sale Bill #${sale.billNo}` : `Sale Request (${partyName(sale.partyId) || "Customer"})`,
+        ref: saleRef(sale),
+        saleId: sale.id,
       }));
       saveLocalStockMovements(movements);
     }
 
+    return sale;
+  });
+}
+
+/** How a sale's stock movements are named: its bill no., or a request for the party while it waits for approval. */
+const saleRef = (sale: Pick<Sale, "billNo" | "partyId">) => (sale.billNo ? `Sale Bill #${sale.billNo}` : `Sale Request (${partyName(sale.partyId) || "Customer"})`);
+
+/**
+ * The stock movements a sale made, one per item line: tagged with its id, or (older sales) the sale movement at its
+ * godown with the same item, quantity and bill or request name. Lines with none found are left out.
+ */
+function saleMovements(movements: StockMovement[], sale: Sale): StockMovement[] {
+  const tagged = movements.filter((m) => m.saleId === sale.id);
+  if (tagged.length) return tagged;
+  const refs = [`Sale Bill #${sale.billNo}`, `Sale Request (${partyName(sale.partyId) || "Customer"})`];
+  const taken = new Set<StockMovement>();
+  for (const l of sale.lines) {
+    const m = movements.find(
+      (x) => !taken.has(x) && !x.saleId && x.kind === "sale" && x.godownId === sale.godownId && x.productId === l.productId && x.qty === -Math.abs(l.qty) && refs.includes(x.ref),
+    );
+    if (m) taken.add(m);
+  }
+  return [...taken];
+}
+
+export type UpdateSaleInput = Pick<
+  Sale,
+  "firmId" | "partyId" | "billDate" | "godownId" | "transportMode" | "transportCharge" | "otherCharge" | "discountAmount" | "destination" | "remarks" | "lines"
+> & { billNo?: number };
+
+/**
+ * Changes a saved bill or a sale waiting for approval: party, date, godown, items, rates and charges (and the bill no.
+ * of a saved bill, if no other bill has it). The godown stock is redone: what the old sale took goes back, the new
+ * items go out. A cancelled sale can't be changed.
+ */
+export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sale> {
+  return saving(() => {
+    const old = localSales().find((s) => s.id === id);
+    if (!old || deletedSales().includes(id)) throw new Error("This sale is no longer there. Reload the page.");
+    if (old.status === "cancelled") throw new Error("A cancelled bill can't be changed.");
+    let billNo = old.billNo;
+    if (old.status === "saved" && input.billNo && input.billNo !== old.billNo) {
+      const lorryNos = localLorries().flatMap((l) => l.sale?.bills ?? []).map((b) => b.billNo);
+      const used = localSales().some((s) => s.id !== id && s.billNo === input.billNo && !deletedSales().includes(s.id)) || lorryNos.includes(String(input.billNo));
+      if (used) throw new Error(`Bill #${input.billNo} is already used. Choose another number.`);
+      billNo = input.billNo;
+    }
+    const subtotal = input.lines.reduce((s, l) => s + l.qty * (l.rate || 0), 0);
+    const total = Math.max(0, subtotal - input.discountAmount + input.transportCharge + input.otherCharge);
+    const sale: Sale = {
+      ...old,
+      firmId: input.firmId,
+      partyId: input.partyId,
+      billDate: input.billDate,
+      godownId: input.godownId,
+      transportMode: input.transportMode,
+      transportCharge: input.transportCharge,
+      otherCharge: input.otherCharge,
+      discountAmount: input.discountAmount,
+      destination: input.destination,
+      remarks: input.remarks,
+      lines: input.lines,
+      id: old.id,
+      status: old.status,
+      billNo,
+      receivedDate: input.billDate,
+      subtotal,
+      total,
+      unloadingCharge: old.unloadingCharge ?? 0,
+    };
+    saveLocalSale(sale);
+
+    const stamp = Date.now();
+    updateLocalStockMovements((movements) => {
+      const before = old.godownId ? saleMovements(movements, old) : [];
+      const kept = movements.filter((m) => !before.includes(m));
+      movements.length = 0;
+      movements.push(...kept);
+      // Lines of an older sale whose movement wasn't found are counted back by hand.
+      if (old.godownId) {
+        const found = new Map<string, number>();
+        for (const m of before) found.set(m.productId, (found.get(m.productId) ?? 0) + Math.abs(m.qty));
+        old.lines.forEach((l, i) => {
+          const back = Math.abs(l.qty) - (found.get(l.productId) ?? 0);
+          found.set(l.productId, Math.max(0, (found.get(l.productId) ?? 0) - Math.abs(l.qty)));
+          if (back > 0)
+            movements.push({ id: `sm-edit-sale-back-${stamp}-${i}`, date: todayISO(), godownId: old.godownId!, productId: l.productId, qty: back, kind: "transfer", ref: `Edited ${saleRef(old)}` });
+        });
+      }
+      if (sale.godownId) {
+        sale.lines.forEach((l, i) =>
+          movements.push({ id: `sm-sale-${stamp}-${i}`, date: sale.billDate, godownId: sale.godownId!, productId: l.productId, qty: -Math.abs(l.qty), kind: "sale", ref: saleRef(sale), saleId: sale.id }),
+        );
+      }
+    });
     return sale;
   });
 }
@@ -715,12 +821,11 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
 
     saveLocalSale(updatedSale);
 
-    // Update stock movement ref to reference the approved bill
+    // This sale's stock movements now name the approved bill.
     updateLocalStockMovements((movements) => {
-      for (const m of movements) {
-        if (m.kind === "sale" && m.ref?.includes("Sale Request") && m.godownId === sale.godownId) {
-          m.ref = `Sale Bill #${input.billNo}`;
-        }
+      for (const m of saleMovements(movements, sale)) {
+        m.ref = `Sale Bill #${input.billNo}`;
+        m.saleId = sale.id;
       }
     });
 
@@ -790,16 +895,14 @@ export async function deleteSale(id: string): Promise<boolean> {
     // Restore stock if it was deducted from a godown
     if (sale.godownId && sale.lines?.length) {
       updateLocalStockMovements((movements) => {
-        const billRef = sale.billNo ? `Sale Bill #${sale.billNo}` : null;
+        // A cancelled sale already had its stock counted back when it was cancelled.
+        const own = sale.status === "cancelled" ? [] : saleMovements(movements, sale);
         let removed = false;
-        if (billRef) {
-          const before = movements.length;
-          const filtered = movements.filter((m) => m.ref !== billRef);
-          if (filtered.length < before) {
-            movements.length = 0;
-            movements.push(...filtered);
-            removed = true;
-          }
+        if (own.length) {
+          const filtered = movements.filter((m) => !own.includes(m));
+          movements.length = 0;
+          movements.push(...filtered);
+          removed = true;
         }
         if (!removed && sale.status !== "cancelled") {
           sale.lines.forEach((l, i) => {
@@ -983,6 +1086,69 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
   });
 }
 
+/** A stock movement made by purchase receipt `no` ("Purchase Receipt #12 (INV-1)"), not #120. */
+const isPurchaseRef = (ref: string | undefined, no: number) => ref === `Purchase Receipt #${no}` || Boolean(ref?.startsWith(`Purchase Receipt #${no} `));
+
+/**
+ * Changes a godown purchase: everything on the form, keeping its receipt no. Its stock is redone: the old receipt's
+ * inward movements are taken out (or counted back when they can't be found) and the new items come in.
+ */
+export async function updatePurchase(id: string, input: AddPurchaseInput): Promise<Purchase> {
+  return saving(() => {
+    const old = localPurchases().find((p) => p.id === id);
+    if (!old) throw new Error("This purchase is no longer there. Reload the page.");
+    const totalQty = input.lines.reduce((s, l) => s + (l.qty || 0), 0);
+    const avgRate = totalQty > 0 ? Math.round(input.total / totalQty) : 0;
+    const lines = input.lines.map((l) => ({ productId: l.productId, qty: l.qty, rate: l.rate ?? avgRate }));
+    const { damaged: _oldDamaged, ...rest } = old;
+    void _oldDamaged;
+    const purchase: Purchase = {
+      ...rest,
+      firmId: input.firmId,
+      companyId: input.companyId,
+      invoiceNo: input.invoiceNo,
+      invoiceDate: input.invoiceDate,
+      receivedDate: input.receivedDate,
+      lorryNo: input.lorryNo,
+      driverMobile: input.driverMobile,
+      godownId: input.godownId,
+      lines,
+      total: input.total,
+      ...(input.damaged?.length ? { damaged: input.damaged } : {}),
+    };
+    saveLocalPurchase(purchase);
+
+    if (!old.onLorry) {
+      const stamp = Date.now();
+      updateLocalStockMovements((movements) => {
+        const kept = movements.filter((m) => !(m.kind === "inward" && isPurchaseRef(m.ref, old.purchaseNo)));
+        const found = kept.length < movements.length;
+        movements.length = 0;
+        movements.push(...kept);
+        if (!found && old.godownId) {
+          old.lines.forEach((l, i) =>
+            movements.push({ id: `sm-edit-pur-back-${stamp}-${i}`, date: todayISO(), godownId: old.godownId, productId: l.productId, qty: -Math.abs(l.qty), kind: "transfer", ref: `Edited Purchase Receipt #${old.purchaseNo}` }),
+          );
+        }
+        if (purchase.godownId) {
+          lines.forEach((l, i) =>
+            movements.push({
+              id: `sm-pur-${stamp}-${i}`,
+              date: purchase.receivedDate || purchase.invoiceDate,
+              godownId: purchase.godownId,
+              productId: l.productId,
+              qty: Math.abs(l.qty),
+              kind: "inward",
+              ref: `Purchase Receipt #${old.purchaseNo} (${purchase.invoiceNo})`,
+            }),
+          );
+        }
+      });
+    }
+    return purchase;
+  });
+}
+
 /** The next purchase receipt number in our internal inward sequence (independent from sales bills). */
 export async function getNextPurchaseReceiptNo(): Promise<number> {
   await live();
@@ -1021,9 +1187,8 @@ export async function deletePurchase(id: string): Promise<boolean> {
     // Remove inward stock movements or deduct from stock
     if (purchase.godownId && purchase.lines?.length) {
       updateLocalStockMovements((movements) => {
-        const purRef = `Purchase Receipt #${purchase.purchaseNo}`;
         const before = movements.length;
-        const filtered = movements.filter((m) => !m.ref?.startsWith(purRef));
+        const filtered = movements.filter((m) => !(m.kind === "inward" && isPurchaseRef(m.ref, purchase.purchaseNo)));
         if (filtered.length < before) {
           movements.length = 0;
           movements.push(...filtered);
@@ -1063,6 +1228,26 @@ export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Prom
     const receipt: Receipt = { ...input, id, receiptNo };
     saveLocalReceipt(receipt);
     return receipt;
+  });
+}
+
+/** Changes a receipt; it keeps its id and receipt no. */
+export async function updateReceipt(id: string, input: Omit<Receipt, "id" | "receiptNo">): Promise<Receipt> {
+  return saving(() => {
+    const old = localReceipts().find((r) => r.id === id);
+    if (!old) throw new Error("This receipt is no longer there. Reload the page.");
+    const { partyId, date, amount, mode, reference, collectedBy, remarks } = input;
+    return saveLocalReceipt({ id, receiptNo: old.receiptNo, partyId, date, amount, mode, reference, collectedBy, remarks });
+  });
+}
+
+/** Changes a payment; it keeps its id and payment no. */
+export async function updatePayment(id: string, input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
+  return saving(() => {
+    const old = localPayments().find((p) => p.id === id);
+    if (!old) throw new Error("This payment is no longer there. Reload the page.");
+    const { partyId, date, amount, mode, reference, remarks } = input;
+    return saveLocalPayment({ id, paymentNo: old.paymentNo, partyId, date, amount, mode, reference, remarks });
   });
 }
 
@@ -1366,6 +1551,16 @@ export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Prom
     const expense: Expense = { ...input, id, expenseNo };
     saveLocalExpense(expense);
     return expense;
+  });
+}
+
+/** Changes an expense; it keeps its id and number. */
+export async function updateExpense(id: string, input: Omit<Expense, "id" | "expenseNo">): Promise<Expense> {
+  return saving(() => {
+    const old = localExpenses().find((e) => e.id === id);
+    if (!old) throw new Error("This expense is no longer there. Reload the page.");
+    const { date, head, amount, paidFrom, paidBy, tag, description, hasPhoto } = input;
+    return saveLocalExpense({ id, expenseNo: old.expenseNo, date, head, amount, paidFrom, paidBy, tag, description, hasPhoto });
   });
 }
 
@@ -1735,6 +1930,17 @@ export async function addOrder(input: Omit<Order, "id" | "orderNo">): Promise<Or
   });
 }
 
+/** Changes an order's details; it keeps its id, number and status (and what has been sent against it). */
+export async function updateOrder(id: string, input: Omit<Order, "id" | "orderNo" | "status">): Promise<Order> {
+  return saving(() => {
+    const old = localOrders().find((o) => o.id === id);
+    if (!old) throw new Error("This order is no longer there. Reload the page.");
+    // Only the form's fields change; its number, date, who took it, its bills and status stay.
+    const { partyId, source, deliverBy, destination, godownId, lines, remarks } = input;
+    return saveLocalOrder({ ...old, partyId, source, deliverBy, destination, godownId, lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })), remarks });
+  });
+}
+
 export async function updateOrderStatus(id: string, status: OrderStatus): Promise<Order> {
   return saving(() => {
     const all = localOrders();
@@ -1842,6 +2048,21 @@ export async function deleteLorry(id: string): Promise<boolean> {
 }
 
 /** Saves an update to a lorry entered in the app (its sale so far, tick boxes, and whether it is sold out); false when it isn't one. */
+/**
+ * Changes a lorry purchase (firm, company, invoice, truck, driver, items, invoice value, damaged bags). What has been
+ * sold from it, its tick boxes and whether it is sold out stay as they were.
+ */
+export async function updateLorryPurchase(id: string, change: Omit<Lorry, "id" | "original" | "sale" | "sold" | "invoicePaperKept" | "unloadingCharges">): Promise<boolean> {
+  return saving(() => {
+    const lorry = localLorries().find((l) => l.id === id);
+    if (!lorry) return false;
+    const { damaged: _oldDamaged, ...rest } = lorry;
+    void _oldDamaged;
+    saveLocalLorry({ ...rest, ...change, sale: lorry.sale, sold: lorry.sold, invoicePaperKept: lorry.invoicePaperKept, unloadingCharges: lorry.unloadingCharges });
+    return true;
+  });
+}
+
 export async function updateLorry(id: string, patch: Pick<Lorry, "sale" | "sold" | "invoicePaperKept" | "unloadingCharges">): Promise<boolean> {
   return saving(() => {
     const lorry = localLorries().find((l) => l.id === id);

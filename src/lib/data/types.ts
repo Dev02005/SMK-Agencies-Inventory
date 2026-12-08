@@ -212,6 +212,8 @@ export type StockMovement = {
   /** "inward": stock that came in on a purchase. */
   kind: "opening" | "inward" | "sale" | "transfer" | "suspense";
   ref: string;
+  /** The sale that took this stock out (sales saved since bill editing came in). */
+  saleId?: string;
 };
 
 export type Ageing = { "0-7": number; "8-30": number; "31-60": number; "61-90": number; "90+": number };

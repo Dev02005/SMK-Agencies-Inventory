@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { OwnerOnly } from "@/components/auth/owner-only";
-import { LorryCost, LorryItems, LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
-import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
@@ -11,13 +9,12 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getLorries, getProducts } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR } from "@/lib/format";
-import { lorryState, lorryStateChip } from "@/lib/lorries";
+import { lorryPapersMissing, lorryState, lorryStateChip } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
 import { describeDamaged } from "@/lib/damaged-bags";
 import { describeQuantities } from "@/lib/quantities";
-import { ConfirmDelete } from "@/components/ui/confirm-delete";
-import { removeLorry } from "./actions";
 import { DeviceLorryImport } from "./device-lorry-import";
+import { LorryTable } from "./lorry-table";
 
 export const metadata: Metadata = { title: "Lorry purchases" };
 
@@ -51,8 +48,17 @@ export default function LorryPurchasesPage({ searchParams }: PageProps<"/purchas
 
 async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/lorries">["searchParams"] }) {
   const [all, products, dates, firms, params] = await Promise.all([getLorries(), getProducts(), pageDateFilter(searchParams), getFirms(), searchParams]);
-  const lorries = all
-    .filter((l) => inDateFilter(l.invoiceDate, dates) && (params.damaged !== "yes" || Boolean(l.damaged?.length)))
+  const companies = [...new Set(all.map((l) => l.companyName))].sort((a, b) => a.localeCompare(b));
+  const dated = all.filter((l) => inDateFilter(l.invoiceDate, dates));
+  const count = (state: "selling" | "sold") => dated.filter((l) => lorryState(l) === state).length;
+  const lorries = dated
+    .filter(
+      (l) =>
+        (params.status !== "selling" && params.status !== "sold" ? true : lorryState(l) === params.status) &&
+        (typeof params.company !== "string" || !companies.includes(params.company) || l.companyName === params.company) &&
+        (params.papers !== "missing" || lorryPapersMissing(l).length > 0) &&
+        (params.damaged !== "yes" || Boolean(l.damaged?.length)),
+    )
     .sort((a, b) =>
       params.sort === "amount"
         ? (b.invoiceValue ?? 0) - (a.invoiceValue ?? 0)
@@ -61,11 +67,15 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   return (
     <div className="space-y-4">
+      {/* One Filter & sort button: dates, order, selling or sold out, company, missing papers and damaged bags. */}
       <DataTools
         title="Lorry purchases"
         result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
         urlFilters={[
           { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "amount", label: "Biggest amount" }] },
+          { param: "status", title: "Status", options: [{ value: "all", label: "All lorries" }, { value: "selling", label: `Selling (${count("selling")})` }, { value: "sold", label: `Sold out (${count("sold")})` }] },
+          ...(companies.length > 1 ? [{ param: "company", title: "Company", options: [{ value: "all", label: "All companies" }, ...companies.map((c) => ({ value: c, label: c }))] }] : []),
+          { param: "papers", title: "Invoice papers", options: [{ value: "any", label: "Any" }, { value: "missing", label: "Invoice no., value or items missing" }] },
           { param: "damaged", title: "Damaged bags", options: [{ value: "any", label: "Any" }, { value: "yes", label: "With damaged bags" }] },
         ]}
       />
@@ -89,20 +99,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
           lorryStateChip[lorryState(l)].label,
         ])}
       />
-      {lorries.length === 0 && <SectionCard>{dates.kind === "all" ? "No lorry purchases yet." : "No lorry purchases for these dates."}</SectionCard>}
-      {lorries.map((l) => (
-        <SectionCard key={l.id} title={<LorryTitle lorry={l} />} action={<LorryStateChip lorry={l} />}>
-          <LorryMeta lorry={l} firmName={firmName(l.firmId)} />
-          <LorryItems lorry={l} products={products} />
-          <LorryCost lorry={l} />
-          <p className="mt-3 flex flex-wrap gap-3 text-[13px]">
-            <Link href={`/sales/lorries/${l.id}`} className="text-link hover:underline">
-              {l.sold ? "Lorry sale ›" : "Update the sale ›"}
-            </Link>
-          </p>
-          <ConfirmDelete what={`lorry ${l.lorryNo}`} onDelete={removeLorry.bind(null, l.id)} className="mt-3" />
-        </SectionCard>
-      ))}
+      <LorryTable lorries={lorries} products={products} firms={firms} empty={all.length === 0 ? "No lorry purchases yet." : "No lorry purchases for these filters."} />
     </div>
   );
 }

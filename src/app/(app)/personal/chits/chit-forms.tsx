@@ -62,7 +62,7 @@ export function AddChit({ today }: { today: string }) {
         paidBefore: paidBefore.trim() ? num(paidBefore) : null,
       });
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       toast(`${organiser.trim()} chit added`);
@@ -185,7 +185,7 @@ export function RecordInstalment({ id, month, months, instalment, today }: { id:
         startTransition(async () => {
           const result = await recordInstalment(id, { date, amount: num(amount) });
           if (!result.ok) {
-            toast(result.problem);
+            toast(result.problem, "error");
             return;
           }
           toast(`Instalment ${month} of ${months} recorded: ${formatINR(num(amount))}`);
@@ -246,7 +246,7 @@ export function RecordLifted({ id, months, paidMonths, today }: { id: string; mo
         startTransition(async () => {
           const result = await recordLifted(id, { month: monthNo, amount: num(amount), date });
           if (!result.ok) {
-            toast(result.problem);
+            toast(result.problem, "error");
             return;
           }
           toast(`Lifted in month ${monthNo}: ${formatINR(num(amount))}`);

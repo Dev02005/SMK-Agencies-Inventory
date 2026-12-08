@@ -10,25 +10,29 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
-import { createParty } from "../actions";
+import type { Party } from "@/lib/data/types";
+import { createParty, editParty } from "../actions";
 
 type Kind = BuyerKind | "company" | "lorry_owner";
 
-export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) {
+/** New party, or (with `initial`) a party's details changed; a supplier keeps its kind. */
+export function PartyForm({ staff, initial }: { staff: { id: string; name: string }[]; initial?: Party }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
-  const [kind, setKind] = useState<Kind>("customer");
-  const [name, setName] = useState("");
-  const [place, setPlace] = useState("");
-  const [mobile, setMobile] = useState("");
-  const [email, setEmail] = useState("");
-  const [gstin, setGstin] = useState("");
-  const [creditLimit, setCreditLimit] = useState("");
-  const [opening, setOpening] = useState("");
-  const [openingSide, setOpeningSide] = useState<"dr" | "cr">("dr");
-  const [assignedTo, setAssignedTo] = useState("");
+  const [kind, setKind] = useState<Kind>((initial?.kind as Kind | undefined) ?? "customer");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [place, setPlace] = useState(initial?.place ?? "");
+  const [mobile, setMobile] = useState(initial?.mobile ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [gstin, setGstin] = useState(initial?.gstin ?? "");
+  const [creditLimit, setCreditLimit] = useState(initial?.creditLimit != null ? String(initial.creditLimit) : "");
+  const [opening, setOpening] = useState(initial?.openingBalance ? String(Math.abs(initial.openingBalance)) : "");
+  const [openingSide, setOpeningSide] = useState<"dr" | "cr">((initial?.openingBalance ?? 0) < 0 ? "cr" : "dr");
+  const [assignedTo, setAssignedTo] = useState(initial?.assignedTo ?? "");
+  // A supplier stays a supplier.
+  const kindFixed = initial?.kind === "company" || initial?.kind === "lorry_owner";
   const [remarks, setRemarks] = useState("");
 
   const sellsToThem = isBuyer(kind);
@@ -44,7 +48,7 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
     if (missing || pending) return;
     const amount = parseFloat(opening) || 0;
     startTransition(async () => {
-      const result = await createParty({
+      const input = {
         kind,
         name,
         place,
@@ -54,12 +58,14 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
         creditLimit: sellsToThem ? parseFloat(creditLimit) || 0 : null,
         openingBalance: openingSide === "dr" ? amount : -amount,
         assignedTo,
-      });
+      };
+      const result = initial ? await editParty(initial.id, input) : await createParty(input);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
-      toast(`${name.trim()} added`);
+      toast(initial ? `${name.trim()} updated` : `${name.trim()} added`);
+      router.refresh();
       router.push(`/parties/${result.id}`);
     });
   }
@@ -73,7 +79,7 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
       }}
     >
       <section className="surface space-y-4 p-5">
-        <FilterChips
+        {!kindFixed && <FilterChips
           label="Party type"
           value={kind}
           onChange={setKind}
@@ -84,7 +90,7 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
             { value: "builder", label: "Builder" },
             { value: "company", label: "Supplier" },
           ]}
-        />
+        />}
         <Field label="Party name" htmlFor={`${id}-name`}>
           <input id={`${id}-name`} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
@@ -156,7 +162,7 @@ export function PartyForm({ staff }: { staff: { id: string; name: string }[] }) 
         </Field>
       </section>
 
-      <SubmitBar label={pending ? "Saving…" : "Save party"} disabled={Boolean(missing) || pending} hint={missing} onSubmit={save} />
+      <SubmitBar label={pending ? "Saving…" : initial ? "Save changes" : "Save party"} disabled={Boolean(missing) || pending} hint={missing} onSubmit={save} />
     </form>
   );
 }

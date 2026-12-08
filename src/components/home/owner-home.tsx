@@ -5,10 +5,11 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { Chip } from "@/components/ui/chip";
 import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
-import { getActivity, getCurrentUser, getDashboard, getFirm, getLorries, getNow, getProducts, getToday } from "@/lib/data";
+import { getActivity, getCurrentUser, getDashboard, getFirm, getLorries, getNow, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
 import { ActiveLorries } from "./active-lorries";
 import { BusinessAnalytics } from "./business-analytics";
+import { SuspenseLoads } from "./suspense-loads";
 
 /** Owner and office: what needs doing, then the figures and everything that happened on the dates picked. */
 export function OwnerHome() {
@@ -49,8 +50,8 @@ export async function TodayLine() {
 }
 
 async function Dashboard() {
-  // Lorries are the owner's alone; getLorries gives nobody else any.
-  const [d, activity, lorries, products, user] = await Promise.all([getDashboard(), getActivity(), getLorries(), getProducts(), getCurrentUser()]);
+  // Lorries and suspense loads are the owner's alone; nobody else gets any.
+  const [d, activity, lorries, products, user, loads] = await Promise.all([getDashboard(), getActivity(), getLorries(), getProducts(), getCurrentUser(), getVehicleLoads()]);
   const cashWithStaff = d.cashWithStaff.reduce((s, p) => s + p.amount, 0);
 
   return (
@@ -67,6 +68,7 @@ async function Dashboard() {
       </section>
 
       {user.role === "owner" && <ActiveLorries lorries={lorries} products={products} />}
+      {user.role === "owner" && <SuspenseLoads loads={loads} />}
 
       <BusinessAnalytics activity={activity} />
     </div>

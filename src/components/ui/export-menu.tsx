@@ -115,7 +115,7 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
       toast(`${made.file.name} downloaded`);
     } catch {
       setMenu(null);
-      toast("Could not make the file. Try again.");
+      toast("Could not make the file. Try again.", "error");
     } finally {
       setBusy(false);
     }
@@ -138,7 +138,7 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
       if (made) await share(made);
     } catch {
       setMenu(null);
-      toast("Could not make the file. Try again.");
+      toast("Could not make the file. Try again.", "error");
     } finally {
       setBusy(false);
     }

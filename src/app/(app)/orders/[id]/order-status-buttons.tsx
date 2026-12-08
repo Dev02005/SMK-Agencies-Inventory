@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { useToast } from "@/components/ui/toast";
 import { updateOrderStatusAction } from "../actions";
 
@@ -16,7 +17,7 @@ export function ConfirmOrderButton({ orderId }: { orderId: string }) {
     const result = await updateOrderStatusAction(orderId, "confirmed");
     setLoading(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to confirm order");
+      toast(result.error ?? "Failed to confirm order", "error");
       return;
     }
     toast("Order confirmed and godown notified to set stock aside");
@@ -34,14 +35,14 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
   const router = useRouter();
   const toast = useToast();
   const [loading, setLoading] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   async function handleCancel() {
-    if (!confirm("Are you sure you want to cancel this order?")) return;
     setLoading(true);
     const result = await updateOrderStatusAction(orderId, "cancelled");
     setLoading(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to cancel order");
+      toast(result.error ?? "Failed to cancel order", "error");
       return;
     }
     toast("Order cancelled");
@@ -49,13 +50,24 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
   }
 
   return (
-    <Button
-      variant="plain"
-      className="mt-3 text-danger hover:bg-danger-soft/30 hover:underline"
-      disabled={loading}
-      onClick={handleCancel}
-    >
-      {loading ? "Cancelling…" : "Cancel order"}
-    </Button>
+    <>
+      <Button
+        variant="plain"
+        className="mt-3 text-danger hover:bg-danger-soft/30 hover:underline"
+        disabled={loading}
+        onClick={() => setAsking(true)}
+      >
+        {loading ? "Cancelling…" : "Cancel order"}
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        title="Cancel this order?"
+        text="The godown stops keeping its stock aside."
+        keepLabel="Keep order"
+        confirmLabel="Cancel order"
+        onConfirm={handleCancel}
+        onClose={() => setAsking(false)}
+      />
+    </>
   );
 }

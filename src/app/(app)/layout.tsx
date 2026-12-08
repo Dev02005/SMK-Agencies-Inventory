@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { MidnightSignOut, SignedInSync } from "@/components/shell/midnight-sign-out";
+import { UnsavedGuard } from "@/components/shell/unsaved-guard";
 import { requireSession } from "@/lib/auth";
 import { getAppName, getCurrentUser, getShellProfiles } from "@/lib/data";
 import { getMyNotifications } from "@/lib/notifications";
@@ -23,6 +24,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <AppShell people={getShellProfiles()} firmName={app.name} notices={getMyNotifications()}>
         {children}
       </AppShell>
+      <UnsavedGuard />
       <Suspense>
         <SessionCheck />
       </Suspense>

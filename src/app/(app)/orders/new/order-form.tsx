@@ -10,29 +10,32 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
-import type { Party, Product } from "@/lib/data/types";
+import type { Order, Party, Product } from "@/lib/data/types";
 import { partyOptions } from "@/lib/party-options";
-import { createOrderAction } from "../actions";
+import { createOrderAction, updateOrderAction } from "../actions";
 
 export function OrderForm({
   parties,
   products,
   godowns,
   today,
+  initial,
 }: {
   parties: Pick<Party, "id" | "name" | "place" | "kind">[];
   products: Product[];
   /** Where it can be loaded from; that godown's in-charges see the order. */
   godowns: { id: string; name: string; own?: boolean; productIds?: string[]; linkAllProducts?: boolean }[];
   today: string;
+  /** Editing a saved order: the form starts with it and saves the changes (number, status and bills stay). */
+  initial?: Order;
 }) {
   const id = useId();
   const toast = useToast();
-  const [partyId, setPartyId] = useState("");
-  const [source, setSource] = useState<"staff" | "phone" | "sub_dealer">("phone");
-  const [deliverBy, setDeliverBy] = useState(today);
-  const [destination, setDestination] = useState("");
-  const [godownId, setGodownId] = useState(godowns.length === 1 ? godowns[0].id : "");
+  const [partyId, setPartyId] = useState(initial?.partyId ?? "");
+  const [source, setSource] = useState<"staff" | "phone" | "sub_dealer">(initial?.source ?? "phone");
+  const [deliverBy, setDeliverBy] = useState(initial ? (initial.deliverBy ?? "") : today);
+  const [destination, setDestination] = useState(initial?.destination ?? "");
+  const [godownId, setGodownId] = useState(initial?.godownId ?? (godowns.length === 1 ? godowns[0].id : ""));
 
   const selectedGodown = godowns.find((g) => g.id === godownId);
   const allowedProducts = useMemo(() => {
@@ -50,8 +53,8 @@ export function OrderForm({
   }, [selectedGodown, products]);
 
   // No item picked for you: "Add item" asks the category, brand and item.
-  const [lines, setLines] = useState<ItemLine[]>([]);
-  const [remarks, setRemarks] = useState("");
+  const [lines, setLines] = useState<ItemLine[]>(() => (initial?.lines ?? []).map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: "" })));
+  const [remarks, setRemarks] = useState(initial?.remarks ?? "");
 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -68,6 +71,29 @@ export function OrderForm({
     if (missing || saving) return;
     setSaving(true);
     const validLines = filledLines(lines).map((l) => ({ productId: l.productId, qty: toNumber(l.qty) }));
+    if (initial) {
+      const result = await updateOrderAction(initial.id, {
+        partyId,
+        date: initial.date,
+        source,
+        takenBy: initial.takenBy,
+        deliverBy: deliverBy || undefined,
+        destination: destination || undefined,
+        godownId: godownId || undefined,
+        lines: validLines,
+        saleIds: initial.saleIds,
+        remarks: remarks || undefined,
+      });
+      setSaving(false);
+      if (!result.ok) {
+        toast(result.error, "error");
+        return;
+      }
+      toast(`Order #${result.order.orderNo} updated`);
+      router.push(`/orders/${initial.id}`);
+      router.refresh();
+      return;
+    }
     const result = await createOrderAction({
       partyId,
       date: today,
@@ -83,7 +109,7 @@ export function OrderForm({
     });
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to save order");
+      toast(result.error ?? "Failed to save order", "error");
       return;
     }
     toast(`Order #${result.order.orderNo} saved successfully`);
@@ -146,7 +172,7 @@ export function OrderForm({
         </Field>
       </section>
 
-      <SubmitBar label="Save order" disabled={Boolean(missing)} hint={missing} onSubmit={save} />
+      <SubmitBar label={initial ? "Save changes" : "Save order"} disabled={Boolean(missing)} hint={missing} onSubmit={save} />
     </form>
   );
 }

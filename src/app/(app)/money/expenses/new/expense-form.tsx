@@ -10,10 +10,10 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
-import type { ExpenseHead } from "@/lib/data/types";
+import type { Expense, ExpenseHead } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
 import { expenseHeadLabels } from "@/lib/labels";
-import { createExpenseAction } from "../../actions";
+import { createExpenseAction, updateExpenseAction } from "../../actions";
 
 type TagKind = "none" | "vehicle" | "employee" | "godown";
 
@@ -22,20 +22,27 @@ export function ExpenseForm({
   today,
   paidFrom,
   tags,
+  initial,
 }: {
   today: string;
   paidFrom: { value: string; label: string }[];
   tags: Record<Exclude<TagKind, "none">, string[]>;
+  /** Editing a saved expense: the form starts with it and saves the changes (it keeps its number). */
+  initial?: Expense;
 }) {
   const id = useId();
   const toast = useToast();
-  const [head, setHead] = useState<ExpenseHead | null>(null);
-  const [amount, setAmount] = useState("");
-  const [date, setDate] = useState(today);
-  const [from, setFrom] = useState(paidFrom[0]?.value ?? "");
-  const [tagKind, setTagKind] = useState<TagKind>("none");
-  const [tag, setTag] = useState("");
-  const [description, setDescription] = useState("");
+  const [head, setHead] = useState<ExpenseHead | null>(initial?.head ?? null);
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  const [date, setDate] = useState(initial?.date ?? today);
+  // "cash:<holder>" for someone's cash in hand, else the bank account's id.
+  const [from, setFrom] = useState(() => {
+    const saved = initial ? (initial.paidFrom === "cash" ? `cash:${initial.paidBy ?? ""}` : initial.paidFrom) : "";
+    return paidFrom.some((o) => o.value === saved) ? saved : (paidFrom[0]?.value ?? "");
+  });
+  const [tagKind, setTagKind] = useState<TagKind>(initial?.tag?.kind ?? "none");
+  const [tag, setTag] = useState(initial?.tag?.label ?? "");
+  const [description, setDescription] = useState(initial?.description ?? "");
   const [photo, setPhoto] = useState<string | null>(null);
 
   const router = useRouter();
@@ -47,22 +54,26 @@ export function ExpenseForm({
   async function save() {
     if (missing || saving) return;
     setSaving(true);
-    const result = await createExpenseAction({
+    const fromCash = from.startsWith("cash:");
+    const input = {
       date,
       head: head!,
       amount: value,
-      paidFrom: from.startsWith("bank:") ? from.replace("bank:", "") : "cash",
+      paidFrom: fromCash ? "cash" : from,
+      paidBy: fromCash && from.slice(5) ? (from.slice(5) as Expense["paidBy"]) : undefined,
       description: description.trim(),
       tag: tagKind !== "none" && tag ? { kind: tagKind, label: tag } : undefined,
-      hasPhoto: Boolean(photo),
-    });
+      hasPhoto: Boolean(photo) || Boolean(initial?.hasPhoto),
+    };
+    const result = initial ? await updateExpenseAction(initial.id, input) : await createExpenseAction(input);
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to save expense");
+      toast(result.error ?? "Failed to save expense", "error");
       return;
     }
-    toast("Expense recorded successfully");
+    toast(initial ? "Expense updated" : "Expense recorded successfully");
     router.push("/money/expenses");
+    router.refresh();
   }
 
   return (
@@ -148,7 +159,7 @@ export function ExpenseForm({
         </label>
       </section>
 
-      <SubmitBar label="Save expense" disabled={Boolean(missing)} hint={missing} summary={{ label: "Amount", value: formatINR(value) }} onSubmit={save} />
+      <SubmitBar label={initial ? "Save changes" : "Save expense"} disabled={Boolean(missing)} hint={missing} summary={{ label: "Amount", value: formatINR(value) }} onSubmit={save} />
     </form>
   );
 }

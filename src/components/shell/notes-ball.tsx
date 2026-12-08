@@ -14,6 +14,8 @@ import type { QuickNote } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
 import { formatNumber } from "@/lib/format";
 import { quickAddItems, toneClasses, type Tone } from "@/lib/sections";
+import { DatePicker } from "@/components/ui/date-picker";
+import { TimeSelect } from "@/components/ui/time-select";
 
 const SIZE = 52;
 const KEY = "ska-notes-ball";
@@ -334,7 +336,7 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
     startTransition(async () => {
       const result = await saveQuickNote(text, when);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       onNotes([result.note, ...(notes ?? [])]);
@@ -380,14 +382,22 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
         <div className="mt-2 rounded-2xl bg-accent-soft/60 p-3">
           <div className="flex items-center gap-2">
             <BellRing size={16} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
-            <input
-              type="datetime-local"
-              aria-label="Remind me at"
-              className={cn(inputClass, "h-10 flex-1 bg-card text-[15px]")}
-              value={remindAt}
-              min={toLocalInput(new Date())}
-              onChange={(e) => setRemindAt(e.target.value)}
-            />
+            {/* The app's calendar and time list, not the browser's date-time box. remindAt is "YYYY-MM-DDTHH:mm". */}
+            <div className="grid flex-1 grid-cols-[1.3fr_1fr] gap-2">
+              <DatePicker
+                label="Remind me on"
+                aria-label="Remind me on"
+                className="bg-card"
+                value={remindAt.slice(0, 10)}
+                min={toLocalInput(new Date()).slice(0, 10)}
+                onChange={(day) => day && setRemindAt(`${day}T${remindAt.slice(11, 16) || "09:00"}`)}
+              />
+              <TimeSelect
+                label="Remind me at"
+                value={remindAt.slice(11, 16)}
+                onChange={(time) => setRemindAt(`${remindAt.slice(0, 10) || toLocalInput(new Date()).slice(0, 10)}T${time}`)}
+              />
+            </div>
             <button type="button" aria-label="No reminder" onClick={() => setRemind(false)} className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-card">
               <X size={15} strokeWidth={2} aria-hidden />
             </button>

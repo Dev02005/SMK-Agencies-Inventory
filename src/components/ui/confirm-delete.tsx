@@ -85,7 +85,7 @@ export function ConfirmDelete({
             startTransition(async () => {
               const result = await onDelete();
               if (!result.ok) {
-                toast(result.problem);
+                toast(result.problem, "error");
                 setAsking(false);
                 return;
               }

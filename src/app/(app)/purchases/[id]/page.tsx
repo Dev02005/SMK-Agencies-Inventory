@@ -1,11 +1,12 @@
-import { Package, Truck } from "lucide-react";
+import { Package, Pencil, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getFirms, getGodowns, getProducts, getPurchase } from "@/lib/data";
+import { getCurrentUser, getFirms, getGodowns, getProducts, getPurchase } from "@/lib/data";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { describeDamaged } from "@/lib/damaged-bags";
 import { lineQty } from "@/lib/quantities";
@@ -29,7 +30,8 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
   const { id } = await params;
   const purchase = await getPurchase(id);
   if (!purchase) notFound();
-  const [products, godowns, firms] = await Promise.all([getProducts(), getGodowns(), getFirms()]);
+  const [products, godowns, firms, user] = await Promise.all([getProducts(), getGodowns(), getFirms(), getCurrentUser()]);
+  const canEdit = user.role === "owner" || user.role === "office";
   const firm = firms.find((f) => f.id === purchase.firmId) ?? firms.find((f) => f.primary);
 
   return (
@@ -46,6 +48,11 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
         }
         actions={
           <div className="flex items-center gap-2">
+            {canEdit && (
+              <ButtonLink href={`/purchases/${purchase.id}/edit`} variant="secondary" icon={Pencil}>
+                Edit
+              </ButtonLink>
+            )}
             <DeletePurchaseButton
               purchaseId={purchase.id}
               what={`Purchase Receipt #${purchase.purchaseNo}`}

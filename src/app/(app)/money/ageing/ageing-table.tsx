@@ -77,7 +77,7 @@ export function AgeingTable({ rows }: { rows: Row[] }) {
           window.open(res.results[0].waLink, "_blank", "noopener,noreferrer");
         }
       } else {
-        toast("Failed to dispatch reminders.");
+        toast("Failed to dispatch reminders.", "error");
       }
     });
   }

@@ -418,7 +418,7 @@ export function NewSaleForm({
     });
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to save sale");
+      toast(result.error ?? "Failed to save sale", "error");
       return;
     }
 

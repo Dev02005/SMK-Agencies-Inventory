@@ -235,7 +235,7 @@ export function GodownManager({
                       onDelete={async () => {
                         const res = await deleteGodownAction(g.id);
                         if (!res.ok) {
-                          toast(res.error || "Cannot delete godown");
+                          toast(res.error || "Cannot delete godown", "error");
                           return { ok: false, problem: res.error || "Cannot delete godown" };
                         }
                         setGodowns((prev) => prev.filter((item) => item.id !== g.id));
@@ -270,7 +270,7 @@ export function GodownManager({
                 const isNew = editingGodown === "new";
                 const res = await saveGodownAction(isNew ? data : { ...data, id: editingGodown.id });
                 if (!res.ok || !res.godown) {
-                  toast(res.error || (isNew ? "Failed to add godown" : "Failed to update godown"));
+                  toast(res.error || (isNew ? "Failed to add godown" : "Failed to update godown"), "error");
                   return false;
                 }
                 const saved = res.godown;

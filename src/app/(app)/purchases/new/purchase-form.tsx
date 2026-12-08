@@ -10,12 +10,12 @@ import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
-import type { Godown, Product } from "@/lib/data/types";
+import type { Godown, Product, Purchase } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/format";
 import { mobileOf } from "@/lib/mobile";
 import { NewSupplier, type Supplier } from "./new-supplier";
-import { createPurchaseAction } from "../actions";
+import { createPurchaseAction, updatePurchaseAction } from "../actions";
 
 /** Purchase invoice from a company, for one of the owner's firms; saving also brings the stock into the chosen godown. */
 export function PurchaseForm({
@@ -25,6 +25,7 @@ export function PurchaseForm({
   godowns,
   nextPurchaseNo,
   today,
+  initial,
 }: {
   /** The owner's firms: the purchase is booked in the one picked first. */
   firms: FirmChoice[];
@@ -34,23 +35,25 @@ export function PurchaseForm({
   godowns: Godown[];
   nextPurchaseNo?: number;
   today: string;
+  /** Editing a saved purchase: the form starts with it, keeps its receipt no. and saves the changes. */
+  initial?: Purchase;
 }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [saving, setSaving] = useState(false);
   // With more than one firm nothing is picked, so the firm is always chosen on purpose.
-  const [firmId, setFirmId] = useState(firms.length === 1 ? firms[0].id : "");
+  const [firmId, setFirmId] = useState(initial?.firmId ?? (firms.length === 1 ? firms[0].id : ""));
   // Suppliers added here join the list straight away.
   const [companyList, setCompanyList] = useState<Supplier[]>(companies);
-  const [companyId, setCompanyId] = useState(companies[0]?.id ?? "");
+  const [companyId, setCompanyId] = useState(initial?.companyId ?? companies[0]?.id ?? "");
   // What was typed in the company search when "New supplier" was picked; null while that form is closed.
   const [newSupplier, setNewSupplier] = useState<string | null>(null);
-  const [invoiceNo, setInvoiceNo] = useState("");
-  const [invoiceDate, setInvoiceDate] = useState(today);
-  const [lorryNo, setLorryNo] = useState("");
-  const [driverMobile, setDriverMobile] = useState("");
-  const [godownId, setGodownId] = useState(godowns[0]?.id ?? "");
+  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? "");
+  const [invoiceDate, setInvoiceDate] = useState(initial?.invoiceDate ?? today);
+  const [lorryNo, setLorryNo] = useState(initial?.lorryNo ?? "");
+  const [driverMobile, setDriverMobile] = useState(initial?.driverMobile ?? "");
+  const [godownId, setGodownId] = useState(initial?.godownId ?? godowns[0]?.id ?? "");
   const offeredBy = (supplierId: string) => {
     const brands = companyList.find((c) => c.id === supplierId)?.brands;
     const theirs = brands?.length ? products.filter((p) => brands.includes(p.brand)) : [];
@@ -58,10 +61,12 @@ export function PurchaseForm({
   };
   const offered = offeredBy(companyId);
   // No item picked for you: "Add item" asks the category, brand and item.
-  const [lines, setLines] = useState<ItemLine[]>([]);
+  const [lines, setLines] = useState<ItemLine[]>(() => (initial?.lines ?? []).map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: "" })));
   // One total from the company's invoice instead of a rate per bag.
-  const [invoiceValue, setInvoiceValue] = useState("");
-  const [damaged, setDamaged] = useState<DamagedDraft>({});
+  const [invoiceValue, setInvoiceValue] = useState(initial ? String(initial.total) : "");
+  const [damaged, setDamaged] = useState<DamagedDraft>(() =>
+    Object.fromEntries((initial?.damaged ?? []).map((d) => [d.productId, { torn: d.torn ? String(d.torn) : "", clotted: d.clotted ? String(d.clotted) : "" }])),
+  );
   const total = toNumber(invoiceValue);
   const missing = !firmId
     ? "Choose which firm this purchase is for."
@@ -79,7 +84,7 @@ export function PurchaseForm({
     if (missing || saving) return;
     setSaving(true);
     const validLines = filledLines(lines);
-    const result = await createPurchaseAction({
+    const input = {
       firmId,
       companyId,
       invoiceNo: invoiceNo.trim(),
@@ -95,10 +100,17 @@ export function PurchaseForm({
       })),
       total,
       damaged: damagedFromDraft(damaged, lines),
-    });
+    };
+    const result = initial ? await updatePurchaseAction(initial.id, input) : await createPurchaseAction(input);
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to save purchase");
+      toast(result.error ?? "Failed to save purchase", "error");
+      return;
+    }
+    if (initial) {
+      toast(`Purchase Receipt #${result.purchase.purchaseNo} updated`);
+      router.push(`/purchases/${initial.id}`);
+      router.refresh();
       return;
     }
     toast(`Purchase Receipt #${result.purchase.purchaseNo} saved successfully`);
@@ -159,7 +171,7 @@ export function PurchaseForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <Field label="Purchase receipt no." hint="Internal inward receipt">
             <output className={cn(inputClass, "flex items-center bg-card-subtle font-semibold tabular-nums text-ink")}>
-              #{nextPurchaseNo ?? 1}
+              #{initial?.purchaseNo ?? nextPurchaseNo ?? 1}
             </output>
           </Field>
           <Field label="Company invoice no." htmlFor={`${id}-inv`} hint="Supplier's bill/invoice no.">
@@ -213,7 +225,7 @@ export function PurchaseForm({
       </section>
 
       <SubmitBar
-        label={saving ? "Saving…" : "Save purchase"}
+        label={saving ? "Saving…" : initial ? "Save changes" : "Save purchase"}
         disabled={Boolean(missing) || saving}
         hint={missing}
         summary={{ label: "Invoice value", value: formatINR(total) }}

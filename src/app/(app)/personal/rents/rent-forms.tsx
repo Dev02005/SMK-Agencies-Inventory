@@ -64,7 +64,7 @@ export function AddRent({ today }: { today: string }) {
         scope,
       });
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       toast(`${property.trim()} added`);
@@ -207,7 +207,7 @@ export function RecordRent({
         startTransition(async () => {
           const result = await recordRent(id, { date, amount: num(amount) });
           if (!result.ok) {
-            toast(result.problem);
+            toast(result.problem, "error");
             return;
           }
           toast(`${formatMonth(month)} rent ${verb}: ${formatINR(num(amount))}`);

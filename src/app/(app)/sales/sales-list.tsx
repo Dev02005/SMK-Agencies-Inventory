@@ -148,7 +148,7 @@ export function SalesList({
     const result = await approveSaleAction({ saleId: s.id, billNo: bill, rates: request.lines.map((l) => ({ productId: l.productId, rate: num(rateOf(s, l.productId)) })) });
     setApproving(null);
     if (!result.ok) {
-      toast(result.error ?? "Couldn't approve the sale");
+      toast(result.error ?? "Couldn't approve the sale", "error");
       return;
     }
     setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== s.id)));

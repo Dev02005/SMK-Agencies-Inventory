@@ -51,15 +51,6 @@ const UNIT_OPTIONS = [
   { value: "custom", label: "Other / Custom unit…" },
 ];
 
-const QUICK_METRICS = [
-  { value: "kg", label: "Kg (Kilograms)" },
-  { value: "bar", label: "Bars / Rods" },
-  { value: "bag", label: "Bags" },
-  { value: "piece", label: "Pieces (Nos)" },
-  { value: "mt", label: "MT (Tonnes)" },
-  { value: "litre", label: "Litres" },
-];
-
 /** Resizes and compresses an uploaded product picture to a small JPEG data URL in the browser. */
 async function processProductPhoto(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
@@ -127,7 +118,7 @@ export function ProductList({ products }: { products: Product[] }) {
     const res = await clearStandardProductsAction();
     setIsClearingStandard(false);
     if (!res.ok) {
-      toast(res.problem);
+      toast(res.problem, "error");
       return res;
     }
     toast("Standard products cleared. Your product list is now clean.");
@@ -208,7 +199,7 @@ export function ProductList({ products }: { products: Product[] }) {
             <div>
               <h2 className="text-[17px] font-semibold text-ink">Add new product item</h2>
               <p className="text-[12px] text-ink-secondary">
-                Select category → enter brand in this category → enter item type & measurement metric.
+                Pick the category and brand, then name the item.
               </p>
             </div>
             <button
@@ -290,7 +281,7 @@ export function ProductList({ products }: { products: Product[] }) {
                   className="flex items-center gap-1 text-[13px] font-medium text-link hover:underline"
                 >
                   <Plus size={14} strokeWidth={2.5} />
-                  <span>+ Add item to {getCategoryTitle(catName)}</span>
+                  <span>Add item to {getCategoryTitle(catName)}</span>
                 </button>
               </div>
 
@@ -412,6 +403,7 @@ function AddProductForm({
   const [isTypingNewCategory, setIsTypingNewCategory] = useState(false);
   const [customCategory, setCustomCategory] = useState("");
   const [brand, setBrand] = useState("");
+  const [typingBrand, setTypingBrand] = useState(false);
   const [variant, setVariant] = useState("");
   const [unit, setUnit] = useState(() => {
     const c = initialCat.toLowerCase();
@@ -453,6 +445,19 @@ function AddProductForm({
     brand.trim().length > 0 &&
     variant.trim().length > 0 &&
     effectiveUnit.length > 0;
+
+  // A category from the list: its usual unit, and a fresh brand.
+  function pickCategory(cat: string) {
+    setCategory(cat);
+    setIsTypingNewCategory(false);
+    setBrand("");
+    setTypingBrand(false);
+    const c = cat.toLowerCase();
+    if (c === "cement") setUnit("bag");
+    else if (c === "steel" && unit !== "kg" && unit !== "bar") setUnit("kg");
+    else if (c === "paints") setUnit("litre");
+    else if (c === "pipes & fittings" && unit !== "piece" && unit !== "metre") setUnit("piece");
+  }
 
   async function handleFile(file?: File) {
     if (!file) return;
@@ -506,195 +511,128 @@ function AddProductForm({
         submitForm();
       }}
     >
-      {/* 1. Category Selection */}
-      <div className="space-y-2">
-        <label className="block text-[13px] font-medium text-ink-secondary">
-          Product Category <span className="text-danger">*</span>
-        </label>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {allCategoryChoices.map((cat) => {
-            const isSelected = !isTypingNewCategory && category.toLowerCase() === cat.toLowerCase();
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  setCategory(cat);
-                  setIsTypingNewCategory(false);
-                  // Contextual unit defaults:
-                  if (cat.toLowerCase() === "cement" && unit !== "bag") setUnit("bag");
-                  if (cat.toLowerCase() === "steel" && unit !== "kg" && unit !== "bar") setUnit("kg");
-                  if (cat.toLowerCase() === "paints" && unit !== "litre") setUnit("litre");
-                  if (cat.toLowerCase() === "pipes & fittings" && unit !== "piece" && unit !== "metre") setUnit("piece");
-                }}
-                className={cn(
-                  "rounded-full px-3 py-1 text-[13px] font-medium transition-all border",
-                  isSelected
-                    ? "border-accent bg-accent text-white shadow-xs"
-                    : "border-hairline bg-card-subtle text-ink-secondary hover:text-ink hover:border-divider",
-                )}
-              >
-                {cat}
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setIsTypingNewCategory(true)}
-            className={cn(
-              "rounded-full px-3 py-1 text-[13px] font-medium transition-all border flex items-center gap-1",
-              isTypingNewCategory
-                ? "border-accent bg-accent text-white shadow-xs"
-                : "border-dashed border-divider bg-card text-link hover:border-accent",
-            )}
-          >
-            <Plus size={14} />
-            <span>Add new category</span>
-          </button>
-        </div>
-
-        {isTypingNewCategory && (
-          <div className="pt-1.5 max-w-sm animate-fade-up">
-            <Field label="New Category Name" htmlFor={`${id}-new-cat`} hint="e.g. Sanitaryware, Tiles, Timber">
+      {/* Category and unit, then brand and item: four dropdowns in two rows. */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Category" htmlFor={`${id}-category`}>
+          {isTypingNewCategory ? (
+            <div className="flex items-center gap-2">
               <input
-                id={`${id}-new-cat`}
+                id={`${id}-category`}
                 className={inputClass}
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
-                placeholder="Type your category name"
+                placeholder="New category, like Tiles"
                 maxLength={40}
                 autoFocus
               />
-            </Field>
-          </div>
-        )}
-      </div>
+              <button type="button" onClick={() => setIsTypingNewCategory(false)} className="shrink-0 text-[13px] font-medium text-link hover:underline">
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <Select
+              id={`${id}-category`}
+              label="Category"
+              value={allCategoryChoices.find((c) => c.toLowerCase() === category.toLowerCase()) ?? category}
+              onChange={pickCategory}
+              options={allCategoryChoices.map((c) => ({ value: c, label: c }))}
+              searchable
+              action={{
+                label: "New category",
+                onPick: (query) => {
+                  setCustomCategory(query);
+                  setIsTypingNewCategory(true);
+                  setBrand("");
+                  setTypingBrand(false);
+                },
+              }}
+            />
+          )}
+        </Field>
 
-      {/* 2. Brand & Item Name */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <Field
-            label="Brand / Manufacturer"
-            htmlFor={`${id}-brand`}
-            hint={
-              brandsForCategory.length
-                ? `Brands in ${effectiveCategory}: ${brandsForCategory.slice(0, 3).join(", ")}`
-                : "e.g. Ultratech, Vizag Steel, Asian Paints, Local"
-            }
-          >
+        <Field label="Counted in" htmlFor={`${id}-unit`}>
+          <Select id={`${id}-unit`} label="Counted in" value={unit} onChange={setUnit} options={UNIT_OPTIONS} searchable />
+        </Field>
+
+        {unit === "custom" && (
+          <Field label="Unit name" htmlFor={`${id}-custom-unit`} className="sm:col-start-2">
             <input
-              id={`${id}-brand`}
+              id={`${id}-custom-unit`}
               className={inputClass}
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              placeholder="e.g. Ultratech, Deccan, Tata"
-              maxLength={40}
-              autoCapitalize="words"
+              value={customUnit}
+              onChange={(e) => setCustomUnit(e.target.value)}
+              placeholder="Like packet, roll or drum"
+              maxLength={20}
               required
             />
           </Field>
-          {brandsForCategory.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1 pt-1.5">
-              <span className="text-[11px] text-ink-tertiary">Brands in {effectiveCategory}:</span>
-              {brandsForCategory.slice(0, 6).map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setBrand(b)}
-                  className="rounded-md bg-card-subtle border border-hairline px-2 py-0.5 text-[11px] text-ink-secondary hover:text-ink hover:border-divider"
-                >
-                  {b}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        )}
 
-        <Field
-          label="Item Name / Variant"
-          htmlFor={`${id}-variant`}
-          hint="e.g. PPC, OPC 53, TMT 12 mm Bar, Apex 20L, 4-inch PVC"
-        >
+        <Field label="Brand" htmlFor={`${id}-brand`}>
+          {typingBrand || brandsForCategory.length === 0 ? (
+            <div className="flex items-center gap-2">
+              <input
+                id={`${id}-brand`}
+                className={inputClass}
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="Like UltraTech or Tata"
+                maxLength={40}
+                autoCapitalize="words"
+                autoFocus={typingBrand}
+                required
+              />
+              {brandsForCategory.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTypingBrand(false);
+                    setBrand("");
+                  }}
+                  className="shrink-0 text-[13px] font-medium text-link hover:underline"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+          ) : (
+            <Select
+              id={`${id}-brand`}
+              label="Brand"
+              placeholder="Choose brand"
+              value={brand}
+              onChange={setBrand}
+              options={brandsForCategory.map((b) => ({ value: b, label: b }))}
+              searchable
+              action={{
+                label: "New brand",
+                onPick: (query) => {
+                  setBrand(query);
+                  setTypingBrand(true);
+                },
+              }}
+            />
+          )}
+        </Field>
+
+        <Field label="Item name" htmlFor={`${id}-variant`}>
           <input
             id={`${id}-variant`}
             className={inputClass}
             value={variant}
             onChange={(e) => setVariant(e.target.value)}
-            placeholder="e.g. TMT 12 mm Bar, OPC 53"
+            placeholder="Like OPC 53 or TMT 12 mm"
             maxLength={50}
             required
           />
         </Field>
       </div>
 
-      {/* 3. Quantity / Measurement Metrics */}
-      <div className="space-y-2 rounded-2xl bg-card-subtle/70 p-4 border border-hairline">
-        <label className="block text-[13px] font-medium text-ink">
-          Quantity Unit / Measurement Metric <span className="text-danger">*</span>
-        </label>
-        <p className="text-[12px] text-ink-secondary">
-          Pick how this item is counted and billed (from kilos to bars, bags, tonnes, pieces, and more):
-        </p>
-
-        {/* Popular Quick Metric Buttons */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-          {QUICK_METRICS.map((qm) => {
-            const isSelected = unit === qm.value;
-            return (
-              <button
-                key={qm.value}
-                type="button"
-                onClick={() => setUnit(qm.value)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-[13px] font-medium transition-all border",
-                  isSelected
-                    ? "border-accent bg-accent text-white shadow-xs"
-                    : "border-hairline bg-card text-ink-secondary hover:text-ink hover:border-divider",
-                )}
-              >
-                {qm.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* All units dropdown */}
-        <div className="grid gap-3 sm:grid-cols-2 pt-2">
-          <Field label="All Metrics / Units" htmlFor={`${id}-all-units`}>
-            <Select
-              id={`${id}-all-units`}
-              label="Measurement Metric"
-              value={unit}
-              onChange={setUnit}
-              options={UNIT_OPTIONS}
-            />
-          </Field>
-
-          {unit === "custom" && (
-            <Field
-              label="Custom unit name"
-              htmlFor={`${id}-custom-unit`}
-              hint="e.g. packet, roll, drum, bucket, trip"
-            >
-              <input
-                id={`${id}-custom-unit`}
-                className={inputClass}
-                value={customUnit}
-                onChange={(e) => setCustomUnit(e.target.value)}
-                placeholder="e.g. packet, roll, drum"
-                maxLength={20}
-                required
-              />
-            </Field>
-          )}
-        </div>
-      </div>
-
       {/* 4. Product Photo Upload Box (Optional) */}
       <div className="space-y-1.5">
-        <label className="block text-[13px] font-medium text-ink">
-          Product Picture <span className="text-ink-tertiary font-normal">(Optional)</span>
-        </label>
+        <p className="text-[13px] text-ink-secondary">
+          Picture <span className="text-ink-tertiary">(optional)</span>
+        </p>
 
         {photo ? (
           <div className="flex items-center gap-4 rounded-2xl bg-card border border-hairline p-3">
@@ -752,23 +690,16 @@ function AddProductForm({
             }}
             onClick={() => fileInputRef.current?.click()}
             className={cn(
-              "flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-6 text-center cursor-pointer transition-colors",
+              "flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 transition-colors",
               isDragging
                 ? "border-accent bg-accent-soft/30"
                 : "border-divider bg-card-subtle/50 hover:border-accent/60 hover:bg-card-subtle",
             )}
           >
-            <div className="grid size-11 place-items-center rounded-full bg-card border border-hairline text-ink-secondary shadow-2xs">
-              <UploadCloud size={20} className="text-accent" />
-            </div>
-            <div>
-              <p className="text-[13px] font-medium text-ink">
-                Click to upload picture or drag and drop
-              </p>
-              <p className="text-[11px] text-ink-tertiary">
-                PNG, JPG or WEBP (optional, under 8MB)
-              </p>
-            </div>
+            <UploadCloud size={18} className="shrink-0 text-accent" aria-hidden />
+            <p className="text-[13px] text-ink">
+              Add a picture <span className="text-ink-tertiary">· PNG, JPG or WEBP under 8 MB</span>
+            </p>
           </div>
         )}
 

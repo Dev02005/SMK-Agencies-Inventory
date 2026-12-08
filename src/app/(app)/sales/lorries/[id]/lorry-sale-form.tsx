@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatINR, formatNumber } from "@/lib/format";
+import { lorryPapersMissing } from "@/lib/lorries";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { chargesTotal, OtherCharges, toChargeRows, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { billUsed, emptyBill, num, SoldInBills, type BillRow } from "./sold-in-bills";
@@ -94,6 +96,8 @@ export function LorrySaleForm({
   const over = lines.find((l) => l.sold > l.loaded);
   const used = bills.filter(billUsed);
   const qtyOn = (b: BillRow) => lorry.lines.reduce((s, l) => s + num(b.qty[l.productId]), 0);
+  // The lorry purchase's invoice no., value and items: optional when it was bought, needed to close it.
+  const papers = lorryPapersMissing(lorry);
   const missing = over
     ? `Sold can't be more than came on the lorry (${formatNumber(over.loaded)} ${product(over.productId)?.unit === "kg" ? "kg" : "bags"}).`
     : used.some((b) => qtyOn(b) === 0)
@@ -108,7 +112,9 @@ export function LorrySaleForm({
         ? "Enter what was sold before marking it sold out."
         : status === "sold" && soldOn < lorry.invoiceDate
           ? "It can't sell out before the invoice date."
-          : null;
+          : status === "sold" && papers.length
+            ? `Add the ${papers.join(" and ")} to the lorry purchase first.`
+            : null;
 
   function save() {
     if (missing || pending) return;
@@ -135,7 +141,7 @@ export function LorrySaleForm({
         soldOn,
       });
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       const given = result.billNumbers?.length ? ` Bill ${result.billNumbers.join(", ")} saved.` : "";
@@ -205,9 +211,19 @@ export function LorrySaleForm({
           ]}
         />
         {status === "sold" ? (
-          <Field label="Sold out on" htmlFor={`${id}-soldon`} hint="Marking it sold out ends the reminder">
-            <DatePicker id={`${id}-soldon`} label="Sold out on" value={soldOn} onChange={setSoldOn} />
-          </Field>
+          <>
+            <Field label="Sold out on" htmlFor={`${id}-soldon`} hint="Marking it sold out ends the reminder">
+              <DatePicker id={`${id}-soldon`} label="Sold out on" value={soldOn} onChange={setSoldOn} />
+            </Field>
+            {papers.length > 0 && (
+              <p className="rounded-xl bg-danger-soft px-3 py-2 text-[13px] text-danger">
+                <span className="font-medium">To mark it sold out, the lorry purchase needs its {papers.join(" and ")}.</span>{" "}
+                <Link href={`/purchases/lorries/${lorry.id}/edit`} className="font-medium underline">
+                  Edit purchase
+                </Link>
+              </p>
+            )}
+          </>
         ) : (
           <p className="text-[13px] text-ink-secondary">Saving now keeps it selling; update it again when it is sold out.</p>
         )}

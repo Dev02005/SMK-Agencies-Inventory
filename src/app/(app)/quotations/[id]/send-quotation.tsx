@@ -62,7 +62,7 @@ export function SendQuotation({
 
   async function markSent() {
     const result = await quotationSentOnWhatsAppAction(q.id);
-    if (!result.ok) toast(result.error);
+    if (!result.ok) toast(result.error, "error");
     router.refresh();
   }
 
@@ -113,7 +113,7 @@ export function SendQuotation({
     const result = await quotationInPortalAction(q.id, show);
     setBusy(null);
     if (!result.ok) {
-      toast(result.error);
+      toast(result.error, "error");
       return;
     }
     toast(show ? `Now in ${accountName ?? "their"} account.` : "Taken out of their account.");

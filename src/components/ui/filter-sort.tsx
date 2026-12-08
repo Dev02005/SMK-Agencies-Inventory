@@ -3,6 +3,7 @@
 import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useState, type ReactNode } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
 import { PopoverPanel, usePopover } from "@/components/ui/popover";
 import { useDateFilterControl, type DateChoice } from "@/components/ui/date-filter";
 import { cn } from "@/lib/cn";
@@ -124,8 +125,6 @@ export function Choices<T extends string>({ label, value, onChange, options }: {
   );
 }
 
-const dateInput =
-  "h-10 w-full rounded-xl border border-divider bg-card px-3 text-[15px] text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25";
 
 /**
  * The list's dates (kept in the address, like the date chips elsewhere). The day and range use the device's own
@@ -142,21 +141,21 @@ export function DatesSection({ presets }: { presets: DatePreset[] }) {
         options={[...presets.map((p) => ({ value: p as DateChoice, label: presetLabels[p] })), { value: "day", label: "Pick a day" }, { value: "range", label: "From – to" }]}
       />
       {filter.kind === "day" && (
-        <label className="mt-3 block text-[13px] text-ink-secondary">
+        <div className="mt-3 block text-[13px] text-ink-secondary">
           Day
-          <input type="date" className={cn(dateInput, "mt-1")} value={filter.from} onChange={(e) => e.target.value && go({ on: e.target.value })} />
-        </label>
+          <DatePicker label="Day" className="mt-1" value={filter.from} onChange={(v) => v && go({ on: v })} />
+        </div>
       )}
       {filter.kind === "range" && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <label className="block text-[13px] text-ink-secondary">
+          <div className="block text-[13px] text-ink-secondary">
             From
-            <input type="date" className={cn(dateInput, "mt-1")} value={filter.from} max={filter.to || undefined} onChange={(e) => go({ from: e.target.value, to: filter.to })} />
-          </label>
-          <label className="block text-[13px] text-ink-secondary">
+            <DatePicker label="From" className="mt-1" value={filter.from} max={filter.to || undefined} onChange={(v) => go({ from: v, to: filter.to })} />
+          </div>
+          <div className="block text-[13px] text-ink-secondary">
             To
-            <input type="date" className={cn(dateInput, "mt-1")} value={filter.to} min={filter.from || undefined} onChange={(e) => go({ from: filter.from, to: e.target.value })} />
-          </label>
+            <DatePicker label="To" className="mt-1" value={filter.to} min={filter.from || undefined} onChange={(v) => go({ from: filter.from, to: v })} />
+          </div>
         </div>
       )}
     </FilterSection>

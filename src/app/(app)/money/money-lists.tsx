@@ -7,7 +7,9 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { EditButton } from "@/components/ui/edit-button";
 import { SearchInput } from "@/components/ui/filters";
+import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import { Segmented } from "@/components/ui/segmented";
 import type { Payment, PaymentMode, Receipt } from "@/lib/data/types";
@@ -41,6 +43,9 @@ export function MoneyLists({
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("newest");
   const dates = useDateFilter();
+  // The owner and the office change receipts and payments.
+  const [role] = useViewAs();
+  const canEdit = role === "owner" || role === "office";
 
   const q = query.trim().toLowerCase();
   const filter = <T extends { date: string; amount: number; mode: PaymentMode; partyName: string; reference?: string }>(rows: T[]) =>
@@ -108,7 +113,12 @@ export function MoneyLists({
             title: r.partyName,
             subtitle: `Receipt ${r.receiptNo} · ${formatShortDate(r.date)}${r.collectedBy ? ` · ${staff[r.collectedBy]}` : ""}`,
             value: formatINR(r.amount),
-            meta: <Chip>{paymentModeLabels[r.mode]}</Chip>,
+            meta: (
+              <span className="flex items-center gap-1">
+                <Chip>{paymentModeLabels[r.mode]}</Chip>
+                {canEdit && <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />}
+              </span>
+            ),
           })}
           columns={[
             { key: "party", header: "Party", cell: (r) => r.partyName },
@@ -118,6 +128,7 @@ export function MoneyLists({
             { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (r) => formatINR(r.amount) },
+            ...(canEdit ? [{ key: "edit", header: "", cell: (r: (typeof receipts)[number]) => <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />, className: "w-10" }] : []),
           ]}
         />
       ) : (
@@ -130,7 +141,12 @@ export function MoneyLists({
             title: p.partyName,
             subtitle: `Payment ${p.paymentNo} · ${formatShortDate(p.date)}`,
             value: formatINR(p.amount),
-            meta: <Chip>{paymentModeLabels[p.mode]}</Chip>,
+            meta: (
+              <span className="flex items-center gap-1">
+                <Chip>{paymentModeLabels[p.mode]}</Chip>
+                {canEdit && <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />}
+              </span>
+            ),
           })}
           columns={[
             { key: "party", header: "Paid to", cell: (p) => p.partyName },
@@ -139,6 +155,7 @@ export function MoneyLists({
             { key: "mode", header: "Mode", cell: (p) => <Chip>{paymentModeLabels[p.mode]}</Chip> },
             { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
+            ...(canEdit ? [{ key: "edit", header: "", cell: (p: (typeof payments)[number]) => <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />, className: "w-10" }] : []),
           ]}
         />
       )}

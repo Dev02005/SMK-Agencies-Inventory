@@ -10,9 +10,9 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
-import type { PaymentMode } from "@/lib/data/types";
+import type { Payment, PaymentMode, Receipt } from "@/lib/data/types";
 import { formatBalance, formatINR } from "@/lib/format";
-import { createPaymentAction, createReceiptAction } from "./actions";
+import { createPaymentAction, createReceiptAction, updatePaymentAction, updateReceiptAction } from "./actions";
 import { SendReceiptModal } from "@/components/whatsapp/send-receipt-modal";
 
 type PartyOption = { id: string; name: string; place?: string; balance: number; mobile?: string };
@@ -27,6 +27,7 @@ export function PaymentForm({
   staff,
   today,
   firm,
+  initial,
 }: {
   kind: "receipt" | "payment";
   parties: PartyOption[];
@@ -34,16 +35,18 @@ export function PaymentForm({
   today: string;
   /** For the receipt message sent on WhatsApp. */
   firm: { name: string; phone: string; address?: string };
+  /** Editing a saved receipt or payment: the form starts with it and saves the changes (it keeps its number). */
+  initial?: Receipt | Payment;
 }) {
   const id = useId();
   const toast = useToast();
-  const [partyId, setPartyId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [mode, setMode] = useState<PaymentMode>("cash");
-  const [reference, setReference] = useState("");
-  const [date, setDate] = useState(today);
-  const [collectedBy, setCollectedBy] = useState("");
-  const [memo, setMemo] = useState("");
+  const [partyId, setPartyId] = useState(initial?.partyId ?? "");
+  const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
+  const [mode, setMode] = useState<PaymentMode>(initial?.mode ?? "cash");
+  const [reference, setReference] = useState(initial?.reference ?? "");
+  const [date, setDate] = useState(initial?.date ?? today);
+  const [collectedBy, setCollectedBy] = useState((initial && "collectedBy" in initial ? initial.collectedBy : undefined) ?? "");
+  const [memo, setMemo] = useState(initial?.remarks ?? "");
   const [remarks, setRemarks] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
 
@@ -76,6 +79,21 @@ export function PaymentForm({
   async function save() {
     if (missing || saving) return;
     setSaving(true);
+    if (initial) {
+      const common = { partyId, date, amount: value, mode, reference: reference.trim() || undefined, remarks: memo.trim() || undefined };
+      const result = isReceipt
+        ? await updateReceiptAction(initial.id, { ...common, collectedBy: collectedBy || undefined })
+        : await updatePaymentAction(initial.id, common);
+      setSaving(false);
+      if (!result.ok) {
+        toast(result.error, "error");
+        return;
+      }
+      toast(isReceipt ? "Receipt updated" : "Payment updated");
+      router.push("/money");
+      router.refresh();
+      return;
+    }
     if (isReceipt) {
       const result = await createReceiptAction({
         partyId,
@@ -88,7 +106,7 @@ export function PaymentForm({
       });
       setSaving(false);
       if (!result.ok) {
-        toast(result.error ?? "Failed to save receipt");
+        toast(result.error ?? "Failed to save receipt", "error");
         return;
       }
       toast(`Receipt #${result.receipt.receiptNo} recorded successfully`);
@@ -114,7 +132,7 @@ export function PaymentForm({
       });
       setSaving(false);
       if (!result.ok) {
-        toast(result.error ?? "Failed to save payment");
+        toast(result.error ?? "Failed to save payment", "error");
         return;
       }
       toast(`Payment #${result.payment.paymentNo} recorded successfully`);
@@ -226,7 +244,7 @@ export function PaymentForm({
       </section>
 
       <SubmitBar
-        label={isReceipt ? "Save receipt" : "Save payment"}
+        label={initial ? "Save changes" : isReceipt ? "Save receipt" : "Save payment"}
         disabled={Boolean(missing)}
         hint={missing}
         summary={{ label: "Amount", value: formatINR(value) }}

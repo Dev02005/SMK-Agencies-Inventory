@@ -38,7 +38,7 @@ export function SavedList({
     startTransition(async () => {
       const result = await onAdd(name);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       toast(result.added ? `${result.name} added` : `${result.name} is already in the list`);

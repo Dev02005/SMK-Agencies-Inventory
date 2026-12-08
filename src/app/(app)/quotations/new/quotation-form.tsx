@@ -114,7 +114,7 @@ export function QuotationForm({
     const result = initial ? await updateQuotationAction(initial.id, input) : await createQuotationAction(input);
     setSaving(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to save quotation");
+      toast(result.error ?? "Failed to save quotation", "error");
       return;
     }
     toast(initial ? `Quotation ${quoteNo} updated` : `Quotation ${quoteNo} saved. Send it from here.`);

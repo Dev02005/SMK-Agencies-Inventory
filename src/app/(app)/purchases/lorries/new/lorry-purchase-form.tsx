@@ -10,11 +10,11 @@ import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
-import type { Product } from "@/lib/data/types";
+import type { Lorry, Product } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
 import { mobileOf } from "@/lib/mobile";
 import { describeQuantities } from "@/lib/quantities";
-import { saveLorryPurchase } from "../actions";
+import { editLorryPurchase, saveLorryPurchase } from "../actions";
 
 /**
  * A lorry purchase: a company lorry bought to sell straight off the truck, laid out like a godown purchase (firm,
@@ -27,6 +27,7 @@ export function LorryPurchaseForm({
   companies,
   products,
   today,
+  initial,
 }: {
   firms: FirmChoice[];
   /** Suppliers; `brands` limits the items to what that company sells. */
@@ -34,21 +35,26 @@ export function LorryPurchaseForm({
   products: Product[];
   /** "YYYY-MM-DD", from the server so it matches between server and browser. */
   today: string;
+  /** Editing a saved lorry: the form starts with it and saves the changes (its sale stays). */
+  initial?: Lorry;
 }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
   // With more than one firm nothing is picked, so the firm is always chosen on purpose.
-  const [firmId, setFirmId] = useState(firms.length === 1 ? firms[0].id : "");
-  const [companyId, setCompanyId] = useState(companies[0]?.id ?? "");
-  const [invoiceNo, setInvoiceNo] = useState("");
-  const [invoiceDate, setInvoiceDate] = useState(today);
-  const [receivedDate, setReceivedDate] = useState(today);
-  const [lorryNo, setLorryNo] = useState("");
-  const [driverMobile, setDriverMobile] = useState("");
-  const [invoiceValue, setInvoiceValue] = useState("");
-  const [damaged, setDamaged] = useState<DamagedDraft>({});
+  // Only the truck number is needed to save; the first firm is picked to start with.
+  const [firmId, setFirmId] = useState(initial?.firmId ?? firms[0]?.id ?? "");
+  const [companyId, setCompanyId] = useState(initial?.companyId ?? companies[0]?.id ?? "");
+  const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? "");
+  const [invoiceDate, setInvoiceDate] = useState(initial?.invoiceDate ?? today);
+  const [receivedDate, setReceivedDate] = useState(initial?.receivedOn ?? initial?.invoiceDate ?? today);
+  const [lorryNo, setLorryNo] = useState(initial?.lorryNo ?? "");
+  const [driverMobile, setDriverMobile] = useState(initial?.driverMobile ?? "");
+  const [invoiceValue, setInvoiceValue] = useState(initial?.invoiceValue ? String(initial.invoiceValue) : "");
+  const [damaged, setDamaged] = useState<DamagedDraft>(() =>
+    Object.fromEntries((initial?.damaged ?? []).map((d) => [d.productId, { torn: d.torn ? String(d.torn) : "", clotted: d.clotted ? String(d.clotted) : "" }])),
+  );
 
   const offeredBy = (supplierId: string) => {
     const brands = companies.find((c) => c.id === supplierId)?.brands;
@@ -57,27 +63,27 @@ export function LorryPurchaseForm({
   };
   const offered = offeredBy(companyId);
   // No item picked for you: "Add item" asks the category, brand and item.
-  const [lines, setLines] = useState<ItemLine[]>([]);
+  const [lines, setLines] = useState<ItemLine[]>(() => (initial?.lines ?? []).map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: "" })));
 
   const loaded = filledLines(lines).map((l: ItemLine) => ({ productId: l.productId, qty: toNumber(l.qty) }));
   const total = toNumber(invoiceValue);
 
-  const missing = !firmId
-    ? "Choose which firm this lorry is bought for."
-    : !lorryNo.trim()
-      ? "Enter the truck number."
-      : mobileOf(driverMobile).length !== 10
-        ? "Enter the driver's 10-digit mobile number."
-          : loaded.length === 0
-            ? "Enter what's on the lorry."
-            : receivedDate < invoiceDate
-              ? "The truck can't arrive before the invoice date."
-              : damagedProblem(damaged, lines, products);
+  // Only the truck number is needed to save. The invoice no., total invoice value and items can come later; they are
+  // needed before the lorry is marked sold out (Sales › Lorry sales).
+  const missing = !lorryNo.trim()
+    ? "Enter the truck number."
+    : !firmId
+      ? "Choose which firm this lorry is bought for."
+      : driverMobile && mobileOf(driverMobile).length !== 10
+        ? "Enter the driver's 10-digit mobile number, or leave it empty."
+        : receivedDate < invoiceDate
+          ? "The truck can't arrive before the invoice date."
+          : damagedProblem(damaged, lines, products);
 
   function save() {
     if (missing || pending) return;
     startTransition(async () => {
-      const result = await saveLorryPurchase({
+      const input = {
         firmId,
         companyId,
         invoiceNo: invoiceNo.trim() || undefined,
@@ -88,13 +94,15 @@ export function LorryPurchaseForm({
         lines: loaded,
         invoiceValue: toNumber(invoiceValue),
         damaged: damagedFromDraft(damaged, lines),
-      });
+      };
+      const result = initial ? await editLorryPurchase(initial.id, input) : await saveLorryPurchase(input);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
-      toast(`Lorry ${lorryNo.trim().toUpperCase()} saved with ${describeQuantities(loaded, products)}.`);
+      toast(initial ? `Lorry ${lorryNo.trim().toUpperCase()} updated.` : `Lorry ${lorryNo.trim().toUpperCase()} saved with ${describeQuantities(loaded, products)}.`);
       router.push("/purchases/lorries");
+      router.refresh();
     });
   }
 
@@ -128,7 +136,7 @@ export function LorryPurchaseForm({
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Invoice number" htmlFor={`${id}-invno`} hint="From the company's invoice">
+          <Field label="Invoice number" htmlFor={`${id}-invno`} hint="Optional now; needed to mark it sold out">
             <input
               id={`${id}-invno`}
               className={inputClass}
@@ -157,7 +165,7 @@ export function LorryPurchaseForm({
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Driver number" htmlFor={`${id}-driver`}>
+          <Field label="Driver number" htmlFor={`${id}-driver`} hint="Optional">
             <AffixInput
               id={`${id}-driver`}
               prefix="+91"
@@ -172,7 +180,7 @@ export function LorryPurchaseForm({
 
       <section className="surface p-5">
         <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">On the lorry</h2>
-        <p className="mt-0.5 text-[13px] text-ink-secondary">The bags (or kg) that came on it.</p>
+        <p className="mt-0.5 text-[13px] text-ink-secondary">The bags (or kg) that came on it. Can be added later; needed before selling from it.</p>
         <ItemLines lines={lines} onChange={setLines} products={offered} withRate={false} />
         <DamagedBagsInput lines={lines} products={products} value={damaged} onChange={setDamaged} />
         <div className="mt-4 border-t border-hairline pt-4">
@@ -183,7 +191,7 @@ export function LorryPurchaseForm({
       </section>
 
       <SubmitBar
-        label={pending ? "Saving…" : "Save lorry purchase"}
+        label={pending ? "Saving…" : initial ? "Save changes" : "Save lorry purchase"}
         disabled={Boolean(missing) || pending}
         hint={missing ?? undefined}
         summary={{ label: "Total", value: formatINR(total) }}

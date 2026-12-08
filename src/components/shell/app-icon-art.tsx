@@ -1,46 +1,23 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+/** The SKA mark cut from the firm's logo: on white (public/logo-mark.png) and see-through (public/logo-mark-clear.png). */
+const [whiteData, clearData] = await Promise.all([
+  readFile(join(process.cwd(), "public/logo-mark.png"), "base64"),
+  readFile(join(process.cwd(), "public/logo-mark-clear.png"), "base64"),
+]);
+
 /**
- * The SKA mark drawn for next/og, so the PNG icons match public/icon.svg.
- * `rounded` gives the desktop/Android "any" icon its corners; phones mask the full-bleed versions themselves.
+ * The SKA logo's mark drawn for next/og. `clear` is the browser tab and desktop icon: only the logo, no background,
+ * like favicon.ico. Otherwise the mark sits on a white square, for phones, which fill a see-through icon with black.
  */
-export function AppIconArt({ size, rounded }: { size: number; rounded: boolean }) {
+export function AppIconArt({ size, clear }: { size: number; clear: boolean }) {
+  // The phone (maskable) icon keeps the mark inside the safe circle.
+  const width = Math.round(size * (clear ? 1 : 0.8));
   return (
-    <div
-      style={{
-        width: "100%",
-        height: "100%",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "#ffffff",
-        borderRadius: rounded ? size * 0.22 : 0,
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: size * 0.35,
-          fontWeight: 900,
-          letterSpacing: size * 0.01,
-        }}
-      >
-        <span style={{ color: "#f37023" }}>S</span>
-        <span style={{ color: "#7b2d8e" }}>K</span>
-        <span style={{ color: "#00a8b5" }}>A</span>
-      </div>
-      <div
-        style={{
-          fontSize: size * 0.055,
-          fontWeight: 800,
-          letterSpacing: size * 0.01,
-          color: "#000000",
-          textTransform: "uppercase",
-        }}
-      >
-        Sri Kameswari Agencies
-      </div>
+    <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: clear ? "transparent" : "#ffffff" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- drawn by next/og, not the page */}
+      <img src={`data:image/png;base64,${clear ? clearData : whiteData}`} width={width} height={width} alt="" />
     </div>
   );
 }

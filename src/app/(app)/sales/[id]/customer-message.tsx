@@ -33,7 +33,7 @@ export function CustomerMessage({ message, mobile, billNo }: { message: string; 
       toast("Message copied");
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      toast("Couldn't copy. Select the message and copy it by hand.");
+      toast("Couldn't copy. Select the message and copy it by hand.", "error");
     }
   }
 

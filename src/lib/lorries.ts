@@ -26,8 +26,18 @@ export function lorrySaleValue(l: Pick<Lorry, "sale" | "unloadingCharges">) {
  * What is still to be filled in on a lorry's sale: the two tick boxes (the company invoice's paper copy kept, unloading
  * charges paid to us) and the sale's total invoice value. Empty when nothing is missing.
  */
-export function lorryMissing(l: Pick<Lorry, "invoicePaperKept" | "unloadingCharges" | "sale">): string[] {
+/** What the lorry purchase still needs before it can be marked sold out (it can be saved without them). */
+export function lorryPapersMissing(l: Pick<Lorry, "invoiceNo" | "invoiceValue" | "lines">): string[] {
+  return [!l.invoiceNo && "company invoice no.", !(l.invoiceValue && l.invoiceValue > 0) && "total invoice value", !l.lines.length && "items on the lorry"].filter(
+    (x): x is string => Boolean(x),
+  );
+}
+
+export function lorryMissing(l: Pick<Lorry, "invoicePaperKept" | "unloadingCharges" | "sale" | "invoiceNo" | "invoiceValue" | "lines">): string[] {
   const missing: string[] = [];
+  if (!l.invoiceNo) missing.push("Company invoice no.");
+  if (!(l.invoiceValue && l.invoiceValue > 0)) missing.push("Company invoice value");
+  if (!l.lines.length) missing.push("Items on the lorry");
   if (!l.invoicePaperKept) missing.push("Paper invoice copy");
   if (!l.unloadingCharges) missing.push("Unloading charges");
   if (!(l.sale && saleInvoiceValue(l.sale) > 0)) missing.push("Total invoice value");

@@ -53,12 +53,12 @@ export function ProfileCard({ user, subtitle }: { user: Pick<Profile, "id" | "fu
       try {
         photo = await squarePhoto(file);
       } catch {
-        toast("Couldn't read that photo. Try another one.");
+        toast("Couldn't read that photo. Try another one.", "error");
         return;
       }
       const result = await changeMyPhoto(photo);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       toast("Profile photo updated.");
@@ -71,7 +71,7 @@ export function ProfileCard({ user, subtitle }: { user: Pick<Profile, "id" | "fu
     startTransition(async () => {
       const result = await changeMyPhoto(null);
       if (!result.ok) {
-        toast(result.problem);
+        toast(result.problem, "error");
         return;
       }
       toast("Profile photo removed.");

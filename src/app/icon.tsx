@@ -13,5 +13,5 @@ export function generateImageMetadata() {
 export default async function Icon({ id }: { id: Promise<string | number> }) {
   const key = String(await id);
   const size = key === "192" ? 192 : 512;
-  return new ImageResponse(<AppIconArt size={size} rounded={key !== "maskable"} />, { width: size, height: size });
+  return new ImageResponse(<AppIconArt size={size} clear={key !== "maskable"} />, { width: size, height: size });
 }

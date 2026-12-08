@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { markEdited } from "@/lib/unsaved";
 
 /** iOS-style on/off switch; the label sits beside it and is part of the same button for a large tap area. */
 export function Switch({
@@ -21,7 +22,10 @@ export function Switch({
       type="button"
       role="switch"
       aria-checked={checked}
-      onClick={() => onChange(!checked)}
+      onClick={(e) => {
+        onChange(!checked);
+        markEdited(e.currentTarget);
+      }}
       className={cn("flex w-full items-center justify-between gap-4 py-2 text-left", className)}
     >
       <span className="min-w-0">

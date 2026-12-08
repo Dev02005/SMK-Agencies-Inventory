@@ -34,7 +34,7 @@ export function CancelLoad({ id, loadNo }: { id: string; loadNo: number }) {
           startTransition(async () => {
             const result = await cancelLoadAction(id);
             if (!result.ok) {
-              toast(result.problem);
+              toast(result.problem, "error");
               return;
             }
             toast(`Load #${loadNo} cancelled. Stock is back in the godown.`);

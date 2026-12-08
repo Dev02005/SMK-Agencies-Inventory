@@ -134,3 +134,16 @@
 ## [2026-12-08] Damaged bags are a note, not a stock change
 - Chose: torn and clotted bags are saved on the purchase or lorry (`damaged`) and shown with it; godown stock and lorry stock still count every bag that came.
 - Why: the owner asked for them as an optional mention. Whether damaged bags should come off sellable stock (or go to a claim with the company) is the owner's call later.
+
+## [2026-12-08] Editing a bill or purchase redoes its stock
+- Chose: an edit replaces the record (same id and number) and swaps its stock movements: the old ones are removed (found by the sale's id, or for older sales by godown, item, quantity and bill name) and new ones written; when an old movement can't be found it is counted back with an "Edited ..." movement instead. Sale bills get their own Edit bill form rather than the long New sale form.
+- Why: the owner wants every record editable like quotations; stock must stay right after a change, and the New sale form's suspense-load and approval paths don't fit editing.
+- Who: owner for any bill and lorry purchase; owner and office for purchases, receipts, payments, expenses and parties; the office edits only sales still waiting for approval (prices stay the owner's).
+
+## [2026-12-08] Lorry papers can come later, but are needed to close the lorry
+- Chose: a lorry purchase saves with just the truck number; the company invoice no., total invoice value and items are checked when the lorry is marked sold out, and shown as missing until then.
+- Why: the owner often gets the truck before the company's invoice; the figures must still be complete before the lorry's sale is closed.
+
+## [2026-12-08] One app-wide guard for unsaved forms
+- Chose: a single listener in the app shell that marks a form edited on input (pickers that are buttons call markEdited), catches in-app link clicks and the tab closing, and asks Save / Discard / Keep editing. Save presses the form's own save button.
+- Why: every form gets it without wiring each one, and saving still goes through the form's own checks. The phone's back button is not caught, because the App Router gives no reliable way to stop it.
