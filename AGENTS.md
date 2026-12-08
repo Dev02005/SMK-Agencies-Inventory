@@ -36,6 +36,7 @@ The private business and personal app for Sri Kameswari Agencies, a cement and s
 8. Read data only through `src/lib/data/index.ts`; staff ids come from their names, so change a person's name through `profiles.json` (never rename them in `staff.json`).
 9. Use Tailwind and the existing `src/components/ui/` pieces (Field, Select, Button, SectionCard, AddPanel, OtherCharges) rather than new styling.
 10. After a change: `npx tsc --noEmit`, `npm run lint`, then check the screen in the browser.
+11. The admin (owner role) can edit and delete every record: bills, sales, purchases, rents, receipts, payments, anything. Every list and record page gives the owner Edit and Delete (sample records still refuse saves).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

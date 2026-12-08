@@ -175,3 +175,14 @@
 - Chose: a godown purchase's torn and clotted bags go into the godown as inward stock movements marked `damaged: true` (same purchase ref), shown as "Maha PPC (Damaged)" on Godown stock and in the Stock summary report. `getStockBalances()` (what sales, loads and low-stock read) counts only good stock; `getDamagedStock()` gives the damaged lines.
 - Over: keeping them as a note only (the godown counted every bag as good), or a separate "damaged" product per item.
 - Why: the owner wants damaged goods visible in the godown under the item's name, and not billed as good bags. A flag on the movement keeps one product per item and is removed with the purchase's other movements on edit or delete.
+
+## [2026-12-09] The admin edits and deletes everything
+- Chose: the owner role (the owner and the other admins) can edit and delete every record, whatever its status or who entered it: bills, sales, purchases, rents, receipts, payments and the rest. Office and other staff keep their narrower rules.
+- Over: owner edits limited by status (for example only some screens with Edit or Delete).
+- Why: the owner asked for it (2026-12-09): the admin must be able to fix any mistake. Rule 11 in AGENTS.md.
+
+## [2026-12-09] Filter & sort applies with one Apply button
+- Chose: every choice in the Filter & sort panel is in view (no folding rows or dividing lines); a tap only marks it, and Apply changes the list in one step (address filters and dates are written together). Closing the panel without Apply changes nothing; Clear all resets at once.
+- Over: each tap changing the list straight away, with each filter folded in its own row.
+- Why: the owner wanted to pick one or more choices and then apply them, in a cleaner panel. Done in the shared `components/ui/filter-sort.tsx`, so every list gets it.
+

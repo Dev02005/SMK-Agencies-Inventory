@@ -1,35 +1,58 @@
 "use client";
 
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useState, type ReactNode } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { PopoverPanel, usePopover } from "@/components/ui/popover";
 import { useDateFilterControl, type DateChoice } from "@/components/ui/date-filter";
 import { cn } from "@/lib/cn";
-import { presetLabels, type DatePreset } from "@/lib/date-filter";
+import { presetLabels, withDateFilter, type DatePreset } from "@/lib/date-filter";
+import { addDaysISO } from "@/lib/format";
+
+/**
+ * A choice picked in the panel but not applied yet. `apply` changes the page's own state; `url` changes the address
+ * (all address changes are made in one step, so two of them never undo each other).
+ */
+type Staged = { value: unknown; apply?: () => void; url?: (params: URLSearchParams) => URLSearchParams };
+const Staging = createContext<{ staged: Record<string, Staged>; stage: (key: string, s: Staged) => void } | null>(null);
 
 /**
  * One "Filter & sort" button that opens every filter and sort order of a list in a single panel (a bottom sheet on
- * phones). The button counts how many are changed from the defaults; the panel ends with Clear all and Done.
+ * phones). Every choice is in view; tapping one only marks it, and Apply changes the list in one go. Closing the
+ * panel without Apply leaves the list as it was. The button counts how many differ from the defaults.
  */
 export function FilterSortButton({
   active,
   onClear,
-  result = "Done",
   children,
 }: {
   /** How many filters or sorts differ from the defaults. */
   active: number;
   onClear: () => void;
-  /** What Done says, e.g. "Show 12 bills". */
+  /** Kept for callers; the panel's button always says Apply now. */
   result?: string;
   children: ReactNode;
 }) {
-  const popover = usePopover({ width: 380, height: 560 });
+  const router = useRouter();
+  const pathname = usePathname();
+  const popover = usePopover({ width: 400, height: 600 });
   const { triggerRef, open, show, close } = popover;
-  // One section open at a time; all start closed, each showing what is picked in it.
-  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [staged, setStaged] = useState<Record<string, Staged>>({});
+  const pending = Object.keys(staged).length;
+
+  function apply() {
+    const entries = Object.values(staged);
+    const before = window.location.search.replace(/^\?/, "");
+    let next = new URLSearchParams(before);
+    for (const e of entries) if (e.url) next = e.url(next);
+    for (const e of entries) e.apply?.();
+    const q = next.toString();
+    if (q !== before) router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+    setStaged({});
+    close();
+  }
+
   return (
     <>
       <button
@@ -40,7 +63,7 @@ export function FilterSortButton({
         onClick={() => {
           if (open) close();
           else {
-            setOpenSection(null);
+            setStaged({});
             show();
           }
         }}
@@ -54,15 +77,28 @@ export function FilterSortButton({
         {active > 0 && <span className="grid size-5 place-items-center rounded-full bg-accent text-[12px] font-semibold text-white">{active}</span>}
       </button>
       <PopoverPanel popover={popover} title="Filter & sort">
-        <Accordion.Provider value={{ openSection, setOpenSection }}>
-          <div className="min-h-0 flex-1 divide-y divide-hairline overflow-y-auto overscroll-contain px-4 py-1">{children}</div>
-        </Accordion.Provider>
+        <Staging.Provider value={{ staged, stage: (key, s) => setStaged((all) => ({ ...all, [key]: s })) }}>
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 pt-1 pb-5">{children}</div>
+        </Staging.Provider>
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-hairline px-5 py-3">
-          <button type="button" onClick={onClear} disabled={active === 0} className="cursor-pointer text-[14px] font-medium text-link disabled:cursor-default disabled:text-ink-tertiary">
+          <button
+            type="button"
+            onClick={() => {
+              setStaged({});
+              onClear();
+            }}
+            disabled={active === 0 && pending === 0}
+            className="cursor-pointer text-[14px] font-medium text-link disabled:cursor-default disabled:text-ink-tertiary"
+          >
             Clear all
           </button>
-          <button type="button" onClick={() => close()} className="h-10 cursor-pointer rounded-full bg-accent px-5 text-[14px] font-semibold text-white hover:bg-accent-hover">
-            {result}
+          <button
+            type="button"
+            onClick={apply}
+            disabled={pending === 0}
+            className="h-10 cursor-pointer rounded-full bg-accent px-6 text-[14px] font-semibold text-white transition-opacity hover:bg-accent-hover disabled:cursor-default disabled:opacity-45"
+          >
+            Apply
           </button>
         </div>
       </PopoverPanel>
@@ -70,37 +106,34 @@ export function FilterSortButton({
   );
 }
 
-const Accordion = createContext<{ openSection: string | null; setOpenSection: (title: string | null) => void }>({ openSection: null, setOpenSection: () => {} });
-
-/** A group of choices in the panel: a row with its title and what is picked; tapping it opens it and closes the others. */
-export function FilterSection({ title, summary, changed, children }: { title: string; summary?: string; changed?: boolean; children: ReactNode }) {
-  const { openSection, setOpenSection } = useContext(Accordion);
-  const expanded = openSection === title;
-  const bodyId = `filter-${title.replace(/\W+/g, "-").toLowerCase()}`;
+/** A group of choices in the panel: its title, then the choices, always in view. `changed` marks it as not the default. */
+export function FilterSection({ title, changed, children }: { title: string; summary?: string; changed?: boolean; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <button
-        type="button"
-        aria-expanded={expanded}
-        aria-controls={bodyId}
-        onClick={() => setOpenSection(expanded ? null : title)}
-        className="flex min-h-12 w-full cursor-pointer items-center gap-3 rounded-lg px-1 text-left"
-      >
-        <span className="shrink-0 text-[15px] font-semibold text-ink">{title}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-right text-[14px]", changed ? "font-medium text-accent" : "text-ink-secondary")}>{summary}</span>
-        <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-tertiary transition-transform", expanded && "rotate-180")} aria-hidden />
-      </button>
-      {expanded && (
-        <div id={bodyId} className="animate-pop-in px-1 pb-4">
-          {children}
-        </div>
-      )}
+      <h3 className="mb-2.5 flex items-center gap-2 text-[14px] font-semibold text-ink">
+        {title}
+        {changed && <span className="size-1.5 rounded-full bg-accent" aria-label="changed" />}
+      </h3>
+      {children}
     </section>
   );
 }
 
-/** Pill choices that wrap onto more lines (no sideways scrolling inside the panel). */
+/**
+ * Pill choices that wrap onto more lines. Inside the panel a tap only marks the choice (Apply makes it count);
+ * elsewhere it changes at once.
+ */
 export function Choices<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string }[] }) {
+  const staging = useContext(Staging);
+  const shown = (staging?.staged[label]?.value as T | undefined) ?? value;
+  const choose = (v: T) => {
+    if (!staging) return onChange(v);
+    staging.stage(label, { value: v, apply: () => onChange(v) });
+  };
+  return <Pills label={label} value={shown} onPick={choose} options={options} />;
+}
+
+function Pills<T extends string>({ label, value, onPick, options }: { label: string; value: T; onPick: (value: T) => void; options: { value: T; label: string }[] }) {
   return (
     <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
       {options.map((o) => {
@@ -111,10 +144,10 @@ export function Choices<T extends string>({ label, value, onChange, options }: {
             type="button"
             role="radio"
             aria-checked={selected}
-            onClick={() => onChange(o.value)}
+            onClick={() => onPick(o.value)}
             className={cn(
               "min-h-9 cursor-pointer rounded-full px-3.5 py-1.5 text-left text-[14px] leading-[20px] transition-colors",
-              selected ? "bg-accent-soft font-medium text-accent ring-1 ring-accent/30" : "border border-hairline bg-card text-ink-secondary hover:text-ink",
+              selected ? "bg-accent font-medium text-white" : "border border-hairline bg-card text-ink-secondary hover:border-ink-tertiary hover:text-ink",
             )}
           >
             {o.label}
@@ -125,36 +158,53 @@ export function Choices<T extends string>({ label, value, onChange, options }: {
   );
 }
 
+type DatesStage = { kind: DateChoice; from: string; to: string };
 
-/**
- * The list's dates (kept in the address, like the date chips elsewhere). The day and range use the device's own
- * date input, so its calendar never closes the panel.
- */
+/** The list's dates (kept in the address). A picked day or range shows its calendars right under the choices. */
 export function DatesSection({ presets }: { presets: DatePreset[] }) {
-  const { filter, go, pick } = useDateFilterControl(presets);
+  const { filter, today, go, pick } = useDateFilterControl(presets);
+  const staging = useContext(Staging);
+  const current: DatesStage = (staging?.staged.dates?.value as DatesStage | undefined) ?? { kind: filter.kind, from: filter.from, to: filter.to };
+
+  const stage = (next: DatesStage) => {
+    if (!staging) {
+      if (next.kind === "day") go({ on: next.from });
+      else if (next.kind === "range") go({ from: next.from, to: next.to });
+      else pick(next.kind);
+      return;
+    }
+    const choice = next.kind === "day" ? { on: next.from } : next.kind === "range" ? { from: next.from, to: next.to } : { preset: next.kind as DatePreset };
+    staging.stage("dates", { value: next, url: (params) => withDateFilter(params, choice, presets[0]) });
+  };
+  const choose = (kind: DateChoice) => {
+    if (kind === "day") stage({ kind, from: current.kind === "day" && current.from ? current.from : today, to: "" });
+    else if (kind === "range") stage({ kind, from: current.from || addDaysISO(today, -6), to: current.to || today });
+    else stage({ kind, from: "", to: "" });
+  };
+
   return (
-    <FilterSection title="Dates" summary={filter.kind === "all" || filter.kind === "today" ? presetLabels[filter.kind] : filter.label} changed={filter.kind !== presets[0]}>
-      <Choices<DateChoice>
+    <FilterSection title="Dates" changed={filter.kind !== presets[0]}>
+      <Pills<DateChoice>
         label="Dates"
-        value={filter.kind}
-        onChange={pick}
+        value={current.kind}
+        onPick={choose}
         options={[...presets.map((p) => ({ value: p as DateChoice, label: presetLabels[p] })), { value: "day", label: "Pick a day" }, { value: "range", label: "From – to" }]}
       />
-      {filter.kind === "day" && (
-        <div className="mt-3 block text-[13px] text-ink-secondary">
+      {current.kind === "day" && (
+        <div className="mt-3 text-[13px] text-ink-secondary">
           Day
-          <DatePicker label="Day" className="mt-1" value={filter.from} onChange={(v) => v && go({ on: v })} />
+          <DatePicker label="Day" className="mt-1" value={current.from} onChange={(v) => v && stage({ ...current, from: v })} />
         </div>
       )}
-      {filter.kind === "range" && (
+      {current.kind === "range" && (
         <div className="mt-3 grid grid-cols-2 gap-2">
-          <div className="block text-[13px] text-ink-secondary">
+          <div className="text-[13px] text-ink-secondary">
             From
-            <DatePicker label="From" className="mt-1" value={filter.from} max={filter.to || undefined} onChange={(v) => go({ from: v, to: filter.to })} />
+            <DatePicker label="From" className="mt-1" value={current.from} max={current.to || undefined} onChange={(v) => stage({ ...current, from: v })} />
           </div>
-          <div className="block text-[13px] text-ink-secondary">
+          <div className="text-[13px] text-ink-secondary">
             To
-            <DatePicker label="To" className="mt-1" value={filter.to} min={filter.from || undefined} onChange={(v) => go({ from: filter.from, to: v })} />
+            <DatePicker label="To" className="mt-1" value={current.to} min={current.from || undefined} onChange={(v) => stage({ ...current, to: v })} />
           </div>
         </div>
       )}
@@ -238,12 +288,6 @@ function LiveUrlFilterSort({ presets, filters, result }: { presets?: DatePreset[
     const q = next.toString();
     router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
   };
-  const set = (f: UrlFilter, value: string) => {
-    const next = new URLSearchParams(params.toString());
-    if (value === f.options[0].value) next.delete(f.param);
-    else next.set(f.param, value);
-    replace(next);
-  };
   const clearOwn = () => {
     if (changed.length === 0) return;
     const next = new URLSearchParams(params.toString());
@@ -253,8 +297,8 @@ function LiveUrlFilterSort({ presets, filters, result }: { presets?: DatePreset[
   const sections = filters.map((f) => {
     const value = valueOf(f);
     return (
-      <FilterSection key={f.param} title={f.title} summary={f.options.find((o) => o.value === value)?.label} changed={value !== f.options[0].value}>
-        <Choices label={f.title} value={value} onChange={(v) => set(f, v)} options={f.options} />
+      <FilterSection key={f.param} title={f.title} changed={value !== f.options[0].value}>
+        <UrlChoices filter={f} value={value} />
       </FilterSection>
     );
   });
@@ -302,5 +346,29 @@ function UrlDated({
       <DatesSection presets={presets} />
       {sections}
     </FilterSortButton>
+  );
+}
+
+/** An address filter's choices: in the panel a tap marks it, and Apply writes it to the address with the others. */
+function UrlChoices({ filter: f, value }: { filter: UrlFilter; value: string }) {
+  const staging = useContext(Staging);
+  const shown = (staging?.staged[`url:${f.param}`]?.value as string | undefined) ?? value;
+  return (
+    <Pills
+      label={f.title}
+      value={shown}
+      onPick={(v) =>
+        staging?.stage(`url:${f.param}`, {
+          value: v,
+          url: (params) => {
+            const next = new URLSearchParams(params);
+            if (v === f.options[0].value) next.delete(f.param);
+            else next.set(f.param, v);
+            return next;
+          },
+        })
+      }
+      options={f.options}
+    />
   );
 }

@@ -22,3 +22,4 @@
 - [x] Torn or clotted bags on a godown purchase come off sellable stock into their own "(Damaged)" line (owner chose this, 2026-12-09).
 - [ ] Damaged stock: a way to sell damaged bags on a bill (at a lower rate) or write them off; today they only sit in the godown as "(Damaged)".
 - [ ] Purchases saved before 2026-12-09 with damaged bags still count them as good stock until the purchase is edited and saved again.
+- [ ] Go through every screen (sales, lorry sales, purchases, lorry purchases, rents, receipts, payments, expenses, orders, quotations, suspense loads, parties, vehicles) and give the owner Edit and Delete where one is missing (AGENTS.md rule 11).
