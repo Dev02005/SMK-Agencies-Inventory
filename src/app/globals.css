@@ -476,3 +476,28 @@ textarea:focus-visible {
     transition: none !important;
   }
 }
+
+/* Stock tiles: the 3D product models turn slowly; hovering a tile pauses its model, reduced motion keeps them still. */
+@keyframes art-spin {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(360deg);
+  }
+}
+
+.art-spin {
+  animation: art-spin 14s linear infinite;
+}
+
+.group:hover .art-spin {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .art-spin {
+    animation: none;
+    transform: rotateY(-32deg);
+  }
+}

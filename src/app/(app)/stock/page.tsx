@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ProductArt } from "@/components/stock/product-art";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -66,18 +67,25 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
             <SectionCard key={g.id} title={g.name} action={<span className="text-[13px] text-ink-secondary">{formatNumber(cementMT)} MT cement · {formatNumber(steelMT)} MT steel</span>}>
               <p className="-mt-2 mb-1 text-[13px] text-ink-secondary">In-charge: {inCharge(g.inCharge) || "not assigned"}</p>
               {rows.length === 0 && <p className="py-2.5 text-[14px] text-ink-tertiary">No stock here yet.</p>}
-              <ul className="divide-y divide-hairline">
+              {/* One tile per product, each with its own turning 3D model: a bag for cement, rods for steel, a box for the rest. */}
+              <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 xl:grid-cols-3">
                 {rows.map((r) => {
                   const p = product(r.productId);
                   const low = p && isLowStock(r.qty, p.unit);
+                  const mt = p ? toMT(r.qty, p.unit) : 0;
                   return (
-                    <li key={r.productId} className="flex items-center gap-3 py-2.5">
-                      <span className="flex-1 text-[15px] text-ink">{p?.name}</span>
-                      {low && <Chip tone="warning">Low</Chip>}
-                      <span className="text-right">
-                        <span className={cn("block text-[15px] font-medium tabular-nums", low ? "text-warning" : "text-ink")}>{lineQty(r.qty, p)}</span>
-                        {p && toMT(r.qty, p.unit) > 0 ? <span className="block text-[12px] text-ink-secondary">{formatNumber(toMT(r.qty, p.unit), 2)} MT</span> : null}
-                      </span>
+                    <li
+                      key={r.productId}
+                      className={cn(
+                        "group relative flex flex-col items-center rounded-2xl px-2 pb-3 pt-1 text-center",
+                        low ? "bg-warning-soft/45 ring-1 ring-warning/25" : "bg-card-subtle",
+                      )}
+                    >
+                      {low && <Chip tone="warning" className="absolute right-2 top-2 z-10">Low</Chip>}
+                      {p && <ProductArt product={p} size={104} />}
+                      <span className="mt-0.5 line-clamp-2 text-[14px] font-medium leading-[18px] text-ink">{p?.name ?? "Unknown product"}</span>
+                      <span className={cn("mt-1 text-[17px] font-semibold tabular-nums tracking-[-0.2px]", low ? "text-warning" : "text-ink")}>{lineQty(r.qty, p)}</span>
+                      {mt > 0 && <span className="text-[12px] text-ink-secondary">{formatNumber(mt, 2)} MT</span>}
                     </li>
                   );
                 })}

@@ -108,9 +108,21 @@
 - Why: the owner asked that personal vehicles be seen only in Private. Side effect: their paper renewals no longer appear in notifications.
 
 ## [2026-12-08] App name kept apart from the firm
-- Chose: a separate record `app-name.json` (name, short name) read through `getAppName()`, cached with the firms' tag so it follows a firm rename while unset. The sign-in page, sidebar, page titles, manifest and share image use it; bills, quotations, statements, reminders and the sign-in page's business details (JSON-LD) keep the firm's name.
+- Chose: a separate record `app-name.json` (name, short name) read through `getAppName()`, with a fixed default (it no longer follows a firm rename, which the owner reported as a bug). The sign-in page, sidebar, page titles, manifest and share image use it; bills, quotations, statements, reminders and the sign-in page's business details (JSON-LD) keep the firm's name.
 - Why: renaming the firm was renaming the app; the owner wanted to change the app's name on its own.
 
 ## [2026-12-08] No sample data anywhere
 - Chose: delete the sample generators (sample.ts, sample-phase2/3/4, sample-fleet) and build the lists only from the records (masters.ts). What has no record store yet is a typed empty list (`notStoredYet` in src/lib/data/index.ts), so those screens stay in shape and show empty; each moves to real records when its form is built. Sample-flagged lorries in the records are hidden, not deleted.
 - Why: the owner wants the app fully dynamic, showing only the firm's real records. Removing Advances was the owner's call too.
+
+## [2026-12-08] Approving a waiting sale inline in the list
+- Chose: rate and bill no. inputs in the sale's own row (DataTable gained `tableLink` so that row's first cell isn't a link), not a dialog.
+- Why: the owner asked for "same space like excel", not a separate box. Less common fields (discount, vehicle costs, reject) stay on the bill page.
+
+## [2026-12-08] Quick-note reminders without push notifications
+- Chose: `remindAt` and `done` on the note record; the bell adds due reminders on every request (outside the daily notifications cache); the notes ball sets client timers for the next 24 hours and toasts.
+- Why: no push service or background worker exists; this covers the app being open and the bell covers the rest. Browser push can come later.
+
+## [2026-12-08] 3D product models in CSS, not images or WebGL
+- Chose: CSS 3D faces (preserve-3d) for the bag, rod bundle and carton, coloured per product from its id, spinning with one CSS animation.
+- Why: the owner wanted a turning 3D bag, steel and box per product; CSS 3D adds no dependency or download and stays sharp. A three.js model would be heavier for a list of tiles.

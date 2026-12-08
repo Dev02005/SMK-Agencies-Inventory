@@ -17,7 +17,7 @@ Every screen reads only the firm's own records (Supabase online, `local-data/` o
 
 ## What is built (frontend phases F0–F6)
 
-Screens read the firm's records through `src/lib/data`. A few have no saved records yet (staff tours, targets, salary and loans, trips, vehicle service, GPS, insurance, documents, bad debts, cash counts) and show empty until a way to enter them is built.
+Screens read the firm's records through `src/lib/data`. A few have no saved records yet (staff tours, targets, salary and loans, trips, vehicle service, GPS, insurance, documents, cash counts) and show empty until a way to enter them is built.
 
 | Area | Screens |
 | --- | --- |
@@ -37,7 +37,7 @@ Screens read the firm's records through `src/lib/data`. A few have no saved reco
 | Expenses | `/money/expenses` by head with this month's split, `/money/expenses/new` with fixed heads, paid-from and vehicle/staff/godown tag |
 | Advances | `/money/advances` fixed-price cement commitments and plain advances, `/money/advances/[id]` bags supplied and left, `/money/advances/new` |
 | Ageing & reminders | `/money/ageing` 0–7 / 8–30 / 31–60 / 61–90 / 90+ grid, reminder selection and history |
-| Bad debts, banks | `/money/bad-debts` write-offs (owner only); `/money/banks` with **Add bank** (`/money/banks/add`: the IFSC fills in the bank); `/money/banks/[id]` with every transaction and a running balance, **Add entry** and **Import statement**; `/money/banks/new` |
+| Banks | `/money/banks` with **Add bank** (`/money/banks/add`: the IFSC fills in the bank); `/money/banks/[id]` with every transaction and a running balance, **Add entry** and **Import statement**; `/money/banks/new` |
 | Bank statement import | On a bank's page, choose or drop the statement PDF (`src/lib/statement-pdf.ts` reads it in the browser with pdf.js; nothing is uploaded). `src/lib/statement-parser.ts` finds the transactions table from its column headings, so SBI, HDFC, Union Bank, APGB, KVB and most other Indian banks read the same way, and checks every row against the statement's running balance. The preview shows the bank, account and period, warns if the account number doesn't match, leaves rows already in the account unticked, asks for the password of locked PDFs, and saves the ticked rows. Tested on real SBI, HDFC, Union Bank, APGB and KVB statements: 74 of 74 rows read and balanced |
 | Personal | `/personal` behind a 4-digit PIN the owner chooses the first time (kept hashed in the records; changed in Settings › Account), owner only: overview, chits, rents, insurance, personal banks, notes, documents |
 | Home by role | `/` shows a different screen per role: owner/office dashboard, field staff (cash, targets, visits, who to collect from), godown (bills to load, lorries arriving, stock, orders), driver (today's deliveries, cash, renewals) |

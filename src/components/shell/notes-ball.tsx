@@ -414,7 +414,7 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
       )}
       <div className="mt-2 flex items-center justify-between gap-2">
         {remind ? (
-          <span className="text-[13px] text-ink-secondary">{remindAt ? `Reminds you ${whenLabel(new Date(remindAt).toISOString())}` : "Pick a time"}</span>
+          <span className="text-[13px] text-ink-secondary">{remindAt ? `Reminder: ${whenLabel(new Date(remindAt).toISOString())}` : "Pick a time"}</span>
         ) : (
           <button type="button" onClick={openReminder} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[14px] font-medium text-accent hover:bg-accent-soft">
             <BellRing size={16} strokeWidth={1.9} aria-hidden />

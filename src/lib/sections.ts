@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ChartColumn,
-  CircleSlash,
   ClipboardList,
   FileText,
   FolderOpen,
@@ -132,14 +131,6 @@ const sections: Section[] = [
     roles: rolesFor("/money/banks"),
   },
   {
-    href: "/money/bad-debts",
-    title: "Bad debts",
-    description: "Amounts written off, with the owner's approval",
-    icon: CircleSlash,
-    tone: "green",
-    roles: rolesFor("/money/bad-debts"),
-  },
-  {
     href: "/parties",
     title: "Parties",
     description: "Customers, sub-dealers, companies and ledgers",
@@ -206,7 +197,7 @@ const byHref = (href: string) => sections.find((s) => s.href === href)!;
 export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
   { items: [home] },
   { label: "Sales", icon: Store, items: ["/sales", "/quotations", "/purchases"].map(byHref) },
-  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing", "/money/banks", "/money/bad-debts"].map(byHref) },
+  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing", "/money/banks"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: [byHref("/reports")] },
   { label: "Private", icon: Lock, items: [byHref("/personal")] },

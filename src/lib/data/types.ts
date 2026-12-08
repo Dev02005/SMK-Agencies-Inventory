@@ -191,7 +191,7 @@ export type Quotation = {
 
 export type LedgerEntry = {
   date: string;
-  kind: "opening" | "sale" | "receipt" | "purchase" | "payment" | "writeoff";
+  kind: "opening" | "sale" | "receipt" | "purchase" | "payment";
   ref: string;
   href?: string;
   narration: string;
@@ -249,7 +249,6 @@ export type Expense = {
   hasPhoto: boolean;
 };
 
-export type BadDebt = { id: string; partyId: string; date: string; amount: number; reason: string; approvedBy: string };
 
 /**
  * A company lorry bought to sell straight off the truck. It is sold as a whole, not bill by bill: once it is sold

@@ -15,7 +15,7 @@ import { loadFirms } from "./firms";
 import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
 import { reminderRules, reminderTemplates } from "./reminder-defaults";
 import { saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BadDebt, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
 
@@ -26,7 +26,6 @@ export type * from "./types";
  * empty lists so the screens and reports that read them stay in shape.
  */
 const notStoredYet = {
-  badDebts: [] as BadDebt[],
   cashCounts: [] as CashCount[],
   handovers: [] as CashHandover[],
   reminders: [] as Reminder[],
@@ -424,21 +423,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       }),
     );
 
-  notStoredYet.badDebts
-    .filter((b) => b.partyId === partyId)
-    .forEach((b) =>
-      rows.push({
-        date: b.date,
-        kind: "writeoff",
-        ref: "Written off",
-        href: "/money/bad-debts",
-        narration: `Bad debt: ${b.reason}`,
-        debit: 0,
-        credit: b.amount,
-      }),
-    );
-
-  const order = { opening: 0, sale: 1, purchase: 1, receipt: 2, payment: 2, writeoff: 3 };
+  const order = { opening: 0, sale: 1, purchase: 1, receipt: 2, payment: 2 };
   rows.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
   let balance = 0;
   return rows.map((r) => {
@@ -1381,7 +1366,7 @@ export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Prom
   });
 }
 
-// ── Ageing, reminders and bad debts ─────────────────────────────────────────
+// ── Ageing and reminders ─────────────────────────────────────────
 
 export async function getAgeingReport() {
   await live();
@@ -1412,11 +1397,6 @@ export async function getAgeingReport() {
 export async function getReminders() {
   await live();
   return [...notStoredYet.reminders].map((r) => ({ ...r, partyName: partyName(r.partyId) })).sort((a, b) => b.date.localeCompare(a.date));
-}
-
-export async function getBadDebts() {
-  await live();
-  return notStoredYet.badDebts.map((b) => ({ ...b, partyName: partyName(b.partyId), approvedByName: holderName(b.approvedBy) }));
 }
 
 // ── Banks ────────────────────────────────────────────────────────────────────
