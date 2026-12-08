@@ -2,6 +2,7 @@
 
 import { addLorryPurchase, deleteLorry, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills } from "@/lib/data";
 import type { Lorry } from "@/lib/data/types";
+import { checkDamaged } from "@/lib/damaged-bags";
 import { mobileOf } from "@/lib/mobile";
 import { lorrySaleValue, type DeviceLorry } from "@/lib/lorries";
 
@@ -18,6 +19,8 @@ export type LorryInput = {
   receivedOn?: string;
   lines: { productId: string; qty: number }[];
   invoiceValue: number;
+  /** Optional torn and clotted bags, per cement item. */
+  damaged?: { productId: string; torn: number; clotted: number }[];
 };
 
 export type LorryResult = { ok: true; billNumbers?: string[] } | { ok: false; problem: string };
@@ -62,6 +65,14 @@ async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit
   const invoiceValue = money(input.invoiceValue);
   if (invoiceValue === null) return "Enter the total invoice value in rupees.";
 
+  const damaged = checkDamaged(
+    input.damaged,
+    lines,
+    (id) => products.find((p) => p.id === id)?.unit === "bag",
+    (id) => products.find((p) => p.id === id)?.name ?? "That item",
+  );
+  if (typeof damaged === "string") return damaged;
+
   return {
     firmId: firm.id,
     companyId: company.id,
@@ -76,6 +87,7 @@ async function checkLorry(input: LorryInput, requireDriver = true): Promise<Omit
     unloadingCharges: false,
     lines,
     invoiceValue: invoiceValue || undefined,
+    ...(damaged.length ? { damaged } : {}),
   };
 }
 

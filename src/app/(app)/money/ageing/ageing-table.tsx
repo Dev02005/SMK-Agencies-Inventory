@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { IconButton } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { FilterChips } from "@/components/ui/filters";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { useToast } from "@/components/ui/toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/cn";
@@ -39,9 +39,22 @@ const bucketTone: Record<(typeof buckets)[number], string> = {
 export function AgeingTable({ rows }: { rows: Row[] }) {
   const toast = useToast();
   const [filter, setFilter] = useState<"all" | "due" | "30">("all");
+  const [sort, setSort] = useState<"unpaid" | "oldest" | "name">("unpaid");
   const [selected, setSelected] = useState<Set<string>>(() => new Set(rows.filter((r) => r.dueForReminder).map((r) => r.id)));
 
-  const shown = rows.filter((r) => (filter === "due" ? r.dueForReminder : filter === "30" ? r.ageing["31-60"] + r.ageing["61-90"] + r.ageing["90+"] > 0 : true));
+  const shown = rows.filter((r) => (filter === "due" ? r.dueForReminder : filter === "30" ? r.ageing["31-60"] + r.ageing["61-90"] + r.ageing["90+"] > 0 : true)).sort((a, b) =>
+    sort === "name" ? a.name.localeCompare(b.name) : sort === "oldest" ? b.ageing["90+"] + b.ageing["61-90"] - (a.ageing["90+"] + a.ageing["61-90"]) || b.unpaid - a.unpaid : b.unpaid - a.unpaid,
+  );
+  const showOptions: { value: "all" | "due" | "30"; label: string }[] = [
+    { value: "all", label: `All (${rows.length})` },
+    { value: "due", label: `Due for reminder (${rows.filter((r) => r.dueForReminder).length})` },
+    { value: "30", label: "Over 30 days" },
+  ];
+  const sortOptions: { value: "unpaid" | "oldest" | "name"; label: string }[] = [
+    { value: "unpaid", label: "Most unpaid" },
+    { value: "oldest", label: "Oldest dues first" },
+    { value: "name", label: "Name A to Z" },
+  ];
   const totals = buckets.map((b) => rows.reduce((s, r) => s + r.ageing[b], 0));
   const toggle = (id: string) =>
     setSelected((cur) => {
@@ -77,17 +90,22 @@ export function AgeingTable({ rows }: { rows: Row[] }) {
         <StatCard label="Due for a reminder" value={rows.filter((r) => r.dueForReminder).length} tone="warning" hint="parties" />
       </StatRow>
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <FilterChips
-          label="Show"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: "all", label: "All", count: rows.length },
-            { value: "due", label: "Due for reminder", count: rows.filter((r) => r.dueForReminder).length },
-            { value: "30", label: "Over 30 days" },
-          ]}
-        />
+      <div className="flex items-center justify-between gap-3">
+        <ListFilterSort
+          active={(filter !== "all" ? 1 : 0) + (sort !== "unpaid" ? 1 : 0)}
+          onClear={() => {
+            setFilter("all");
+            setSort("unpaid");
+          }}
+          result={`Show ${shown.length} ${shown.length === 1 ? "party" : "parties"}`}
+        >
+          <FilterSection title="Sort by" summary={sortOptions.find((o) => o.value === sort)?.label} changed={sort !== "unpaid"}>
+            <Choices label="Sort by" value={sort} onChange={setSort} options={sortOptions} />
+          </FilterSection>
+          <FilterSection title="Show" summary={showOptions.find((o) => o.value === filter)?.label} changed={filter !== "all"}>
+            <Choices label="Show" value={filter} onChange={setFilter} options={showOptions} />
+          </FilterSection>
+        </ListFilterSort>
         <IconButton
           label={pending ? "Sending..." : "Send reminders"}
           variant="primary"

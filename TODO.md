@@ -18,3 +18,4 @@
 ## Ideas (not committed)
 - Leave deductions in salary now that attendance is gone.
 - Reconnect staff names and phones on bills to WhatsApp reminders.
+- [ ] Ask the owner whether torn or clotted bags noted on a purchase should come off sellable stock (today they are a note only).

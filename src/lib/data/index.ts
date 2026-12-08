@@ -928,6 +928,8 @@ export type AddPurchaseInput = {
   onLorry?: boolean;
   lines: { productId: string; qty: number; rate?: number }[];
   total: number;
+  /** Optional torn and clotted bags; checked by the caller (checkDamaged). */
+  damaged?: { productId: string; torn: number; clotted: number }[];
 };
 
 export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
@@ -959,6 +961,7 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
       onLorry: input.onLorry,
       lines,
       total: input.total,
+      ...(input.damaged?.length ? { damaged: input.damaged } : {}),
     };
 
     saveLocalPurchase(purchase);

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { OwnerOnly } from "@/components/auth/owner-only";
 import { LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
@@ -73,35 +72,26 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/sales/lorri
   const billsIn = (l: (typeof all)[number]) => soldBills(l).filter((b) => inDateFilter(b.date, dates));
   const dated = all.filter((l) => dates.kind === "all" || inDateFilter(l.invoiceDate, dates) || billsIn(l).length > 0);
   const count = (state: LorryState) => dated.filter((l) => lorryState(l) === state).length;
-  const lorries = dated.filter((l) => lorryState(l) === show);
-  // Each tab keeps the other filters (dates) in its link.
-  const hrefFor = (state: LorryState) => {
-    const next = new URLSearchParams();
-    for (const [k, v] of Object.entries(params)) if (k !== "show" && typeof v === "string") next.set(k, v);
-    if (state === "sold") next.set("show", "sold");
-    const q = next.toString();
-    return q ? `/sales/lorries?${q}` : "/sales/lorries";
-  };
+  const oldestFirst = params.sort === "oldest";
+  const lorries = dated
+    .filter((l) => lorryState(l) === show)
+    .sort((a, b) => (oldestFirst ? 1 : -1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   return (
     <div className="space-y-4">
-      <nav aria-label="Lorry list" className="flex gap-2">
-        {tabs.map((t) => (
-          <Link
-            key={t.value}
-            href={hrefFor(t.value)}
-            aria-current={t.value === show ? "page" : undefined}
-            className={cn(
-              "inline-flex h-10 items-center gap-2 rounded-full px-4 text-[15px] transition-colors",
-              t.value === show ? "bg-accent-soft font-medium text-accent" : "border border-hairline bg-card text-ink-secondary hover:text-ink",
-            )}
-          >
-            {t.label}
-            <span className="tabular-nums">{count(t.value)}</span>
-          </Link>
-        ))}
-      </nav>
-      <DataTools title="Lorry sales" presets={salesPresets} />
+      {/* One Filter & sort button: dates, selling or sold out, and the order. */}
+      <DataTools
+        title="Lorry sales"
+        presets={salesPresets}
+        result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
+        urlFilters={[
+          { param: "show", title: "Lorries", options: tabs.map((t) => ({ value: t.value, label: `${t.label} (${count(t.value)})` })) },
+          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }] },
+        ]}
+      />
+      <h2 className="text-[15px] font-semibold text-ink">
+        {show === "sold" ? "Sold out lorries" : "Selling lorries"} <span className="font-normal tabular-nums text-ink-secondary">{lorries.length}</span>
+      </h2>
       {/* What Download gives: the lorry sale bills in the chosen dates, only lorry sales. */}
       <ExportTable
         title="Lorry sale bills"

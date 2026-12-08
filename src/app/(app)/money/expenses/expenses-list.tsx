@@ -7,17 +7,25 @@ import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
-import { FilterChips, SearchInput } from "@/components/ui/filters";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { SearchInput } from "@/components/ui/filters";
+import { defaultPresets } from "@/lib/date-filter";
 import type { Expense, ExpenseHead } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { expenseHeadLabels } from "@/lib/labels";
+
+type Order = "newest" | "oldest" | "amount";
+const orderLabels: Record<Order, string> = { newest: "Newest first", oldest: "Oldest first", amount: "Biggest amount" };
+const byOrder = (order: Order) => (a: { date: string; amount: number }, b: { date: string; amount: number }) =>
+  order === "amount" ? b.amount - a.amount : (order === "oldest" ? 1 : -1) * a.date.localeCompare(b.date);
 
 type Row = Expense & { paidFromLabel: string };
 
 export function ExpensesList({ expenses, month }: { expenses: Row[]; month: string }) {
   const [head, setHead] = useState<ExpenseHead | "all">("all");
   const [query, setQuery] = useState("");
+  const [order, setOrder] = useState<Order>("newest");
   const dates = useDateFilter();
 
   const q = query.trim().toLowerCase();
@@ -26,7 +34,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
       inDateFilter(e.date, dates) &&
       (head === "all" || e.head === head) &&
       (!q || `${e.description} ${e.tag?.label ?? ""} ${e.paidFromLabel}`.toLowerCase().includes(q)),
-  );
+  ).sort(byOrder(order));
   const thisMonth = expenses.filter((e) => e.date.startsWith(month));
   const byHead = (Object.keys(expenseHeadLabels) as ExpenseHead[])
     .map((h) => ({ head: h, total: thisMonth.filter((e) => e.head === h).reduce((s, e) => s + e.amount, 0) }))
@@ -58,16 +66,35 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
         </ul>
       </div>
 
-      <DataTools title="Expenses" />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <FilterChips
-          label="Expense head"
-          value={head}
-          onChange={setHead}
-          options={[{ value: "all" as const, label: "All" }, ...byHead.map((x) => ({ value: x.head, label: expenseHeadLabels[x.head] }))]}
-        />
-        <SearchInput value={query} onChange={setQuery} placeholder="Search description, vehicle or person" className="lg:w-80" />
-      </div>
+      {/* One Filter & sort button: dates, order and expense head; then search and Download. */}
+      <DataTools
+        title="Expenses"
+        filters={
+          <ListFilterSort
+            presets={defaultPresets}
+            active={(head !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
+            onClear={() => {
+              setHead("all");
+              setOrder("newest");
+            }}
+            result={`Show ${rows.length} ${rows.length === 1 ? "entry" : "entries"}`}
+          >
+            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "newest"}>
+              <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
+            </FilterSection>
+            <FilterSection title="Expense head" summary={head === "all" ? "All heads" : expenseHeadLabels[head]} changed={head !== "all"}>
+              <Choices<ExpenseHead | "all">
+                label="Expense head"
+                value={head}
+                onChange={setHead}
+                options={[{ value: "all", label: "All heads" }, ...(Object.keys(expenseHeadLabels) as ExpenseHead[]).map((h) => ({ value: h, label: expenseHeadLabels[h] }))]}
+              />
+            </FilterSection>
+          </ListFilterSort>
+        }
+      >
+        <SearchInput value={query} onChange={setQuery} placeholder="Search description, vehicle or person" className="min-w-0 flex-1 md:w-80 md:flex-none" />
+      </DataTools>
 
       <DataTable
         rows={rows}

@@ -7,7 +7,8 @@ import { IconButton } from "@/components/ui/button";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { ExportTable } from "@/components/ui/export-table";
-import { FilterChips } from "@/components/ui/filters";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { defaultPresets } from "@/lib/date-filter";
 import { cn } from "@/lib/cn";
 import type { Profile } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
@@ -54,22 +55,30 @@ export function NotificationList({ notices, profiles, today }: { notices: Notice
 
   return (
     <div className="space-y-4">
-      <DataTools title="Notifications" />
-      <ExportTable columns={["Date", "Notice", "Details", "Read"]} rows={visible.map((n) => [formatDate(n.date), n.title, n.body, read.has(n.id) ? "Yes" : "No"])} />
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <FilterChips
-          label="Show"
-          value={show}
-          onChange={setShow}
-          options={[
-            { value: "all", label: "All", count: mine.length },
-            { value: "unread", label: "Unread", count: unread.length },
-          ]}
-        />
+      {/* One Filter & sort button: dates and all or unread; then Mark all as read and Download. */}
+      <DataTools
+        title="Notifications"
+        filters={
+          <ListFilterSort presets={defaultPresets} active={show !== "all" ? 1 : 0} onClear={() => setShow("all")}>
+            <FilterSection title="Show" summary={show === "all" ? `All (${mine.length})` : `Unread (${unread.length})`} changed={show !== "all"}>
+              <Choices<"all" | "unread">
+                label="Show"
+                value={show}
+                onChange={setShow}
+                options={[
+                  { value: "all", label: `All (${mine.length})` },
+                  { value: "unread", label: `Unread (${unread.length})` },
+                ]}
+              />
+            </FilterSection>
+          </ListFilterSort>
+        }
+      >
         <IconButton label="Mark all as read" onClick={() => markRead(mine.map((n) => n.id))} disabled={!unread.length}>
           <CheckCheck size={19} strokeWidth={1.9} aria-hidden />
         </IconButton>
-      </div>
+      </DataTools>
+      <ExportTable columns={["Date", "Notice", "Details", "Read"]} rows={visible.map((n) => [formatDate(n.date), n.title, n.body, read.has(n.id) ? "Yes" : "No"])} />
 
       {groups.length === 0 && (
         <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">

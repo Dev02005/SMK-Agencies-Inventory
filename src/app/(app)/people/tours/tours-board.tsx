@@ -7,7 +7,8 @@ import { Chip, type ChipTone } from "@/components/ui/chip";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { ExportTable } from "@/components/ui/export-table";
-import { FilterChips } from "@/components/ui/filters";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { defaultPresets } from "@/lib/date-filter";
 import { cn } from "@/lib/cn";
 import type { TourVisit, VisitPurpose, VisitStatus } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
@@ -40,7 +41,37 @@ export function ToursBoard({ visits, staff, today }: { visits: Visit[]; staff: {
         <StatCard label="Planned ahead" value={mine.filter((v) => v.status === "planned").length} />
       </StatRow>
 
-      <DataTools title="Tours" />
+      {/* One Filter & sort button: dates, staff and (with all dates) past or coming visits. */}
+      <DataTools
+        title="Tours"
+        filters={
+          <ListFilterSort
+            presets={defaultPresets}
+            active={(who !== "all" ? 1 : 0) + (anyDate && when !== "upcoming" ? 1 : 0)}
+            onClear={() => {
+              setWho("all");
+              setWhen("upcoming");
+            }}
+          >
+            <FilterSection title="Staff" summary={who === "all" ? "Everyone" : staff.find((s) => s.id === who)?.name} changed={who !== "all"}>
+              <Choices label="Staff" value={who} onChange={setWho} options={[{ value: "all", label: "Everyone" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]} />
+            </FilterSection>
+            {anyDate && (
+              <FilterSection title="When" summary={when === "upcoming" ? "Today and ahead" : "Before today"} changed={when !== "upcoming"}>
+                <Choices<"past" | "upcoming">
+                  label="When"
+                  value={when}
+                  onChange={setWhen}
+                  options={[
+                    { value: "upcoming", label: "Today and ahead" },
+                    { value: "past", label: "Before today" },
+                  ]}
+                />
+              </FilterSection>
+            )}
+          </ListFilterSort>
+        }
+      />
       <ExportTable
         columns={["Date", "Staff", "Party", "Place", "Purpose", "Status", "Outcome", "Next"]}
         rows={days.flatMap((day) =>
@@ -49,25 +80,6 @@ export function ToursBoard({ visits, staff, today }: { visits: Visit[]; staff: {
             .map((v) => [formatDate(v.date), v.staffName, v.partyName, v.place, purposeLabel[v.purpose], v.status, v.outcome, v.nextAction]),
         )}
       />
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-        <FilterChips
-          label="Staff"
-          value={who}
-          onChange={setWho}
-          options={[{ value: "all", label: "Everyone" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]}
-        />
-        {anyDate && (
-          <FilterChips
-            label="When"
-            value={when}
-            onChange={setWhen}
-            options={[
-              { value: "upcoming", label: "Today and ahead" },
-              { value: "past", label: "Before today" },
-            ]}
-          />
-        )}
-      </div>
 
       {days.length === 0 && <p className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No visits for these dates.</p>}
       {days.map((day) => (

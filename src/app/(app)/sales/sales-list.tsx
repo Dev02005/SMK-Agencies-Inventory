@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -8,8 +8,9 @@ import { StatCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
-import { useDateFilter } from "@/components/ui/date-filter";
-import { FilterChips, SearchInput } from "@/components/ui/filters";
+import { useDateFilterControl } from "@/components/ui/date-filter";
+import { Choices, DatesSection, FilterSection, FilterSortButton } from "@/components/ui/filter-sort";
+import { SearchInput } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import type { SaleWithParty } from "@/lib/data";
 import type { Product, SaleStatus } from "@/lib/data/types";
@@ -35,6 +36,8 @@ export type PendingRequest = {
 export type ShareBill = { href: string; toNumber: boolean };
 
 type GodownSort = "none" | "asc" | "desc";
+type SortChoice = "newest" | "oldest" | "godown-asc" | "godown-desc";
+const sortLabels: Record<SortChoice, string> = { newest: "Newest first", oldest: "Oldest first", "godown-asc": "Godown A to Z", "godown-desc": "Godown Z to A" };
 
 /** What the owner has typed into a waiting sale's row so far. */
 type Draft = { billNo?: string; rates: Record<string, string> };
@@ -61,13 +64,15 @@ export function SalesList({
   const router = useRouter();
   const toast = useToast();
   const [role] = useViewAs();
-  const dates = useDateFilter(salesPresets);
+  const dateControl = useDateFilterControl(salesPresets);
+  const dates = dateControl.filter;
   // Home's "Needs your approval" opens this list with ?status=pending_approval&godown=<name>.
   const params = useSearchParams();
   const [status, setStatus] = useState<SaleStatus | "all">(() => (params.get("status") === "pending_approval" ? "pending_approval" : "all"));
   const [query, setQuery] = useState("");
   const [godown, setGodown] = useState<string>(() => params.get("godown") || "all");
   const [godownSort, setGodownSort] = useState<GodownSort>("none");
+  const [dateOrder, setDateOrder] = useState<"newest" | "oldest">("newest");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [approving, setApproving] = useState<string | null>(null);
 
@@ -84,12 +89,31 @@ export function SalesList({
           .toLowerCase()
           .includes(q)),
   );
-  // Sorting by godown keeps each godown's bills newest first, as they come.
-  const rows =
-    godownSort === "none" ? filtered : [...filtered].sort((a, b) => (godownSort === "asc" ? 1 : -1) * godownOf(a).localeCompare(godownOf(b)));
+  // By date (newest or oldest first); when sorted by godown too, each godown's bills keep that date order.
+  const byDate = (a: SaleWithParty, b: SaleWithParty) =>
+    (dateOrder === "newest" ? -1 : 1) * (a.billDate.localeCompare(b.billDate) || (a.billNo ?? Infinity) - (b.billNo ?? Infinity) || a.id.localeCompare(b.id));
+  const rows = [...filtered].sort(
+    (a, b) => (godownSort === "none" ? 0 : (godownSort === "asc" ? 1 : -1) * godownOf(a).localeCompare(godownOf(b))) || byDate(a, b),
+  );
   // From every bill, not just the dates picked, so the chips are the same on the server and in the browser.
   const godownOptions = [...new Set(sales.map(godownOf))].sort((a, b) => a.localeCompare(b));
   const nextSort: Record<GodownSort, GodownSort> = { none: "asc", asc: "desc", desc: "none" };
+  // The panel's single "Sort by" choice, made of the date order and the godown order (the column headers set them too).
+  const sortChoice: SortChoice = godownSort === "none" ? dateOrder : godownSort === "asc" ? "godown-asc" : "godown-desc";
+  function setSortChoice(choice: SortChoice) {
+    if (choice === "newest" || choice === "oldest") {
+      setGodownSort("none");
+      setDateOrder(choice);
+    } else setGodownSort(choice === "godown-asc" ? "asc" : "desc");
+  }
+  const activeFilters = [dates.kind !== salesPresets[0], status !== "all", godown !== "all", sortChoice !== "newest"].filter(Boolean).length;
+  function clearAll() {
+    setStatus("all");
+    setGodown("all");
+    setGodownSort("none");
+    setDateOrder("newest");
+    if (dates.kind !== salesPresets[0]) dateControl.go({ preset: salesPresets[0] });
+  }
   const SortIcon = godownSort === "asc" ? ArrowUp : godownSort === "desc" ? ArrowDown : ArrowUpDown;
 
   const saved = rows.filter((s) => s.status === "saved");
@@ -146,33 +170,57 @@ export function SalesList({
         />
       </div>
 
-      <DataTools title="Godown sales" presets={salesPresets} />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-2 md:flex-row md:gap-4">
-          <FilterChips
-            label="Status"
-            value={status}
-            onChange={setStatus}
-            options={[
-              { value: "all", label: "Any status" },
-              { value: "pending_approval", label: "Waiting" },
-              { value: "cancelled", label: "Cancelled" },
-            ]}
-          />
-          {godownOptions.length > 1 && (
-            <FilterChips
-              label="Godown"
-              value={godown}
-              onChange={setGodown}
-              options={[
-                { value: "all", label: "All godowns" },
-                ...godownOptions.map((name) => ({ value: name, label: name })),
-              ]}
-            />
-          )}
-        </div>
-        <SearchInput value={query} onChange={setQuery} placeholder="Search party, bill, cement or godown" className="lg:w-80" />
-      </div>
+      {/* One Filter & sort button opens dates, sort order, status and godown together; then search and Download / Share. */}
+      <DataTools
+        title="Godown sales"
+        presets={salesPresets}
+        compact
+        filters={
+          <FilterSortButton active={activeFilters} onClear={clearAll} result={`Show ${rows.length} ${rows.length === 1 ? "bill" : "bills"}`}>
+            <DatesSection presets={salesPresets} />
+            <FilterSection title="Sort by" summary={sortLabels[sortChoice]} changed={sortChoice !== "newest"}>
+              <Choices<SortChoice>
+                label="Sort by"
+                value={sortChoice}
+                onChange={setSortChoice}
+                options={[
+                  { value: "newest", label: "Newest first" },
+                  { value: "oldest", label: "Oldest first" },
+                  { value: "godown-asc", label: "Godown A to Z" },
+                  { value: "godown-desc", label: "Godown Z to A" },
+                ]}
+              />
+            </FilterSection>
+            <FilterSection title="Status" summary={status === "all" ? "Any status" : saleStatus[status].label} changed={status !== "all"}>
+              <Choices<SaleStatus | "all">
+                label="Status"
+                value={status}
+                onChange={setStatus}
+                options={[
+                  { value: "all", label: "Any status" },
+                  { value: "pending_approval", label: `Waiting (${inPeriod.filter((s) => s.status === "pending_approval").length})` },
+                  { value: "cancelled", label: "Cancelled" },
+                ]}
+              />
+            </FilterSection>
+            {godownOptions.length > 1 && (
+              <FilterSection title="Godown" summary={godown === "all" ? "All godowns" : godown} changed={godown !== "all"}>
+                <Choices label="Godown" value={godown} onChange={setGodown} options={[{ value: "all", label: "All godowns" }, ...godownOptions.map((name) => ({ value: name, label: name }))]} />
+              </FilterSection>
+            )}
+          </FilterSortButton>
+        }
+      >
+        <SearchInput value={query} onChange={setQuery} placeholder="Search party, bill, cement or godown" className="min-w-0 flex-1 md:w-80 md:flex-none" />
+      </DataTools>
+      {activeFilters > 0 && (
+        <p className="-mt-1 text-[13px] text-ink-secondary">
+          Showing {[dates.kind !== salesPresets[0] && dates.label, status !== "all" && saleStatus[status].label, godown !== "all" && godown, sortChoice !== "newest" && sortLabels[sortChoice]].filter(Boolean).join(" · ")}
+          <button type="button" onClick={clearAll} className="ml-2 cursor-pointer font-medium text-link hover:underline">
+            Clear
+          </button>
+        </p>
+      )}
 
       <DataTable
         rows={rows}
@@ -195,44 +243,67 @@ export function SalesList({
         })}
         columns={[
           {
+            // Bill no. with its date (and FOR / RENT) under it, so the table fits without scrolling sideways.
             key: "bill",
-            header: "Bill no.",
-            cell: (s) =>
-              editable(s) ? (
-                <label className="flex items-center gap-1">
-                  <span className="text-ink-secondary">#</span>
-                  <input
-                    aria-label={`Bill no. for ${s.partyName}`}
-                    inputMode="numeric"
-                    className={`${cellInput} w-[76px]`}
-                    value={billOf(s)}
-                    onChange={(e) => setDraft(s.id, (d) => ({ ...d, billNo: e.target.value.replace(/\D/g, "") }))}
-                  />
-                </label>
-              ) : s.billNo ? (
-                `#${s.billNo}`
-              ) : (
-                "No bill no. yet"
-              ),
-            className: "whitespace-nowrap font-medium text-ink",
+            header: (
+              <button
+                type="button"
+                onClick={() => setDateOrder(dateOrder === "newest" ? "oldest" : "newest")}
+                aria-label={`Bill and date, ${dateOrder} first. Tap for ${dateOrder === "newest" ? "oldest" : "newest"} first`}
+                title={dateOrder === "newest" ? "Newest first" : "Oldest first"}
+                className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", dateOrder === "oldest" && "text-accent")}
+              >
+                Bill / date
+                {dateOrder === "newest" ? <ArrowDown size={13} strokeWidth={2.2} aria-hidden /> : <ArrowUp size={13} strokeWidth={2.2} aria-hidden />}
+              </button>
+            ),
+            cell: (s) => (
+              <div className="py-0.5">
+                {editable(s) ? (
+                  <label className="flex items-center gap-1">
+                    <span className="text-ink-secondary">#</span>
+                    <input
+                      aria-label={`Bill no. for ${s.partyName}`}
+                      inputMode="numeric"
+                      className={`${cellInput} w-[76px]`}
+                      value={billOf(s)}
+                      onChange={(e) => setDraft(s.id, (d) => ({ ...d, billNo: e.target.value.replace(/\D/g, "") }))}
+                    />
+                  </label>
+                ) : (
+                  <span className="font-medium text-ink">{s.billNo ? `#${s.billNo}` : "No bill no. yet"}</span>
+                )}
+                <span className="mt-0.5 block whitespace-nowrap text-[13px] font-normal text-ink-secondary">
+                  {formatDate(s.billDate)} · {s.transportMode}
+                </span>
+              </div>
+            ),
+            className: "w-[150px]",
           },
-          { key: "date", header: "Date", cell: (s) => formatDate(s.billDate), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "party", header: "Party", cell: (s) => s.partyName, className: "min-w-[160px]" },
           {
-            key: "godown",
+            // Party with the godown it goes out from under it; the header sorts by godown.
+            key: "party",
             header: (
               <button
                 type="button"
                 onClick={() => setGodownSort(nextSort[godownSort])}
-                aria-label={`Sort by godown${godownSort === "none" ? "" : godownSort === "asc" ? ", A to Z" : ", Z to A"}`}
+                aria-label={`Party and godown. Sort by godown${godownSort === "none" ? "" : godownSort === "asc" ? ", now A to Z" : ", now Z to A"}`}
+                title="Sort by godown"
                 className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", godownSort !== "none" && "text-accent")}
               >
-                Godown
+                Party / godown
                 <SortIcon size={13} strokeWidth={2.2} aria-hidden />
               </button>
             ),
-            cell: (s) => godownOf(s),
-            className: "hidden max-w-[180px] text-ink-secondary lg:table-cell",
+            cell: (s) => (
+              <div className="min-w-0 py-0.5">
+                <span className="block text-ink">{s.partyName}</span>
+                <span className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-secondary">
+                  <Warehouse size={13} strokeWidth={1.9} className="shrink-0" aria-hidden />
+                  {godownOf(s)}
+                </span>
+              </div>
+            ),
           },
           {
             key: "items",
@@ -248,7 +319,6 @@ export function SalesList({
               </ul>
             ),
           },
-          { key: "transport", header: "Transport", cell: (s) => s.transportMode, className: "hidden whitespace-nowrap text-ink-secondary xl:table-cell" },
           {
             key: "total",
             header: "Total",

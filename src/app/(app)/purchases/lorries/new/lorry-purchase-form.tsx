@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { FirmPicker, type FirmChoice } from "@/components/forms/firm-picker";
+import { DamagedBagsInput, damagedFromDraft, damagedProblem, type DamagedDraft } from "@/components/forms/damaged-bags";
 import { filledLines, ItemLines, toNumber, type ItemLine } from "@/components/forms/item-lines";
 import { DatePicker } from "@/components/ui/date-picker";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
@@ -47,6 +48,7 @@ export function LorryPurchaseForm({
   const [lorryNo, setLorryNo] = useState("");
   const [driverMobile, setDriverMobile] = useState("");
   const [invoiceValue, setInvoiceValue] = useState("");
+  const [damaged, setDamaged] = useState<DamagedDraft>({});
 
   const offeredBy = (supplierId: string) => {
     const brands = companies.find((c) => c.id === supplierId)?.brands;
@@ -70,7 +72,7 @@ export function LorryPurchaseForm({
             ? "Enter what's on the lorry."
             : receivedDate < invoiceDate
               ? "The truck can't arrive before the invoice date."
-              : null;
+              : damagedProblem(damaged, lines, products);
 
   function save() {
     if (missing || pending) return;
@@ -85,6 +87,7 @@ export function LorryPurchaseForm({
         receivedOn: receivedDate,
         lines: loaded,
         invoiceValue: toNumber(invoiceValue),
+        damaged: damagedFromDraft(damaged, lines),
       });
       if (!result.ok) {
         toast(result.problem);
@@ -171,6 +174,7 @@ export function LorryPurchaseForm({
         <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">On the lorry</h2>
         <p className="mt-0.5 text-[13px] text-ink-secondary">The bags (or kg) that came on it.</p>
         <ItemLines lines={lines} onChange={setLines} products={offered} withRate={false} />
+        <DamagedBagsInput lines={lines} products={products} value={damaged} onChange={setDamaged} />
         <div className="mt-4 border-t border-hairline pt-4">
           <Field label="Total invoice value" htmlFor={`${id}-value`} hint="The total on the company's invoice">
             <AffixInput id={`${id}-value`} prefix="₹" inputMode="decimal" placeholder="0" value={invoiceValue} onChange={(e) => setInvoiceValue(e.target.value)} />

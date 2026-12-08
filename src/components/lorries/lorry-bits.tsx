@@ -1,4 +1,5 @@
 import { Truck } from "lucide-react";
+import { describeDamaged } from "@/lib/damaged-bags";
 import { Chip } from "@/components/ui/chip";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatDate, formatINR } from "@/lib/format";
@@ -44,9 +45,13 @@ export function LorryItems({ lorry, products }: { lorry: Lorry; products: Produc
     <ul className="mt-3 divide-y divide-hairline">
       {lorry.lines.map((l) => {
         const product = products.find((p) => p.id === l.productId);
+        const damage = describeDamaged(lorry.damaged?.filter((d) => d.productId === l.productId));
         return (
           <li key={l.productId} className="flex justify-between gap-3 py-2 text-[15px]">
-            <span className="text-ink">{product?.name ?? "Item"}</span>
+            <span className="text-ink">
+              {product?.name ?? "Item"}
+              {damage && <span className="block text-[13px] text-warning">Damaged: {damage}</span>}
+            </span>
             <span className="tabular-nums text-ink">{lineQty(l.qty, product)}</span>
           </li>
         );

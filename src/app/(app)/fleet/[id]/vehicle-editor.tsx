@@ -133,9 +133,6 @@ export function VehicleEditor({
               onChange={(e) => (setNumber(e.target.value.toUpperCase()), setProblem(undefined))}
             />
           </Field>
-          <Field label="Type" htmlFor={`${id}-kind`}>
-            <Select id={`${id}-kind`} label="Type" value={kind} onChange={(next) => setKind(next as Kind)} options={kindsFor[group]} />
-          </Field>
           <Field label="Model" htmlFor={`${id}-model`} hint="Like Eicher or Mahindra Bolero">
             <input id={`${id}-model`} className={inputClass} maxLength={60} value={model} onChange={(e) => setModel(e.target.value)} />
           </Field>

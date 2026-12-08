@@ -1,11 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addPurchase, deletePurchase, type AddPurchaseInput } from "@/lib/data";
+import { addPurchase, deletePurchase, getProducts, type AddPurchaseInput } from "@/lib/data";
+import { checkDamaged } from "@/lib/damaged-bags";
 
 export async function createPurchaseAction(input: AddPurchaseInput) {
   try {
-    const purchase = await addPurchase(input);
+    const products = await getProducts();
+    const damaged = checkDamaged(
+      input.damaged,
+      input.lines,
+      (id) => products.find((p) => p.id === id)?.unit === "bag",
+      (id) => products.find((p) => p.id === id)?.name ?? "That item",
+    );
+    if (typeof damaged === "string") return { ok: false as const, error: damaged };
+    const purchase = await addPurchase({ ...input, damaged });
     revalidatePath("/purchases");
     revalidatePath("/purchases/new");
     revalidatePath("/purchases", "layout");

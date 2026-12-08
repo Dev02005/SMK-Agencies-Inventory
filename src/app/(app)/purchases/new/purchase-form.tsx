@@ -3,6 +3,7 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FirmPicker, type FirmChoice } from "@/components/forms/firm-picker";
+import { DamagedBagsInput, damagedFromDraft, damagedProblem, type DamagedDraft } from "@/components/forms/damaged-bags";
 import { filledLines, ItemLines, toNumber, type ItemLine } from "@/components/forms/item-lines";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { SubmitBar } from "@/components/ui/submit-bar";
@@ -60,6 +61,7 @@ export function PurchaseForm({
   const [lines, setLines] = useState<ItemLine[]>([]);
   // One total from the company's invoice instead of a rate per bag.
   const [invoiceValue, setInvoiceValue] = useState("");
+  const [damaged, setDamaged] = useState<DamagedDraft>({});
   const total = toNumber(invoiceValue);
   const missing = !firmId
     ? "Choose which firm this purchase is for."
@@ -71,7 +73,7 @@ export function PurchaseForm({
       ? "Enter the quantity for at least one item."
       : !(total > 0)
         ? "Enter the total invoice value."
-        : null;
+        : damagedProblem(damaged, lines, products);
 
   async function save() {
     if (missing || saving) return;
@@ -92,6 +94,7 @@ export function PurchaseForm({
         rate: l.rate ? toNumber(l.rate) : undefined,
       })),
       total,
+      damaged: damagedFromDraft(damaged, lines),
     });
     setSaving(false);
     if (!result.ok) {
@@ -104,6 +107,7 @@ export function PurchaseForm({
     setDriverMobile("");
     setLines([]);
     setInvoiceValue("");
+    setDamaged({});
     router.push("/purchases");
     router.refresh();
   }
@@ -200,6 +204,7 @@ export function PurchaseForm({
       <section className="surface p-5">
         <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">Items</h2>
         <ItemLines lines={lines} onChange={setLines} products={offered} withRate={false} />
+        <DamagedBagsInput lines={lines} products={products} value={damaged} onChange={setDamaged} />
         <div className="mt-4 border-t border-hairline pt-4">
           <Field label="Total invoice value" htmlFor={`${id}-value`} hint="The total on the company's invoice">
             <AffixInput id={`${id}-value`} prefix="₹" inputMode="decimal" placeholder="0" value={invoiceValue} onChange={(e) => setInvoiceValue(e.target.value)} />

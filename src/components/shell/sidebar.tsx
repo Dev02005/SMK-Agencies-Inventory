@@ -63,18 +63,14 @@ export function Sidebar({
         collapsed ? "w-[72px] px-2.5" : "w-64 px-3",
       )}
     >
-      {/* Brand: the SKA logo tile and the firm's name, with the collapse button */}
+      {/* Brand: the SKA logo (no tile behind it) and the firm's name, with the collapse button */}
       <div className={cn("mb-5 flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2 px-1.5")}>
         <Link
           href="/"
           aria-label={`${firmName}, home`}
           className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed && "justify-center p-1")}
         >
-          <div className="size-9 shrink-0 rounded-[10px] bg-gradient-to-tr from-[#ea580c] via-[#f59e0b] to-[#fbbf24] p-0.5">
-            <div className="flex size-full items-center justify-center rounded-[8px] bg-[#0c1e38] p-1">
-              <Image src="/logo.png" alt="SKA" width={32} height={14} unoptimized className="object-contain" style={{ height: "auto" }} />
-            </div>
-          </div>
+          <Image src="/logo.png" alt="SKA" width={110} height={46} unoptimized className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
           {!collapsed && (
             <div className="min-w-0">
               <span className="line-clamp-1 text-[14px] font-semibold leading-tight tracking-[-0.2px] text-ink">{firmName}</span>

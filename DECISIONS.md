@@ -126,3 +126,11 @@
 ## [2026-12-08] 3D product models in CSS, not images or WebGL
 - Chose: CSS 3D faces (preserve-3d) for the bag, rod bundle and carton, coloured per product from its id, spinning with one CSS animation.
 - Why: the owner wanted a turning 3D bag, steel and box per product; CSS 3D adds no dependency or download and stays sharp. A three.js model would be heavier for a list of tiles.
+
+## [2026-12-08] One Filter & sort button on every list
+- Chose: DataTools always draws a single Filter & sort button (a panel, or a bottom sheet on phones, with folding sections) in place of chip rows; server lists keep their filters in the address (`urlFilters`), browser lists keep them in state (`ListFilterSort`).
+- Why: the owner found the rows of chips cluttered and asked for the sales list's Filter & sort everywhere a list is filtered or sorted.
+
+## [2026-12-08] Damaged bags are a note, not a stock change
+- Chose: torn and clotted bags are saved on the purchase or lorry (`damaged`) and shown with it; godown stock and lorry stock still count every bag that came.
+- Why: the owner asked for them as an optional mention. Whether damaged bags should come off sellable stock (or go to a claim with the company) is the owner's call later.

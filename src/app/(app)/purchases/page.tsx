@@ -10,6 +10,7 @@ import { getFirms, getGodowns, getProducts, getPurchases } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { pageDateFilter } from "@/lib/page-dates";
+import { describeDamaged } from "@/lib/damaged-bags";
 import { describeQuantities, sumQuantities } from "@/lib/quantities";
 import { DeletePurchaseButton } from "./[id]/delete-purchase-button";
 
@@ -35,10 +36,14 @@ export default function PurchasesPage({ searchParams }: PageProps<"/purchases">)
 }
 
 async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purchases">["searchParams"] }) {
-  const [all, products, godowns, dates, firms] = await Promise.all([getPurchases(), getProducts(), getGodowns(), pageDateFilter(searchParams), getFirms()]);
+  const [all, products, godowns, dates, firms, params] = await Promise.all([getPurchases(), getProducts(), getGodowns(), pageDateFilter(searchParams), getFirms(), searchParams]);
   const firmName = (id?: string) => (firms.find((f) => f.id === id) ?? firms.find((f) => f.primary))?.name ?? "–";
   // Lorries sold straight off the truck are under Lorry purchases.
-  const purchases = all.filter((p) => !p.onLorry && inDateFilter(p.receivedDate, dates));
+  const purchases = all
+    .filter((p) => !p.onLorry && inDateFilter(p.receivedDate, dates) && (params.damaged !== "yes" || Boolean(p.damaged?.length)))
+    .sort((a, b) =>
+      params.sort === "amount" ? b.total - a.total : (params.sort === "oldest" ? 1 : -1) * (a.receivedDate.localeCompare(b.receivedDate) || a.id.localeCompare(b.id)),
+    );
   const qty = sumQuantities(purchases.flatMap((p) => p.lines), products);
   const godownName = (id: string) => godowns.find((g) => g.id === id)?.name ?? "–";
 
@@ -49,7 +54,14 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
         <StatCard label="Cement" value={`${formatNumber(qty.bags)} bags`} hint={`${formatNumber(qty.cementMT)} MT`} />
         <StatCard label="Steel" value={`${formatNumber(qty.steelMT)} MT`} hint={`${formatNumber(qty.kg)} kg`} />
       </StatRow>
-      <DataTools title="Purchases" />
+      <DataTools
+        title="Purchases"
+        result={`Show ${purchases.length} ${purchases.length === 1 ? "purchase" : "purchases"}`}
+        urlFilters={[
+          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "amount", label: "Biggest amount" }] },
+          { param: "damaged", title: "Damaged bags", options: [{ value: "any", label: "Any" }, { value: "yes", label: "With damaged bags" }] },
+        ]}
+      />
       <DataTable
         rows={purchases}
         empty="No purchases for these dates."
@@ -77,7 +89,17 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
           { key: "invoice", header: "Company invoice no.", cell: (p) => p.invoiceNo, className: "hidden text-ink-secondary lg:table-cell" },
           { key: "lorry", header: "Truck number", cell: (p) => p.lorryNo, className: "hidden whitespace-nowrap text-ink-secondary lg:table-cell" },
           { key: "godown", header: "Godown", cell: (p) => godownName(p.godownId), className: "hidden text-ink-secondary xl:table-cell" },
-          { key: "qty", header: "Quantity", cell: (p) => describeQuantities(p.lines, products), className: "whitespace-nowrap text-ink-secondary" },
+          {
+            key: "qty",
+            header: "Quantity",
+            cell: (p) => (
+              <>
+                {describeQuantities(p.lines, products)}
+                {describeDamaged(p.damaged) && <span className="block text-[13px] text-warning">Damaged: {describeDamaged(p.damaged)}</span>}
+              </>
+            ),
+            className: "whitespace-nowrap text-ink-secondary",
+          },
           { key: "total", header: "Amount", align: "right", cell: (p) => formatINR(p.total) },
           {
             key: "actions",

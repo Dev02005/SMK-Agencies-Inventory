@@ -164,6 +164,8 @@ export type Purchase = {
   /** A lorry sold off the truck, once sold out: when, and what it sold for. */
   soldOut?: { on: string; value: number; notes?: string };
   lines: { productId: string; qty: number; rate: number }[];
+  /** Optional: cement bags that came torn or clotted, per item (a note; the stock counts every bag). */
+  damaged?: { productId: string; torn: number; clotted: number }[];
   total: number;
 };
 
@@ -272,6 +274,8 @@ export type Lorry = {
   unloadingCharges: boolean;
   /** What came on it: bags of cement, kg of steel. */
   lines: { productId: string; qty: number }[];
+  /** Optional: cement bags that came torn or clotted, per item. */
+  damaged?: { productId: string; torn: number; clotted: number }[];
   /** The total on the company's invoice. */
   invoiceValue?: number;
   /**

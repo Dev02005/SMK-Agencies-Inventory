@@ -6,7 +6,9 @@ import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
-import { FilterChips, SearchInput } from "@/components/ui/filters";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { SearchInput } from "@/components/ui/filters";
+import { defaultPresets } from "@/lib/date-filter";
 import { Segmented } from "@/components/ui/segmented";
 import type { Payment, PaymentMode, Receipt } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
@@ -14,6 +16,11 @@ import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { paymentModeLabels } from "@/lib/labels";
 
 type Named<T> = T & { partyName: string };
+
+type Order = "newest" | "oldest" | "amount";
+const orderLabels: Record<Order, string> = { newest: "Newest first", oldest: "Oldest first", amount: "Biggest amount" };
+const byOrder = (order: Order) => (a: { date: string; amount: number }, b: { date: string; amount: number }) =>
+  order === "amount" ? b.amount - a.amount : (order === "oldest" ? 1 : -1) * a.date.localeCompare(b.date);
 
 export function MoneyLists({
   receipts,
@@ -32,13 +39,14 @@ export function MoneyLists({
   const [tab, setTab] = useState<"receipts" | "payments">("receipts");
   const [mode, setMode] = useState<PaymentMode | "all">("all");
   const [query, setQuery] = useState("");
+  const [order, setOrder] = useState<Order>("newest");
   const dates = useDateFilter();
 
   const q = query.trim().toLowerCase();
-  const filter = <T extends { date: string; mode: PaymentMode; partyName: string; reference?: string }>(rows: T[]) =>
+  const filter = <T extends { date: string; amount: number; mode: PaymentMode; partyName: string; reference?: string }>(rows: T[]) =>
     rows.filter(
       (r) => inDateFilter(r.date, dates) && (mode === "all" || r.mode === mode) && (!q || `${r.partyName} ${r.reference ?? ""}`.toLowerCase().includes(q)),
-    );
+    ).sort(byOrder(order));
 
   const monthTotal = (rows: { date: string; amount: number }[]) => rows.filter((r) => r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0);
   const cashWithStaff = receipts.filter((r) => r.mode === "cash" && r.collectedBy && fieldStaff.includes(r.collectedBy));
@@ -51,28 +59,44 @@ export function MoneyLists({
         <StatCard label="Collected by staff" value={formatINR(cashWithStaff.filter((r) => r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0))} hint="cash, this month" />
       </StatRow>
 
-      <DataTools title={tab === "receipts" ? "Receipts" : "Payments"} />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-          <Segmented
-            label="Show"
-            className="md:w-64"
-            value={tab}
-            onChange={setTab}
-            options={[
-              { value: "receipts", label: "Receipts" },
-              { value: "payments", label: "Payments" },
-            ]}
-          />
-          <FilterChips
-            label="Payment mode"
-            value={mode}
-            onChange={setMode}
-            options={[{ value: "all" as const, label: "All modes" }, ...(Object.keys(paymentModeLabels) as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
-          />
-        </div>
-        <SearchInput value={query} onChange={setQuery} placeholder="Search party or reference" className="lg:w-72" />
-      </div>
+      <Segmented
+        label="Show"
+        className="md:w-64"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: "receipts", label: "Receipts" },
+          { value: "payments", label: "Payments" },
+        ]}
+      />
+      {/* One Filter & sort button: dates, order and payment mode; then search and Download. */}
+      <DataTools
+        title={tab === "receipts" ? "Receipts" : "Payments"}
+        filters={
+          <ListFilterSort
+            presets={defaultPresets}
+            active={(mode !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
+            onClear={() => {
+              setMode("all");
+              setOrder("newest");
+            }}
+          >
+            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "newest"}>
+              <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
+            </FilterSection>
+            <FilterSection title="Payment mode" summary={mode === "all" ? "All modes" : paymentModeLabels[mode]} changed={mode !== "all"}>
+              <Choices<PaymentMode | "all">
+                label="Payment mode"
+                value={mode}
+                onChange={setMode}
+                options={[{ value: "all", label: "All modes" }, ...(Object.keys(paymentModeLabels) as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
+              />
+            </FilterSection>
+          </ListFilterSort>
+        }
+      >
+        <SearchInput value={query} onChange={setQuery} placeholder="Search party or reference" className="min-w-0 flex-1 md:w-72 md:flex-none" />
+      </DataTools>
 
       {tab === "receipts" ? (
         <DataTable

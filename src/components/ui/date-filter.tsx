@@ -4,6 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { FilterChips } from "@/components/ui/filters";
+import { Select } from "@/components/ui/select";
+import { cn } from "@/lib/cn";
 import { defaultPresets, presetLabels, resolveDateFilter, withDateFilter, type DateFilter, type DatePreset } from "@/lib/date-filter";
 import { addDaysISO, todayISO } from "@/lib/format";
 
@@ -18,11 +20,30 @@ type Choice = DatePreset | "day" | "range";
  * All dates · Today · Last 7 days · This month · Pick a day · From – to. The choice goes into the address
  * (see lib/date-filter), so the page and its download both follow it.
  */
-export function DateFilterBar({ presets = defaultPresets }: { presets?: DatePreset[] }) {
+export function DateFilterBar({ presets = defaultPresets, compact = false }: { presets?: DatePreset[]; compact?: boolean }) {
   return (
-    <Suspense fallback={<Chips presets={presets} value={presets[0]} onChange={() => {}} />}>
-      <LiveDateFilter presets={presets} />
+    <Suspense fallback={compact ? <DatesSelect presets={presets} value={presets[0]} onChange={() => {}} /> : <Chips presets={presets} value={presets[0]} onChange={() => {}} />}>
+      <LiveDateFilter presets={presets} compact={compact} />
     </Suspense>
+  );
+}
+
+/** The same choices as one dropdown button, for a toolbar with other filters beside it. */
+function DatesSelect({ presets, value, onChange }: { presets: DatePreset[]; value: Choice; onChange: (choice: Choice) => void }) {
+  return (
+    <Select
+      label="Dates"
+      aria-label="Dates"
+      size="pill"
+      className={cn("sm:w-44", value !== presets[0] && "border-accent/50 bg-accent-soft text-accent")}
+      value={value}
+      onChange={(v) => onChange(v as Choice)}
+      options={[
+        ...presets.map((p) => ({ value: p, label: presetLabels[p] })),
+        { value: "day", label: "Pick a day" },
+        { value: "range", label: "From – to" },
+      ]}
+    />
   );
 }
 
@@ -37,7 +58,13 @@ function Chips({ presets, value, onChange }: { presets: DatePreset[]; value: Cho
   );
 }
 
-function LiveDateFilter({ presets }: { presets: DatePreset[] }) {
+export type DateChoice = Choice;
+
+/**
+ * The date filter in the address and how to change it, for a page that draws its own controls (e.g. inside a
+ * Filter & sort panel): pick a preset, "day" or "range", or go to an exact day or range.
+ */
+export function useDateFilterControl(presets: DatePreset[] = defaultPresets) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -54,6 +81,37 @@ function LiveDateFilter({ presets }: { presets: DatePreset[] }) {
     else if (choice === "range") go({ from: filter.from || addDaysISO(today, -6), to: filter.to || today });
     else go({ preset: choice });
   };
+
+  return { filter, today, go, pick };
+}
+
+function LiveDateFilter({ presets, compact }: { presets: DatePreset[]; compact: boolean }) {
+  const { filter, go, pick } = useDateFilterControl(presets);
+
+  if (compact) {
+    // One button; a picked day or range shows its dates in it, with the calendars right beside.
+    return (
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <DatesSelect presets={presets} value={filter.kind} onChange={pick} />
+        {filter.kind === "day" && (
+          <div className="w-40">
+            <DatePicker size="pill" label="Day" value={filter.from} onChange={(on) => on && go({ on })} />
+          </div>
+        )}
+        {filter.kind === "range" && (
+          <>
+            <div className="w-40">
+              <DatePicker size="pill" label="From" value={filter.from} max={filter.to || undefined} onChange={(from) => go({ from, to: filter.to })} />
+            </div>
+            <span className="text-[14px] text-ink-secondary">to</span>
+            <div className="w-40">
+              <DatePicker size="pill" label="To" value={filter.to} min={filter.from || undefined} onChange={(to) => go({ from: filter.from, to })} />
+            </div>
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="min-w-0 space-y-2">

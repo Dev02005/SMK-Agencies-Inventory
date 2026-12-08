@@ -7,6 +7,7 @@ import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getGodowns, getProducts, getPurchase } from "@/lib/data";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
+import { describeDamaged } from "@/lib/damaged-bags";
 import { lineQty } from "@/lib/quantities";
 import { toMT } from "@/lib/sales";
 import { DeletePurchaseButton } from "./delete-purchase-button";
@@ -58,9 +59,13 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
           <ul className="divide-y divide-hairline">
             {purchase.lines.map((l, i) => {
               const p = products.find((x) => x.id === l.productId);
+              const damage = describeDamaged(purchase.damaged?.filter((d) => d.productId === l.productId));
               return (
                 <li key={i} className="flex justify-between gap-4 py-3">
-                  <p className="text-[15px] font-medium text-ink">{p?.name}</p>
+                  <p className="text-[15px] font-medium text-ink">
+                    {p?.name}
+                    {damage && <span className="block text-[13px] font-normal text-warning">Damaged: {damage}</span>}
+                  </p>
                   <p className="text-right text-[15px] tabular-nums text-ink">
                     {lineQty(l.qty, p)}
                     {p && <span className="block text-[13px] text-ink-secondary">{formatNumber(toMT(l.qty, p.unit), 3)} MT</span>}

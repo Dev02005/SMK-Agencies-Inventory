@@ -13,6 +13,7 @@ import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryState, lorryStateChip } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
+import { describeDamaged } from "@/lib/damaged-bags";
 import { describeQuantities } from "@/lib/quantities";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { removeLorry } from "./actions";
@@ -49,15 +50,28 @@ export default function LorryPurchasesPage({ searchParams }: PageProps<"/purchas
 }
 
 async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/lorries">["searchParams"] }) {
-  const [all, products, dates, firms] = await Promise.all([getLorries(), getProducts(), pageDateFilter(searchParams), getFirms()]);
-  const lorries = all.filter((l) => inDateFilter(l.invoiceDate, dates));
+  const [all, products, dates, firms, params] = await Promise.all([getLorries(), getProducts(), pageDateFilter(searchParams), getFirms(), searchParams]);
+  const lorries = all
+    .filter((l) => inDateFilter(l.invoiceDate, dates) && (params.damaged !== "yes" || Boolean(l.damaged?.length)))
+    .sort((a, b) =>
+      params.sort === "amount"
+        ? (b.invoiceValue ?? 0) - (a.invoiceValue ?? 0)
+        : (params.sort === "oldest" ? 1 : -1) * (a.invoiceDate.localeCompare(b.invoiceDate) || a.id.localeCompare(b.id)),
+    );
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   return (
     <div className="space-y-4">
-      <DataTools title="Lorry purchases" />
+      <DataTools
+        title="Lorry purchases"
+        result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
+        urlFilters={[
+          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "amount", label: "Biggest amount" }] },
+          { param: "damaged", title: "Damaged bags", options: [{ value: "any", label: "Any" }, { value: "yes", label: "With damaged bags" }] },
+        ]}
+      />
       <ExportTable
         title="Lorry purchases"
-        columns={["Invoice number", "Invoice date", "Truck received on", "Firm", "Truck number", "Company", "Driver number", "Items", "Invoice value", "Paper copy", "Unloading paid to us", "Sale invoice", "Status"]}
+        columns={["Invoice number", "Invoice date", "Truck received on", "Firm", "Truck number", "Company", "Driver number", "Items", "Damaged bags", "Invoice value", "Paper copy", "Unloading paid to us", "Sale invoice", "Status"]}
         rows={lorries.map((l) => [
           l.invoiceNo ?? "",
           formatDate(l.invoiceDate),
@@ -67,6 +81,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
           l.companyName,
           l.driverMobile ?? "",
           describeQuantities(l.lines, products),
+          describeDamaged(l.damaged),
           l.invoiceValue ? formatINR(l.invoiceValue) : "",
           l.invoicePaperKept ? "Yes" : "No",
           l.unloadingCharges ? "Yes" : "No",
