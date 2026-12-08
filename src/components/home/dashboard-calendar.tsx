@@ -31,7 +31,7 @@ export function DashboardCalendar({ activity, today, className }: { activity: Ac
 function CalendarCardFallback({ className }: { className?: string }) {
   return (
     <section className={cn("surface p-5 md:p-6", className)} aria-label="Calendar">
-      <div className="h-[340px] animate-pulse rounded-xl bg-card-subtle" />
+      <div className="h-[420px] animate-pulse rounded-xl bg-card-subtle" />
     </section>
   );
 }
@@ -128,9 +128,9 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
       type="button"
       onClick={() => setFocus(shiftCalendarMonths(focus, by))}
       aria-label={label}
-      className="grid size-7 shrink-0 place-items-center rounded-full text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
+      className="grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
     >
-      <Icon size={16} strokeWidth={2} aria-hidden />
+      <Icon size={18} strokeWidth={2} aria-hidden />
     </button>
   );
 
@@ -160,19 +160,19 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
         </div>
       </div>
 
-      <div className="mt-3 flex items-center gap-0.5">
+      <div className="mt-4 flex items-center gap-0.5">
         {stepButton(-12, "Previous year", ChevronsLeft)}
         {stepButton(-1, "Previous month", ChevronLeft)}
-        <p id={`${autoId}-month`} className="flex-1 whitespace-nowrap text-center text-[15px] font-semibold tracking-[-0.2px] text-ink" aria-live="polite">
+        <p id={`${autoId}-month`} className="flex-1 whitespace-nowrap text-center text-[17px] font-semibold tracking-[-0.2px] text-ink" aria-live="polite">
           {MONTH_NAMES[m]} {y}
         </p>
         {stepButton(1, "Next month", ChevronRight)}
         {stepButton(12, "Next year", ChevronsRight)}
       </div>
 
-      <div className="mt-2 grid grid-cols-7 text-center text-[12px] font-medium text-ink-tertiary" aria-hidden>
+      <div className="mt-3 grid grid-cols-7 text-center text-[13px] font-medium text-ink-tertiary" aria-hidden>
         {WEEKDAYS_SHORT.map((w) => (
-          <span key={w} className="py-1">
+          <span key={w} className="py-1.5">
             {w}
           </span>
         ))}
@@ -184,7 +184,7 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
         aria-labelledby={`${autoId}-month`}
         onKeyDown={onGridKey}
         onMouseLeave={() => setHovered(null)}
-        className="mt-0.5 grid grid-cols-7 gap-y-1"
+        className="mt-0.5 grid grid-cols-7 gap-y-1.5"
       >
         {days.map((iso) => {
           const inMonth = partsOf(iso).m === m;
@@ -219,7 +219,7 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
               onClick={() => selectDay(iso)}
               onMouseEnter={() => setHovered(iso)}
               className={cn(
-                "relative mx-auto flex h-9 w-full max-w-[38px] flex-col items-center justify-center text-[13px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+                "relative mx-auto flex h-11 w-full max-w-[48px] flex-col items-center justify-center text-[15px] tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                 isSolid || !isInRange ? "rounded-full" : "rounded-lg",
                 isSolid
                   ? "bg-accent font-semibold text-white"
@@ -235,8 +235,8 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
               <span className="leading-none">{partsOf(iso).d}</span>
               {(hasIn || hasOut) && (
                 <span className="mt-1 flex items-center gap-0.5" aria-hidden>
-                  {hasIn && <span className={cn("size-1 rounded-full", isSolid ? "bg-white" : "bg-accent")} />}
-                  {hasOut && <span className={cn("size-1 rounded-full", isSolid ? "bg-gold-200" : "bg-brand")} />}
+                  {hasIn && <span className={cn("size-1.5 rounded-full", isSolid ? "bg-white" : "bg-accent")} />}
+                  {hasOut && <span className={cn("size-1.5 rounded-full", isSolid ? "bg-gold-200" : "bg-brand")} />}
                 </span>
               )}
             </button>
@@ -244,7 +244,7 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
         })}
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12px] text-ink-secondary">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[13px] text-ink-secondary">
         <div className="flex items-center gap-3" aria-hidden>
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-accent" /> Inflow
@@ -258,7 +258,7 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
         </span>
       </div>
 
-      <div className="mt-2.5 rounded-xl bg-card-subtle px-3.5 py-2.5 text-[13px]">
+      <div className="mt-3 rounded-xl bg-card-subtle px-4 py-3 text-[14px]">
         {inspectedDay ? (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <span className="font-medium text-ink">{formatDate(inspectedDay)}</span>
