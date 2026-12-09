@@ -7,6 +7,7 @@
 - [ ] Assign each driver to their commercial vehicle (People › driver › Edit, or Vehicles › vehicle › Edit).
 - [ ] Fix the one driver whose mobile number has only 9 digits on the staff list (People shows it in orange).
 - [ ] Delete the mock data in src/lib/data/mock.ts (and its imports and `samples` flags in index.ts) when the owner says.
+- [ ] Try adding and deleting a party type once on the live app (Settings > Lists > Party types) when the owner agrees; it was checked without saving.
 
 ## Later
 - [ ] Decide whether "Unloading charges" should count as missing on lorries that have none.
@@ -23,3 +24,9 @@
 - [ ] Damaged stock: a way to sell damaged bags on a bill (at a lower rate) or write them off; today they only sit in the godown as "(Damaged)".
 - [ ] Purchases saved before 2026-12-09 with damaged bags still count them as good stock until the purchase is edited and saved again.
 - [ ] Go through every screen (sales, lorry sales, purchases, lorry purchases, rents, receipts, payments, expenses, orders, quotations, suspense loads, parties, vehicles) and give the owner Edit and Delete where one is missing (AGENTS.md rule 11).
+- [ ] Import the five sub-dealer sheets through Parties > Import from Excel (owner to do or agree; 149 new parties), then set credit limits.
+- [ ] Add the five regions (ADV & Challapeta, Gara, NPT, Rajam, Maha) in Settings > Lists before importing the sub-dealer sheets, so each sheet lands in its region.
+- [ ] Sales saved before 2026-12-10 have no vehicle, driver or freight: they don't count as trips until edited.
+- [ ] Rent vehicles without an owner party in Fleet: their freight shows on Fleet > Drivers but not on any account.
+- [ ] Same table look still to do on: receipts, payments, expenses, stock movements and the other money lists.
+- [ ] `sales/suspense/cancel-load.tsx` is no longer used (the row menu cancels loads now); delete it when agreed.

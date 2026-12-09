@@ -11,7 +11,7 @@ import { getCurrentUser, getFirm, getParty, getPartyAgeing, getPartyLedger, getP
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { formatBalance, formatINR } from "@/lib/format";
-import { partyKindLabels } from "@/lib/labels";
+import { partyKindLabel } from "@/lib/party-kinds";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { removeParty } from "../actions";
 import { LedgerView } from "./ledger-view";
@@ -60,7 +60,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
     <>
       <PageHeader
         title={party.name}
-        subtitle={[party.place, partyKindLabels[party.kind], party.gstin && `GSTIN ${party.gstin}`].filter(Boolean).join(" · ")}
+        subtitle={[party.place, party.region, partyKindLabel(party.kind), party.gstin && `GSTIN ${party.gstin}`].filter(Boolean).join(" · ")}
         actions={
           <>
             {canEdit && (

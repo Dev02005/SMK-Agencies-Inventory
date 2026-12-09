@@ -9,18 +9,15 @@ import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-s
 import { SearchInput } from "@/components/ui/filters";
 import type { PartyWithBalance } from "@/lib/data";
 import { formatBalance, formatINR } from "@/lib/format";
-import { partyKindLabels } from "@/lib/labels";
+import { usePartyTypes } from "@/components/party-types";
+import { isBuyer, partyKindLabel, partyKindPlural } from "@/lib/party-kinds";
 
-type KindFilter = "all" | "customers" | "sub_dealers" | "contractors" | "builders" | "suppliers";
+/** "all", "suppliers" (companies and lorry owners), or a party type's value (Customers also holds the cash counter). */
+type KindFilter = string;
 
-const matchesKind: Record<KindFilter, (p: PartyWithBalance) => boolean> = {
-  all: () => true,
-  customers: (p) => p.kind === "customer" || p.kind === "cash",
-  sub_dealers: (p) => p.kind === "sub_dealer",
-  contractors: (p) => p.kind === "contractor",
-  builders: (p) => p.kind === "builder",
-  suppliers: (p) => p.kind === "company" || p.kind === "lorry_owner",
-};
+const matchesKind = (filter: KindFilter, p: PartyWithBalance) =>
+  filter === "all" ||
+  (filter === "suppliers" ? p.kind === "company" || p.kind === "lorry_owner" : p.kind === filter || (filter === "customer" && p.kind === "cash"));
 
 type Sort = "name" | "owes" | "pay";
 const sortLabels: Record<Sort, string> = { name: "Name A to Z", owes: "Owes us most", pay: "We owe most" };
@@ -36,26 +33,39 @@ function StatusChips({ party }: { party: PartyWithBalance }) {
 export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; staff: Record<string, string> }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<KindFilter>("all");
+  // Region, then one of its areas ("" = any).
+  const [region, setRegion] = useState("");
+  const [area, setArea] = useState("");
   const [sort, setSort] = useState<Sort>("name");
 
   const q = query.trim().toLowerCase();
   const rows = parties.filter(
     (p) =>
-      matchesKind[kind](p) &&
-      (!q || `${p.name} ${p.place ?? ""} ${p.gstin ?? ""} ${p.mobile ?? ""}`.toLowerCase().includes(q)),
+      matchesKind(kind, p) &&
+      (!region || (region === "none" ? !p.region : p.region === region)) &&
+      (!area || (p.place ?? "").toLowerCase() === area.toLowerCase()) &&
+      (!q || `${p.name} ${p.place ?? ""} ${p.region ?? ""} ${p.gstin ?? ""} ${p.mobile ?? ""}`.toLowerCase().includes(q)),
   ).sort((a, b) => (sort === "owes" ? b.balance - a.balance : sort === "pay" ? a.balance - b.balance : 0) || a.name.localeCompare(b.name));
 
   const receivable = parties.filter((p) => p.balance > 0).reduce((s, p) => s + p.balance, 0);
   const payable = parties.filter((p) => p.balance < 0).reduce((s, p) => s - p.balance, 0);
-  const count = (k: KindFilter) => parties.filter(matchesKind[k]).length;
+  const count = (k: KindFilter) => parties.filter((p) => matchesKind(k, p)).length;
+  // Every saved party type (even with no parties yet), then any type a party still has that has left the list.
+  const partyTypes = usePartyTypes();
+  const typeValues = [...partyTypes.map((t) => t.value), ...new Set(parties.map((p) => p.kind).filter((k) => isBuyer(k) && !partyTypes.some((t) => t.value === k)))];
   const kindOptions: { value: KindFilter; label: string }[] = [
     { value: "all", label: `All (${count("all")})` },
-    { value: "customers", label: `Customers (${count("customers")})` },
-    { value: "sub_dealers", label: `Sub-dealers (${count("sub_dealers")})` },
-    { value: "contractors", label: `Contractors (${count("contractors")})` },
-    { value: "builders", label: `Builders (${count("builders")})` },
+    ...typeValues.map((k) => ({ value: k, label: `${partyKindPlural(k)} (${count(k)})` })),
     { value: "suppliers", label: `Suppliers (${count("suppliers")})` },
   ];
+
+  const regionNames = [...new Set(parties.map((p) => p.region).filter((r): r is string => Boolean(r)))].sort();
+  const regionOptions = [
+    { value: "", label: "Any" },
+    ...regionNames.map((r) => ({ value: r, label: `${r} (${parties.filter((p) => p.region === r).length})` })),
+    { value: "none", label: `No region (${parties.filter((p) => !p.region).length})` },
+  ];
+  const areaNames = region && region !== "none" ? [...new Set(parties.filter((p) => p.region === region && p.place).map((p) => p.place!))].sort() : [];
 
   return (
     <div className="space-y-4">
@@ -71,10 +81,12 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
         dated={false}
         filters={
           <ListFilterSort
-            active={(kind !== "all" ? 1 : 0) + (sort !== "name" ? 1 : 0)}
+            active={(kind !== "all" ? 1 : 0) + (sort !== "name" ? 1 : 0) + (region ? 1 : 0) + (area ? 1 : 0)}
             onClear={() => {
               setKind("all");
               setSort("name");
+              setRegion("");
+              setArea("");
             }}
             result={`Show ${rows.length} ${rows.length === 1 ? "party" : "parties"}`}
           >
@@ -84,6 +96,24 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
             <FilterSection title="Party type" summary={kindOptions.find((o) => o.value === kind)?.label} changed={kind !== "all"}>
               <Choices<KindFilter> label="Party type" value={kind} onChange={setKind} options={kindOptions} />
             </FilterSection>
+            {regionNames.length > 0 && (
+              <FilterSection title="Region" summary={regionOptions.find((o) => o.value === region)?.label} changed={Boolean(region)}>
+                <Choices<string>
+                  label="Region"
+                  value={region}
+                  onChange={(r) => {
+                    setRegion(r);
+                    setArea("");
+                  }}
+                  options={regionOptions}
+                />
+              </FilterSection>
+            )}
+            {areaNames.length > 0 && (
+              <FilterSection title={`Area in ${region}`} summary={area || "Any"} changed={Boolean(area)}>
+                <Choices<string> label="Area" value={area} onChange={setArea} options={[{ value: "", label: "Any" }, ...areaNames.map((a) => ({ value: a, label: a }))]} />
+              </FilterSection>
+            )}
           </ListFilterSort>
         }
       >
@@ -101,7 +131,7 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
               {p.name}
             </>
           ),
-          subtitle: [p.place, partyKindLabels[p.kind]].filter(Boolean).join(" · "),
+          subtitle: [p.place, p.region, partyKindLabel(p.kind)].filter(Boolean).join(" · "),
           value: formatBalance(p.balance),
           meta: <StatusChips party={p} />,
         })}
@@ -115,8 +145,8 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
               </>
             ),
           },
-          { key: "place", header: "Place", cell: (p) => p.place ?? "–", className: "text-ink-secondary" },
-          { key: "kind", header: "Type", cell: (p) => partyKindLabels[p.kind], className: "text-ink-secondary" },
+          { key: "place", header: "Place", cell: (p) => [p.place, p.region].filter(Boolean).join(" · ") || "–", className: "text-ink-secondary" },
+          { key: "kind", header: "Type", cell: (p) => partyKindLabel(p.kind), className: "text-ink-secondary" },
           {
             key: "staff",
             header: "Staff",

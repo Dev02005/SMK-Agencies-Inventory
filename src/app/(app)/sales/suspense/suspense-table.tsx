@@ -5,7 +5,8 @@ import { DataTable } from "@/components/ui/data-table";
 import type { VehicleLoadView } from "@/lib/data";
 import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
-import { CancelLoad } from "./cancel-load";
+import { RowActions } from "@/components/ui/row-actions";
+import { cancelLoadAction } from "./actions";
 
 export type State = "waiting" | "billed" | "cancelled";
 export const stateOf = (l: VehicleLoadView): State => (l.cancelled ? "cancelled" : l.assigned ? "billed" : "waiting");
@@ -29,15 +30,25 @@ function StatusChip({ load }: { load: VehicleLoadView }) {
 
 /** All suspense loads as one table: load, date, vehicle, godown, items, status, and Bill to a party / Cancel load while waiting. */
 export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
-  const actions = (l: VehicleLoadView) =>
+  // While waiting: Bill to a party (like Approve on godown sales), and the three dots to cancel the load.
+  const billButton = (l: VehicleLoadView) =>
     stateOf(l) === "waiting" ? (
-      <div className="flex items-center justify-end gap-3">
-        <ButtonLink href={`/sales/new?load=${l.id}`} size="sm" className="whitespace-nowrap">
-          Bill to a party
-        </ButtonLink>
-        <CancelLoad id={l.id} loadNo={l.loadNo} />
-      </div>
+      <ButtonLink href={`/sales/new?load=${l.id}`} size="sm" className="whitespace-nowrap">
+        Bill to a party
+      </ButtonLink>
     ) : null;
+  const menu = (l: VehicleLoadView) =>
+    stateOf(l) === "waiting" && !l.sample ? (
+      <RowActions what={`Suspense load #${l.loadNo}`} onDelete={cancelLoadAction.bind(null, l.id)} deleteLabel="Cancel load" />
+    ) : stateOf(l) === "billed" && !l.sample ? (
+      <RowActions what={`Suspense load #${l.loadNo}`} editHref={`/sales/${l.assigned!.saleId}/edit`} />
+    ) : null;
+  const actions = (l: VehicleLoadView) => (
+    <div className="flex items-center justify-end gap-2">
+      {billButton(l)}
+      {menu(l)}
+    </div>
+  );
 
   return (
     <DataTable
@@ -61,16 +72,20 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
       })}
       columns={[
         {
+          // Load no. over the day it was loaded, as on godown sales.
           key: "no",
-          header: "Load",
+          header: "Load / date",
+          className: "w-[140px]",
           cell: (l) => (
-            <span className="flex items-center gap-2 whitespace-nowrap font-medium text-ink">
-              #{l.loadNo}
-              {l.sample && <Chip tone="accent">Sample</Chip>}
-            </span>
+            <div className="py-0.5">
+              <span className="flex items-center gap-2 whitespace-nowrap font-medium text-ink">
+                #{l.loadNo}
+                {l.sample && <Chip tone="accent">Sample</Chip>}
+              </span>
+              <span className="mt-0.5 block whitespace-nowrap text-ink-secondary">{formatDate(l.date)}</span>
+            </div>
           ),
         },
-        { key: "date", header: "Loaded", className: "whitespace-nowrap text-ink-secondary", cell: (l) => formatDate(l.date) },
         {
           key: "vehicle",
           header: "Vehicle",
@@ -87,13 +102,14 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
           header: "Items",
           cell: (l) =>
             l.items.map((i) => (
-              <span key={i.productId} className="block whitespace-nowrap text-ink">
-                {i.name} <span className="tabular-nums text-ink-secondary">{qty(i)}</span>
+              <span key={i.productId} className="flex items-baseline gap-2 whitespace-nowrap">
+                <span className="font-medium text-ink">{i.name}</span>
+                <span className="tabular-nums text-ink-secondary">{qty(i)}</span>
               </span>
             )),
         },
         { key: "status", header: "Status", cell: (l) => <StatusChip load={l} /> },
-        { key: "actions", header: "", srHeader: "Actions", align: "right", cell: actions },
+        { key: "actions", header: "", srHeader: "Bill, edit or cancel", align: "right", cell: actions },
       ]}
     />
   );

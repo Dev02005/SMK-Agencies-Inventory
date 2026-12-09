@@ -1,5 +1,6 @@
 import "server-only";
 import { mobileOf } from "@/lib/mobile";
+import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
 import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StockMovement, VehicleKind, VehicleLoad } from "./types";
 
@@ -396,11 +397,10 @@ export function addLocalPersonalBank(account: Omit<BankAccount, "id" | "scope" |
 
 // ── Parties added in the app (Parties › New party, New sale › New customer): local-data/customers.json ────────────
 
-const addedKinds: Party["kind"][] = ["customer", "sub_dealer", "contractor", "builder", "company", "lorry_owner"];
-
+// Any party type from the saved list, a supplier company or a lorry owner (never the cash counter).
 function isCustomer(c: unknown): c is Party {
   const x = c as Partial<Party> | null;
-  return Boolean(x && isText(x.id) && isText(x.name) && addedKinds.includes(x.kind as Party["kind"]));
+  return Boolean(x && isText(x.id) && isText(x.name) && isText(x.kind) && x.kind !== "cash");
 }
 
 let customers: Party[] = [];
@@ -788,6 +788,78 @@ export function removeLocalDestination(name: string): boolean {
   return true;
 }
 
+// ── Regions and their areas (Settings › Lists, Parties): local-data/regions.json ──────────────────────────────────────
+
+export type Region = { name: string; areas: string[] };
+let regions: Region[] = [];
+
+/** The saved regions (like Gara or Rajam), each with its areas (villages and towns), in the order they were added. */
+export function localRegions(): Region[] {
+  return regions;
+}
+
+const writeRegions = () =>
+  writeRecord("regions.json", {
+    about: "Regions we sell in, each with its areas (Settings > Lists). A party stores its region's name and its area as its place.",
+    regions,
+  });
+
+export function addLocalRegion(name: string) {
+  regions.push({ name, areas: [] });
+  writeRegions();
+}
+
+export function removeLocalRegion(name: string): boolean {
+  if (!removeFrom(regions, (r) => r.name === name)) return false;
+  writeRegions();
+  return true;
+}
+
+/** Adds areas to a region (those it already has, in any capitals, are left out); false when there is no such region. */
+export function addLocalAreas(region: string, areas: string[]): boolean {
+  const r = regions.find((x) => x.name === region);
+  if (!r) return false;
+  const have = new Set(r.areas.map((a) => a.toLowerCase()));
+  const fresh = areas.filter((a) => a && !have.has(a.toLowerCase()) && have.add(a.toLowerCase()));
+  if (!fresh.length) return true;
+  r.areas.push(...fresh);
+  writeRegions();
+  return true;
+}
+
+export function removeLocalArea(region: string, area: string): boolean {
+  const r = regions.find((x) => x.name === region);
+  if (!r || !removeFrom(r.areas, (a) => a === area)) return false;
+  writeRegions();
+  return true;
+}
+
+// ── Party types (Parties › New party, Settings › Lists): local-data/party-types.json ─────────────────────────────────
+
+let partyTypes: string[] = [];
+
+/** The saved party types, in the order they were added; the starting list until the owner changes it. */
+export function localPartyTypes(): string[] {
+  return partyTypes;
+}
+
+const writePartyTypes = () =>
+  writeRecord("party-types.json", {
+    about: "Types of party we sell to (Parties > New party > Party type; Settings > Lists adds or deletes). Each is what a party stores as its kind.",
+    types: partyTypes,
+  });
+
+export function addLocalPartyType(value: string) {
+  partyTypes.push(value);
+  writePartyTypes();
+}
+
+export function removeLocalPartyType(value: string): boolean {
+  if (!removeFrom(partyTypes, (t) => t === value)) return false;
+  writePartyTypes();
+  return true;
+}
+
 // ── Drivers of rented vehicles (New sale › Rent › Driver): local-data/rent-drivers.json ───────────────────────────
 
 let rentDrivers: string[] = [];
@@ -1028,6 +1100,16 @@ export function loadLocal() {
   destinations = listIn("destinations.json", "destinations")
     .filter(isText)
     .map((d) => d.trim().replace(/\s+/g, " "));
+  const savedTypes = [...new Set(listIn("party-types.json", "types").filter(isText).map((t) => t.trim().replace(/\s+/g, " ")))];
+  partyTypes = savedTypes.length ? savedTypes : [...defaultPartyTypes];
+  const tidy = (t: string) => t.trim().replace(/\s+/g, " ");
+  regions = [];
+  for (const r of listIn("regions.json", "regions")) {
+    const name = typeof (r as Region)?.name === "string" ? tidy((r as Region).name) : "";
+    if (!name || regions.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
+    const areas = Array.isArray((r as Region).areas) ? (r as Region).areas.filter(isText).map(tidy).filter(Boolean) : [];
+    regions.push({ name, areas: [...new Map(areas.map((a) => [a.toLowerCase(), a])).values()] });
+  }
   rentDrivers = listIn("rent-drivers.json", "drivers")
     .filter(isText)
     .map((d) => d.trim().replace(/\s+/g, " "));

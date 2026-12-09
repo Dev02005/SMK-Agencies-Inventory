@@ -7,7 +7,7 @@ export async function createOrderAction(input: Omit<Order, "id" | "orderNo">) {
   try {
     const order = await addOrder(input);
     revalidatePath("/orders");
-    revalidatePath("/dashboard");
+    revalidatePath("/");
     return { ok: true as const, order };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Failed to save order" };
@@ -19,6 +19,7 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
     const order = await updateOrderStatus(orderId, status);
     revalidatePath("/orders");
     revalidatePath(`/orders/${orderId}`);
+    revalidatePath("/");
     return { ok: true as const, order };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Failed to update order" };
@@ -32,7 +33,7 @@ export async function updateOrderAction(id: string, input: Omit<Order, "id" | "o
   try {
     const order = await updateOrder(id, input);
     revalidatePath("/orders", "layout");
-    revalidatePath("/dashboard");
+    revalidatePath("/");
     return { ok: true as const, order };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };

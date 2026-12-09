@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { FileDown, Receipt, Truck, Wallet, Warehouse } from "lucide-react";
 import { getAppName, getFirm, getGodowns, getOwnerName, getProducts } from "@/lib/data";
 import { siteDescriptionFor, siteUrl } from "@/lib/site";
-import { LorryDoodle } from "./lorry-doodle";
 import { SiteDoodle } from "./site-doodle";
+import { SteelMesh } from "./steel-mesh";
 
 /** Shown for a moment while the firm's details load: the same split, so nothing jumps. */
 export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
@@ -19,12 +19,24 @@ export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
   );
 }
 
+function renderHeadline(text: string, italicClass: string) {
+  return text.split(/(\*[^*]+\*)/g).map((part, i) =>
+    part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+      <span key={i} className={italicClass}>
+        {part.slice(1, -1)}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
+
 /**
  * The look shared by the two separate sign-in pages: staff (/login) and customers (/portal/login). Each page has only
  * its own form; the dark showcase panel on the left (desktop) tells each one what they get.
  */
 export async function SignInShell({ variant, children }: { variant: "staff" | "customer"; children: ReactNode }) {
-  // The heading is the app's name (Settings › App name); the business details below stay the firm's.
+  // The heading and public-view copy come from Settings › App name; the business details stay the firm's.
   const [firm, app, owner, products, godowns] = await Promise.all([getFirm(), getAppName(), getOwnerName(), getProducts(), getGodowns()]);
   // The brands and godown places come from Settings › Products and Settings › Godowns, so they follow the records.
   const brands = [...new Set(products.filter((p) => p.active && !/^others?$/i.test(p.brand.trim())).map((p) => p.brand).filter(Boolean))];
@@ -37,48 +49,56 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
     .filter(Boolean)
     .join(", ");
 
+  const autoCard0Text = `Live stock tracking across ${places.length > 0 ? `${places.join(", ")} and ` : "our own and "}company depot godowns`;
+  const staffCards = app.employee.cards;
+  const customerCards = app.customer.cards;
+
   const cards =
     variant === "staff"
       ? [
           {
             icon: Warehouse,
             tone: "bg-sky-500/15 border-sky-400/30 text-sky-400",
-            title: "Multi-Godown Inventory",
-            text: `Live stock tracking across ${places.length > 0 ? `${places.join(", ")} and ` : "our own and "}company depot godowns`,
+            title: staffCards[0].title,
+            text: staffCards[0].text || autoCard0Text,
           },
           {
             icon: Receipt,
             tone: "bg-emerald-500/15 border-emerald-400/30 text-emerald-400",
-            title: "Wholesale & Retail Billing",
-            text: "Instant counter sales, wholesale orders & owner price approval workflow",
+            title: staffCards[1].title,
+            text: staffCards[1].text,
           },
           {
             icon: Truck,
             tone: "bg-amber-500/15 border-amber-400/30 text-amber-400",
-            title: "Mill Dispatches & Fleet",
-            text: "Direct mill lorry shipments, freight tracking & driver cash management",
+            title: staffCards[2].title,
+            text: staffCards[2].text,
           },
         ]
       : [
           {
             icon: Receipt,
             tone: "bg-sky-500/15 border-sky-400/30 text-sky-400",
-            title: "Every bill",
-            text: "Godown and lorry bills with their items and totals",
+            title: customerCards[0].title,
+            text: customerCards[0].text,
           },
           {
             icon: Wallet,
             tone: "bg-emerald-500/15 border-emerald-400/30 text-emerald-400",
-            title: "Payments & balance",
-            text: "Each payment you made and what is still due",
+            title: customerCards[1].title,
+            text: customerCards[1].text,
           },
           {
             icon: FileDown,
             tone: "bg-amber-500/15 border-amber-400/30 text-amber-400",
-            title: "Your statement",
-            text: "Download your account statement as PDF or Excel",
+            title: customerCards[2].title,
+            text: customerCards[2].text,
           },
         ];
+
+  const proprietorLine = app.proprietor || (owner ? `Proprietor: ${owner}` : "");
+  const headline = variant === "staff" ? app.employee.headline : app.customer.headline;
+  const subtitle = variant === "staff" ? app.employee.subtitle || dealerLine : app.customer.subtitle;
 
   const business = {
     "@context": "https://schema.org",
@@ -116,10 +136,8 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
               className="absolute top-1/2 right-0 size-80 rounded-full bg-[#38bdf8]/10 blur-3xl pointer-events-none motion-safe:animate-glow [animation-delay:-4s]"
               aria-hidden="true"
             />
-            {/* A lorry loaded with cement bags and a bundle of TMT rods, drawn in line along the foot of the panel */}
-            <div className="absolute bottom-10 right-6 w-[440px] xl:w-[540px] text-[#93c5fd]/45 pointer-events-none select-none" aria-hidden="true">
-              <LorryDoodle className="w-full h-auto" />
-            </div>
+            {/* Steel reinforcement mesh across the whole panel, strongest towards the bottom right, with light sweeping over it */}
+            <SteelMesh className="steel-fade absolute inset-0 size-full pointer-events-none select-none" />
           </>
         ) : (
           <>
@@ -150,9 +168,9 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
               {app.name}
             </h2>
             <p className={`text-[12px] font-medium ${variant === "staff" ? "text-[#7dd3fc]" : "text-[#fcd34d]"}`}>
-              Cement and steel, wholesale and retail
+              {app.tagline}
             </p>
-            {owner && <p className="text-[11.5px] text-white/75 font-medium">Proprietor: {owner}</p>}
+            {proprietorLine && <p className="text-[11.5px] text-white/75 font-medium">{proprietorLine}</p>}
           </div>
         </div>
 
@@ -160,23 +178,15 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         <div className="relative z-10 my-auto py-2 max-w-xl">
           {/* Hero Headline */}
           <h1 className="font-serif text-[26px] sm:text-[32px] xl:text-[36px] font-normal leading-[1.12] text-white tracking-tight animate-rise [animation-delay:270ms]">
-            {variant === "staff" ? (
-              <>
-                Every shipment, <span className="italic font-serif text-[#93c5fd]">flawlessly</span> managed.
-              </>
-            ) : (
-              <>
-                Your account, <span className="italic font-serif text-[#fcd34d]">always</span> in reach.
-              </>
-            )}
+            {renderHeadline(headline, variant === "staff" ? "italic font-serif text-[#93c5fd]" : "italic font-serif text-[#fcd34d]")}
           </h1>
 
           {/* Location & Dealership Subtitle */}
-          <p className="mt-2 text-[12px] sm:text-[12.5px] leading-relaxed text-slate-300/80 line-clamp-2 animate-rise [animation-delay:390ms]">
-            {variant === "staff"
-              ? dealerLine
-              : "For our customers, sub-dealers, contractors and builders: your bills, payments and balance, any time."}
-          </p>
+          {subtitle && (
+            <p className="mt-2 text-[12px] sm:text-[12.5px] leading-relaxed text-slate-300/80 line-clamp-2 animate-rise [animation-delay:390ms]">
+              {subtitle}
+            </p>
+          )}
 
           {/* Three cards: what this door opens */}
           <div className="mt-3.5 sm:mt-5 space-y-2 sm:space-y-2.5">
@@ -210,7 +220,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
             <Image src="/logo.png" alt="SKA" width={110} height={46} priority className="h-auto w-14 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="font-serif text-[18px] font-semibold leading-tight tracking-tight text-[#0f172a]">{app.name}</p>
-              <p className="mt-0.5 text-[12.5px] font-medium text-[#b45309]">Cement and steel, wholesale and retail</p>
+              <p className="mt-0.5 text-[12.5px] font-medium text-[#b45309]">{app.tagline}</p>
             </div>
           </div>
           {children}

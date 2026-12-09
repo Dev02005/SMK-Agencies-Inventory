@@ -1,10 +1,13 @@
 import Link from "next/link";
 import type { Product } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
-import { formatINR, formatNumber, formatShortDate } from "@/lib/format";
+import { Chip } from "@/components/ui/chip";
+import { DataTable } from "@/components/ui/data-table";
+import { RowActions } from "@/components/ui/row-actions";
+import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
-import { partyKindLabels } from "@/lib/labels";
+import { partyKindLabel } from "@/lib/party-kinds";
 
 export type SoldBill = {
   date?: string;
@@ -28,6 +31,7 @@ export function LorryProgress({
   products,
   bills,
   parties,
+  editHref,
 }: {
   /** What came on the lorry. */
   loaded: { productId: string; qty: number }[];
@@ -38,8 +42,15 @@ export function LorryProgress({
   bills?: SoldBill[];
   /** Available customer and party list for customer matching */
   parties?: SaleParty[];
+  /** Where the pencil on each bill goes (the lorry's sale page); no pencil when left out. */
+  editHref?: string;
 }) {
   const product = (pid: string) => products.find((p) => p.id === pid);
+  // The saved party a bill is for (by id, or by the name typed), else the name and place on the bill.
+  const buyer = (b: SoldBill) => {
+    const party = parties?.find((p) => p.id === b.partyId || (b.soldTo && p.name.trim().toLowerCase() === b.soldTo.trim().toLowerCase()));
+    return { party, name: party?.name ?? b.cashName ?? b.soldTo, place: party?.place ?? b.place, mobile: party?.mobile ?? b.cashMobile };
+  };
   return (
     <div className="space-y-4">
       <ul className="space-y-3">
@@ -73,62 +84,72 @@ export function LorryProgress({
       </ul>
       {bills && bills.length > 0 && (
         <div>
-          <p className="text-[15px] font-semibold text-ink">Sold from this lorry</p>
-          <ul className="mt-1 divide-y divide-hairline">
-            {bills.map((b, i) => {
-              const party = parties?.find(
-                (p) => p.id === b.partyId || (b.soldTo && p.name.trim().toLowerCase() === b.soldTo.trim().toLowerCase()),
-              );
-              const displayName = party?.name ?? b.cashName ?? b.soldTo;
-              const displayPlace = party?.place ?? b.place;
-              const displayMobile = party?.mobile ?? b.cashMobile;
-
-              return (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-[15px]">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold tabular-nums text-ink">Bill #{b.billNo}</span>
-                      {b.date && <span className="text-[12px] text-ink-secondary">· {formatShortDate(b.date)}</span>}
-                      {party ? (
-                        <Link href={`/parties/${party.id}`} className="font-medium text-link hover:underline">
-                          {party.name}
-                        </Link>
-                      ) : displayName ? (
-                        <span className="font-medium text-ink">{displayName}</span>
-                      ) : (
-                        <span className="text-ink-secondary italic">Spot sale</span>
-                      )}
-                      {party?.kind && (
-                        <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
-                          {partyKindLabels[party.kind] ?? "Customer"}
-                        </span>
-                      )}
-                      {party && party.outstanding > 0 && (
-                        <span className="rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium text-warning tabular-nums">
-                          Bal {formatINR(party.outstanding)}
+          <p className="mb-2 text-[15px] font-semibold text-ink">Sold from this lorry</p>
+          {/* The same layout as godown sales: bill over date, party, bags, amount, and the pencil. */}
+          <DataTable
+            rows={bills.map((b, i) => ({ ...b, key: `${b.billNo}-${i}` }))}
+            rowKey={(b) => b.key}
+            mobile={(b) => {
+              const who = buyer(b);
+              return {
+                title: who.name ?? "Spot sale",
+                subtitle: [`Bill #${b.billNo}`, b.date && formatShortDate(b.date), `${formatNumber(b.qty)} bags`, who.place].filter(Boolean).join(" · "),
+                value: formatINR(b.amount),
+                meta: editHref ? <RowActions what={`Bill #${b.billNo}`} editHref={editHref} /> : undefined,
+              };
+            }}
+            columns={[
+              {
+                key: "bill",
+                header: "Bill / date",
+                className: "w-[140px]",
+                cell: (b) => (
+                  <div className="py-0.5">
+                    <span className="font-medium text-ink">#{b.billNo}</span>
+                    {b.date && <span className="mt-0.5 block whitespace-nowrap text-ink-secondary">{formatDate(b.date)}</span>}
+                  </div>
+                ),
+              },
+              {
+                key: "party",
+                header: "Party",
+                cell: (b) => {
+                  const who = buyer(b);
+                  return (
+                    <div className="py-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        {who.party ? (
+                          <Link href={`/parties/${who.party.id}`} className="text-ink hover:underline">
+                            {who.name}
+                          </Link>
+                        ) : (
+                          <span className={who.name ? "text-ink" : "italic text-ink-secondary"}>{who.name ?? "Spot sale"}</span>
+                        )}
+                        {who.party?.kind && <Chip tone="accent">{partyKindLabel(who.party.kind)}</Chip>}
+                        {who.party && who.party.outstanding > 0 && <Chip tone="warning">Bal {formatINR(who.party.outstanding)}</Chip>}
+                      </span>
+                      {(who.place || who.mobile) && (
+                        <span className="mt-0.5 block text-[13px] text-ink-secondary">
+                          {who.place}
+                          {who.place && who.mobile && " · "}
+                          {who.mobile && (
+                            <a href={`tel:+91${who.mobile}`} className="hover:text-ink hover:underline">
+                              +91 {who.mobile}
+                            </a>
+                          )}
                         </span>
                       )}
                     </div>
-                    {(displayPlace || displayMobile) && (
-                      <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-secondary mt-0.5">
-                        {displayPlace && <span>{displayPlace}</span>}
-                        {displayPlace && displayMobile && <span>·</span>}
-                        {displayMobile && (
-                          <a href={`tel:+91${displayMobile}`} className="hover:text-ink hover:underline">
-                            +91 {displayMobile}
-                          </a>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="block font-semibold tabular-nums text-ink">{formatINR(b.amount)}</span>
-                    <span className="block text-[12px] tabular-nums text-ink-secondary">{formatNumber(b.qty)} bags</span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+                  );
+                },
+              },
+              { key: "bags", header: "Bags", align: "right", className: "w-[110px]", cell: (b) => <span className="tabular-nums text-ink-secondary">{formatNumber(b.qty)} bags</span> },
+              { key: "amount", header: "Amount", align: "right", className: "w-[150px]", cell: (b) => <span className="tabular-nums">{formatINR(b.amount)}</span> },
+              ...(editHref
+                ? [{ key: "actions", header: "", srHeader: "Edit", className: "w-[60px] text-right", cell: (b: SoldBill) => <RowActions what={`Bill #${b.billNo}`} editHref={editHref} /> }]
+                : []),
+            ]}
+          />
         </div>
       )}
     </div>

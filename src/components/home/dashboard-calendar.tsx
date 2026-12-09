@@ -1,13 +1,30 @@
 "use client";
 
-import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
-import { Suspense, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { BellRing, CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from "lucide-react";
+import Link from "next/link";
+import { Suspense, useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
+import { listQuickNotes, markQuickNoteDone } from "@/app/(app)/quick-note-actions";
 import { useDateFilterControl } from "@/components/ui/date-filter";
+import { useToast } from "@/components/ui/toast";
 import { MONTH_NAMES, WEEKDAYS_SHORT, daysInMonth, isoOf, monthGrid, moveCalendarFocus, partsOf, shiftCalendarMonths } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
-import type { Activity } from "@/lib/data";
+import type { Activity, OrderStatus, QuickNote } from "@/lib/data";
 import { salesPresets } from "@/lib/date-filter";
-import { formatDate, formatINR } from "@/lib/format";
+import { formatDate, formatINR, formatShortDate } from "@/lib/format";
+import { orderStatus } from "@/lib/labels";
+import { NOTES_CHANGE_EVENT, notifyNotesChanged } from "@/lib/notes-events";
+
+export type OrderReminder = {
+  id: string;
+  orderNo: number;
+  partyName: string;
+  date: string;
+  hasDeliverBy: boolean;
+  destination?: string;
+  summary: string;
+  status: OrderStatus;
+  href: string;
+};
 
 type DayStats = {
   inCount: number;
@@ -16,14 +33,35 @@ type DayStats = {
   outAmount: number;
 };
 
+const indiaDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" });
+const indiaTime = new Intl.DateTimeFormat("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const indiaDayMonth = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+
+function reminderDayISO(iso: string): string {
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? indiaDay.format(new Date(ms)) : iso.slice(0, 10);
+}
+
 /**
  * Interactive month calendar for the home dashboard, styled in the SKA white theme (ledger-ink indigo for
- * selection/inflow and saffron for outflow). Clicking any day filters the dashboard to that date.
+ * selection/inflow, saffron for outflow, and purple for note & order reminders). Clicking any day filters the dashboard.
  */
-export function DashboardCalendar({ activity, today, className }: { activity: Activity[]; today: string; className?: string }) {
+export function DashboardCalendar({
+  activity,
+  reminders = [],
+  orderReminders = [],
+  today,
+  className,
+}: {
+  activity: Activity[];
+  reminders?: QuickNote[];
+  orderReminders?: OrderReminder[];
+  today: string;
+  className?: string;
+}) {
   return (
     <Suspense fallback={<CalendarCardFallback className={className} />}>
-      <LiveDashboardCalendar activity={activity} today={today} className={className} />
+      <LiveDashboardCalendar activity={activity} reminders={reminders} orderReminders={orderReminders} today={today} className={className} />
     </Suspense>
   );
 }
@@ -36,20 +74,50 @@ function CalendarCardFallback({ className }: { className?: string }) {
   );
 }
 
-function LiveDashboardCalendar({ activity, today, className }: { activity: Activity[]; today: string; className?: string }) {
+function LiveDashboardCalendar({
+  activity,
+  reminders,
+  orderReminders,
+  today,
+  className,
+}: {
+  activity: Activity[];
+  reminders: QuickNote[];
+  orderReminders: OrderReminder[];
+  today: string;
+  className?: string;
+}) {
   const autoId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
+  const toast = useToast();
   const { filter, go } = useDateFilterControl(salesPresets, true);
 
   const anchor = filter.to || filter.from || today;
   const [prevAnchor, setPrevAnchor] = useState(anchor);
   const [focus, setFocus] = useState(anchor);
   const [hovered, setHovered] = useState<string | null>(null);
+  const [notes, setNotes] = useState<QuickNote[]>(reminders);
+  const [prevReminders, setPrevReminders] = useState(reminders);
+  const [, startToggle] = useTransition();
 
   if (anchor !== prevAnchor) {
     setPrevAnchor(anchor);
     setFocus(anchor);
   }
+  if (reminders !== prevReminders) {
+    setPrevReminders(reminders);
+    setNotes(reminders);
+  }
+
+  // Keep synced instantaneously with Quick Notes additions, completions, and deletions.
+  useEffect(() => {
+    const onNotes = (e: Event) => {
+      const detail = (e as CustomEvent<QuickNote[]>).detail;
+      if (Array.isArray(detail)) setNotes(detail.filter((n) => Boolean(n.remindAt)));
+    };
+    window.addEventListener(NOTES_CHANGE_EVENT, onNotes);
+    return () => window.removeEventListener(NOTES_CHANGE_EVENT, onNotes);
+  }, []);
 
   const { y, m } = partsOf(focus);
   const days = useMemo(() => monthGrid(y, m), [y, m]);
@@ -74,6 +142,35 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
     return map;
   }, [activity]);
 
+  const remindersByDay = useMemo(() => {
+    const map = new Map<string, QuickNote[]>();
+    for (const n of notes) {
+      if (!n.remindAt) continue;
+      const day = reminderDayISO(n.remindAt);
+      const list = map.get(day) ?? [];
+      list.push(n);
+      map.set(day, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)) || (a.remindAt ?? "").localeCompare(b.remindAt ?? ""));
+    }
+    return map;
+  }, [notes]);
+
+  const ordersByDay = useMemo(() => {
+    const map = new Map<string, OrderReminder[]>();
+    for (const o of orderReminders) {
+      const day = o.date.slice(0, 10);
+      const list = map.get(day) ?? [];
+      list.push(o);
+      map.set(day, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.orderNo - b.orderNo);
+    }
+    return map;
+  }, [orderReminders]);
+
   const monthSummary = useMemo(() => {
     let activeDays = 0;
     let inAmount = 0;
@@ -86,6 +183,22 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
     }
     return { activeDays, inAmount, outAmount };
   }, [byDay, monthKey]);
+
+  const monthNoteReminders = useMemo(
+    () =>
+      notes
+        .filter((n) => n.remindAt && reminderDayISO(n.remindAt).startsWith(monthKey))
+        .sort((a, b) => Number(Boolean(a.done)) - Number(Boolean(b.done)) || (a.remindAt ?? "").localeCompare(b.remindAt ?? "")),
+    [notes, monthKey],
+  );
+  const monthOrderReminders = useMemo(
+    () =>
+      orderReminders
+        .filter((o) => o.date.slice(0, 10).startsWith(monthKey))
+        .sort((a, b) => a.date.localeCompare(b.date) || a.orderNo - b.orderNo),
+    [orderReminders, monthKey],
+  );
+  const monthActiveReminderCount = monthNoteReminders.filter((n) => !n.done).length + monthOrderReminders.length;
 
   const isSingleDay = filter.kind === "today" || filter.kind === "day";
   const isRange = filter.kind === "7d" || filter.kind === "month" || filter.kind === "range";
@@ -123,6 +236,19 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
     }
   }
 
+  function toggleReminderDone(n: QuickNote) {
+    const nextDone = !n.done;
+    startToggle(async () => {
+      if (!(await markQuickNoteDone(n.id, nextDone))) {
+        toast("That note was deleted.", "error");
+        return;
+      }
+      setNotes((prev) => prev.map((x) => (x.id === n.id ? { ...x, done: nextDone } : x)));
+      const latest = await listQuickNotes();
+      notifyNotesChanged(latest);
+    });
+  }
+
   const stepButton = (by: number, label: string, Icon: typeof ChevronLeft) => (
     <button
       type="button"
@@ -136,6 +262,10 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
 
   const inspectedDay = hovered ?? (isSingleDay ? filter.from : null);
   const inspectedStats = inspectedDay ? byDay.get(inspectedDay) : undefined;
+  const shownNoteReminders = inspectedDay ? (remindersByDay.get(inspectedDay) ?? []) : monthNoteReminders;
+  const shownOrderReminders = inspectedDay ? (ordersByDay.get(inspectedDay) ?? []) : monthOrderReminders;
+  const shownActiveCount = shownNoteReminders.filter((r) => !r.done).length + shownOrderReminders.length;
+  const hasAnyShown = shownNoteReminders.length > 0 || shownOrderReminders.length > 0;
 
   const view = inspectedDay
     ? {
@@ -211,9 +341,17 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
               const stats = byDay.get(iso);
               const hasIn = Boolean(stats && stats.inCount > 0);
               const hasOut = Boolean(stats && stats.outCount > 0);
-              const activityHint = stats
-                ? [stats.inCount > 0 ? `${stats.inCount} inflow` : "", stats.outCount > 0 ? `${stats.outCount} outflow` : ""].filter(Boolean).join(", ")
-                : "";
+              const activeNotes = (remindersByDay.get(iso) ?? []).filter((r) => !r.done).length;
+              const activeOrders = (ordersByDay.get(iso) ?? []).length;
+              const activeReminders = activeNotes + activeOrders;
+              const hasReminder = activeReminders > 0;
+              const activityHint = [
+                stats && stats.inCount > 0 ? `${stats.inCount} inflow` : "",
+                stats && stats.outCount > 0 ? `${stats.outCount} outflow` : "",
+                activeReminders > 0 ? `${activeReminders} ${activeReminders === 1 ? "reminder" : "reminders"}` : "",
+              ]
+                .filter(Boolean)
+                .join(", ");
 
               return (
                 <button
@@ -240,15 +378,28 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
                   )}
                 >
                   <span className="leading-none">{partsOf(iso).d}</span>
-                  {(hasIn || hasOut) && (
+                  {(hasIn || hasOut || hasReminder) && (
                     <span className="mt-1 flex items-center gap-0.5" aria-hidden>
                       {hasIn && <span className={cn("size-1.5 rounded-full", isSolid ? "bg-white" : "bg-accent")} />}
                       {hasOut && <span className={cn("size-1.5 rounded-full", isSolid ? "bg-gold-200" : "bg-brand")} />}
+                      {hasReminder && <span className={cn("size-1.5 rounded-full", isSolid ? "bg-purple-200" : "bg-purple")} />}
                     </span>
                   )}
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-secondary" aria-hidden>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-accent" /> Money in
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-brand" /> Money out
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span className="size-2 rounded-full bg-purple" /> Reminder
+            </span>
           </div>
         </div>
 
@@ -257,21 +408,21 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
             {view.label}
           </p>
           <dl className="mt-3 grid grid-cols-3 gap-3 lg:grid-cols-1 lg:gap-0 lg:divide-y lg:divide-hairline">
-            <div className="lg:py-3.5">
+            <div className="lg:py-3">
               <dt className="flex items-center gap-1.5 text-[12.5px] text-ink-secondary">
                 <span className="size-2 rounded-full bg-accent" aria-hidden /> Money in
               </dt>
-              <dd className="mt-1 text-[15px] font-semibold tabular-nums sm:text-[18px] text-ink lg:text-[22px]">{formatINR(view.inAmount)}</dd>
+              <dd className="mt-1 text-[15px] font-semibold tabular-nums text-ink sm:text-[18px] lg:text-[22px]">{formatINR(view.inAmount)}</dd>
               {entries(view.inCount) && <dd className="text-[12px] text-ink-tertiary">{entries(view.inCount)}</dd>}
             </div>
-            <div className="lg:py-3.5">
+            <div className="lg:py-3">
               <dt className="flex items-center gap-1.5 text-[12.5px] text-ink-secondary">
                 <span className="size-2 rounded-full bg-brand" aria-hidden /> Money out
               </dt>
-              <dd className="mt-1 text-[15px] font-semibold tabular-nums sm:text-[18px] text-ink lg:text-[22px]">{formatINR(view.outAmount)}</dd>
+              <dd className="mt-1 text-[15px] font-semibold tabular-nums text-ink sm:text-[18px] lg:text-[22px]">{formatINR(view.outAmount)}</dd>
               {entries(view.outCount) && <dd className="text-[12px] text-ink-tertiary">{entries(view.outCount)}</dd>}
             </div>
-            <div className="lg:py-3.5">
+            <div className="lg:py-3">
               <dt className="text-[12.5px] text-ink-secondary">Net</dt>
               <dd className={cn("mt-1 text-[15px] font-semibold tabular-nums sm:text-[18px] lg:text-[22px]", net < 0 ? "text-warning" : net > 0 ? "text-accent" : "text-ink")}>
                 {net < 0 ? "−" : ""}
@@ -279,8 +430,87 @@ function LiveDashboardCalendar({ activity, today, className }: { activity: Activ
               </dd>
             </div>
           </dl>
+
+          <div className="mt-3 border-t border-hairline pt-3">
+            <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink-secondary">
+              <BellRing size={13} strokeWidth={2} className="text-purple" aria-hidden />
+              {inspectedDay ? "Reminders" : `Reminders in ${MONTH_NAMES[m]}`}
+              {shownActiveCount > 0 && (
+                <span className="rounded-full bg-purple-soft px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-purple">
+                  {shownActiveCount}
+                </span>
+              )}
+            </p>
+            {!hasAnyShown ? (
+              <p className="mt-1.5 text-[12.5px] text-ink-tertiary">No reminders{inspectedDay ? " on this day" : " this month"}.</p>
+            ) : (
+              <ul className="mt-2 max-h-40 space-y-1.5 overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent]">
+                {shownOrderReminders.map((o) => {
+                  const overdue = o.hasDeliverBy && o.date < today;
+                  const meta = [
+                    o.hasDeliverBy ? `${overdue ? "Overdue · " : "Deliver by "}${inspectedDay ? "" : formatShortDate(o.date)}`.trim() : `Ordered ${formatShortDate(o.date)}`,
+                    o.summary,
+                    o.destination,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <li key={`ord-${o.id}`}>
+                      <Link
+                        href={o.href}
+                        className={cn(
+                          "flex items-start gap-2 rounded-xl px-2.5 py-2 transition-colors",
+                          overdue ? "bg-danger-soft/70 hover:bg-danger-soft" : "bg-purple-soft/60 hover:bg-purple-soft",
+                        )}
+                      >
+                        <Package size={15} strokeWidth={2} className={cn("mt-0.5 shrink-0", overdue ? "text-danger" : "text-purple")} aria-hidden />
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center justify-between gap-2 text-[13px] font-medium text-ink">
+                            <span className="truncate">
+                              Order #{o.orderNo} · {o.partyName}
+                            </span>
+                            <span className="shrink-0 text-[11px] font-medium text-ink-secondary">{orderStatus[o.status].label}</span>
+                          </p>
+                          <p className={cn("truncate text-[11.5px]", overdue ? "font-medium text-danger" : "text-ink-secondary")}>{meta}</p>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+                {shownNoteReminders.map((r) => {
+                  const at = r.remindAt!;
+                  const timeText = indiaTime.format(new Date(at));
+                  const datePrefix = inspectedDay ? "" : `${indiaDayMonth.format(new Date(at))}, `;
+                  return (
+                    <li key={r.id} className={cn("flex items-start gap-2 rounded-xl px-2.5 py-2", r.done ? "bg-card-subtle" : "bg-purple-soft/60")}>
+                      <button
+                        type="button"
+                        aria-label={r.done ? `Mark "${r.text}" as not done` : `Mark "${r.text}" as done`}
+                        onClick={() => toggleReminderDone(r)}
+                        className={cn(
+                          "mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full border transition-colors",
+                          r.done ? "border-good bg-good text-white" : "border-purple/50 bg-card text-transparent hover:border-good hover:text-good",
+                        )}
+                      >
+                        <Check size={11} strokeWidth={3} aria-hidden />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className={cn("truncate text-[13px] font-medium", r.done ? "text-ink-tertiary line-through" : "text-ink")}>{r.text}</p>
+                        <p className="text-[11.5px] tabular-nums text-ink-secondary">
+                          {datePrefix}
+                          {timeText}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
           <p className="mt-auto pt-4 text-[12.5px] text-ink-tertiary tabular-nums">
-            {monthSummary.activeDays} {monthSummary.activeDays === 1 ? "day" : "days"} with entries in {MONTH_NAMES[m]}. Pick a day to see it.
+            {monthSummary.activeDays} {monthSummary.activeDays === 1 ? "day" : "days"} with entries
+            {monthActiveReminderCount > 0 ? ` · ${monthActiveReminderCount} ${monthActiveReminderCount === 1 ? "reminder" : "reminders"}` : ""} in {MONTH_NAMES[m]}. Pick a day to see it.
           </p>
         </div>
       </div>

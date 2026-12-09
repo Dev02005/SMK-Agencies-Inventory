@@ -5,11 +5,12 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { Chip } from "@/components/ui/chip";
 import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
-import { getActivity, getCurrentUser, getDashboard, getFirm, getLorries, getNow, getProducts, getToday, getVehicleLoads } from "@/lib/data";
+import { getActivity, getCurrentUser, getDashboard, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
+import { describeQuantities } from "@/lib/quantities";
 import { ActiveLorries } from "./active-lorries";
-import { BusinessAnalytics, DashboardActivity } from "./business-analytics";
-import { DashboardCalendar } from "./dashboard-calendar";
+import { DashboardActivity } from "./business-analytics";
+import { DashboardCalendar, type OrderReminder } from "./dashboard-calendar";
 import { SuspenseLoads } from "./suspense-loads";
 
 /** Owner and office: what needs doing, then the figures and everything that happened on the dates picked. */
@@ -52,7 +53,7 @@ export async function TodayLine() {
 
 async function Dashboard() {
   // Lorries and suspense loads are the owner's alone; nobody else gets any.
-  const [d, activity, lorries, products, user, loads, today] = await Promise.all([
+  const [d, activity, lorries, products, user, loads, today, notes, orders] = await Promise.all([
     getDashboard({ samples: true }),
     getActivity(),
     getLorries(),
@@ -60,12 +61,30 @@ async function Dashboard() {
     getCurrentUser(),
     getVehicleLoads({ samples: true }),
     getToday(),
+    getMyQuickNotes(),
+    getOrders(),
   ]);
   const cashWithStaff = d.cashWithStaff.reduce((s, p) => s + p.amount, 0);
+  const orderReminders: OrderReminder[] = orders
+    .filter((o) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched")
+    .map((o) => {
+      const remaining = o.lines.map((l) => ({ productId: l.productId, qty: Math.max(0, l.qty - l.dispatched) })).filter((l) => l.qty > 0);
+      return {
+        id: o.id,
+        orderNo: o.orderNo,
+        partyName: o.partyName,
+        date: o.deliverBy || o.date,
+        hasDeliverBy: Boolean(o.deliverBy),
+        destination: o.destination,
+        summary: describeQuantities(remaining.length > 0 ? remaining : o.lines, products),
+        status: o.status,
+        href: `/orders/${o.id}`,
+      };
+    });
 
   return (
     <div className="space-y-4">
-      <DashboardCalendar activity={activity} today={today} />
+      <DashboardCalendar activity={activity} reminders={notes.filter((n) => Boolean(n.remindAt))} orderReminders={orderReminders} today={today} />
       <DashboardActivity activity={activity} />
 
       <section aria-label="Balances right now">
@@ -80,8 +99,6 @@ async function Dashboard() {
       <ApprovalsCard approvals={d.approvals} />
       {user.role === "owner" && <ActiveLorries lorries={lorries} products={products} />}
       {user.role === "owner" && <SuspenseLoads loads={loads} />}
-
-      <BusinessAnalytics activity={activity} />
     </div>
   );
 }

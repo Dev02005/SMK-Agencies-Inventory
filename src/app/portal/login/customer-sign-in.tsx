@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Eye, EyeOff, KeyRound, LoaderCircle, Phone } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, KeyRound, LoaderCircle, Lock, Phone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { customerSignIn } from "../actions";
@@ -13,7 +13,15 @@ const input =
  * Customer portal sign-in: the mobile number we have for them and their PIN. The first time, the PIN is their mobile
  * number; the portal then asks them to set their own.
  */
-export function CustomerSignIn({ firmPhone }: { firmPhone: string }) {
+export function CustomerSignIn({
+  firmPhone,
+  portalEnabled = true,
+  requirePinChange = true,
+}: {
+  firmPhone: string;
+  portalEnabled?: boolean;
+  requirePinChange?: boolean;
+}) {
   const id = useId();
   const router = useRouter();
   const [mobile, setMobile] = useState("");
@@ -34,6 +42,30 @@ export function CustomerSignIn({ firmPhone }: { firmPhone: string }) {
       router.replace("/portal");
       router.refresh();
     });
+  }
+
+  if (!portalEnabled) {
+    return (
+      <div className="w-full">
+        <div className="inline-flex size-11 items-center justify-center rounded-2xl bg-[#f1f5f9] text-[#475569]">
+          <Lock className="size-5" aria-hidden />
+        </div>
+        <h1 className="mt-4 font-serif text-[26px] font-medium tracking-tight text-[#0f172a] sm:text-[30px]">Customer portal paused</h1>
+        <p className="mt-2 text-[14px] leading-relaxed text-[#64748b]">
+          Online account sign-in is currently turned off by the office.
+          {firmPhone ? (
+            <>
+              {" "}
+              Call us on{" "}
+              <a href={`tel:+91${firmPhone}`} className="font-semibold text-[#0068d1] hover:underline">
+                {firmPhone}
+              </a>{" "}
+              for your bills or balance.
+            </>
+          ) : null}
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -111,7 +143,9 @@ export function CustomerSignIn({ firmPhone }: { firmPhone: string }) {
               {showPin ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
             </button>
           </div>
-          <p className="mt-1.5 px-1 text-[11.5px] text-[#94a3b8]">First time? Your PIN is your mobile number. You&apos;ll set your own next.</p>
+          <p className="mt-1.5 px-1 text-[11.5px] text-[#94a3b8]">
+            {requirePinChange ? "First time? Your PIN is your mobile number. You'll set your own next." : "First time? Your PIN is your mobile number."}
+          </p>
         </div>
 
         <button

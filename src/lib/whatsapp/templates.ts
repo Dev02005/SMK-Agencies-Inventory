@@ -12,44 +12,50 @@ type FirmLines = { name: string; phone: string; address?: string };
 const firmHeader = (firm: FirmLines) => `*${firm.name}*${firm.address ? `\n${firm.address}` : ""}`;
 const contactLine = (firm: FirmLines) => (firm.phone ? `\n📞 *${firm.phone}*` : "");
 
-/**
- * Builds payment receipt WhatsApp message (Bilingual Telugu & English).
- */
+const RULE = "━━━━━━━━━━━━━━━━━━━";
+
+/** The whole message in English first, then the whole message in Telugu, never mixed line by line. */
+const twoLanguages = (english: string, telugu: string) => `${english}\n${RULE}\n${telugu}\n${RULE}`;
+
+/** Payment receipt: the English message, then the same in Telugu. */
 export function buildReceiptMessage(
   params: SendReceiptParams,
   firm: FirmLines,
 ): string {
-  const modeLabel: Record<string, string> = {
-    cash: "నగదు (Cash)",
-    upi: "UPI / PhonePe / GPay",
-    neft: "బ్యాంక్ బదిలీ (Bank Transfer / NEFT)",
-    rtgs: "RTGS",
-    cheque: "చెక్ (Cheque)",
-  };
+  const modeEn: Record<string, string> = { cash: "Cash", upi: "UPI / PhonePe / GPay", neft: "Bank transfer (NEFT)", rtgs: "RTGS", cheque: "Cheque" };
+  const modeTe: Record<string, string> = { cash: "నగదు", upi: "UPI / PhonePe / GPay", neft: "బ్యాంక్ బదిలీ (NEFT)", rtgs: "RTGS", cheque: "చెక్" };
+  const mode = params.mode.toLowerCase();
+  const left = params.balanceAfter;
+  const leftEn = left > 0 ? `${formatINR(left)} pending` : left === 0 ? "₹0, account clear" : `${formatINR(-left)} advance`;
+  const leftTe = left > 0 ? `${formatINR(left)} బాకీ` : left === 0 ? "₹0, ఖాతా క్లియర్" : `${formatINR(-left)} అడ్వాన్స్`;
 
-  const modeText = modeLabel[params.mode.toLowerCase()] ?? params.mode;
-  const balanceText =
-    params.balanceAfter > 0
-      ? `${formatINR(params.balanceAfter)} (Pending / బాకీ)`
-      : params.balanceAfter === 0
-        ? "₹0 (Nil / ఖాతా క్లియర్)"
-        : `${formatINR(Math.abs(params.balanceAfter))} (Advance / అడ్వాన్స్)`;
-
-  return `🧾 *PAYMENT RECEIPT / చెల్లింపు రసీదు*
-━━━━━━━━━━━━━━━━━━━
+  const english = `🧾 *PAYMENT RECEIPT*
+${RULE}
 ${firmHeader(firm)}
 
 Dear *${params.partyName}*, we have received your payment. Thank you! 🙏
-నమస్కారం *${params.partyName}* గారు, మీ నుండి చెల్లింపు అందినది. ధన్యవాదాలు!
 
-• *Receipt No / రసీదు నం:* #${params.receiptNo}
-• *Date / తేదీ:* ${params.date}
-• *Amount Received / అందిన మొత్తం:* *${formatINR(params.amount)}*
-• *Payment Mode / చెల్లింపు విధానం:* ${modeText}${params.remarks ? `\n• *Remarks / వివరాలు:* ${params.remarks}` : ""}
-• *Remaining Balance / మిగిలిన బాకీ:* *${balanceText}*
+• *Receipt No:* #${params.receiptNo}
+• *Date:* ${params.date}
+• *Amount Received:* *${formatINR(params.amount)}*
+• *Payment Mode:* ${modeEn[mode] ?? params.mode}${params.remarks ? `\n• *Remarks:* ${params.remarks}` : ""}
+• *Remaining Balance:* *${leftEn}*
 
-For any questions, contact us. / ఏవైనా సందేహాలుంటే మమ్మల్ని సంప్రదించండి.${contactLine(firm)}
-━━━━━━━━━━━━━━━━━━━`;
+For any questions, contact us.${contactLine(firm)}`;
+
+  const telugu = `🧾 *చెల్లింపు రసీదు*
+
+నమస్కారం *${params.partyName}* గారు, మీ నుండి చెల్లింపు అందినది. ధన్యవాదాలు! 🙏
+
+• *రసీదు నం:* #${params.receiptNo}
+• *తేదీ:* ${params.date}
+• *అందిన మొత్తం:* *${formatINR(params.amount)}*
+• *చెల్లింపు విధానం:* ${modeTe[mode] ?? params.mode}${params.remarks ? `\n• *వివరాలు:* ${params.remarks}` : ""}
+• *మిగిలిన బాకీ:* *${leftTe}*
+
+ఏవైనా సందేహాలుంటే మమ్మల్ని సంప్రదించండి.`;
+
+  return twoLanguages(english, telugu);
 }
 
 /**
@@ -60,36 +66,39 @@ export function buildReminderMessage(
   firm: FirmLines,
   bank: { bankName: string; accountNo: string; ifsc: string; upiId: string },
 ): string {
-  const daysText =
-    params.overdueDays && params.overdueDays > 0
-      ? `\n• *Overdue / గడువు దాటి:* ${params.overdueDays} days / రోజులు`
-      : "";
-
+  const overdue = params.overdueDays && params.overdueDays > 0 ? params.overdueDays : 0;
   // Only the payment details filled in under Settings › WhatsApp are shown.
-  const payLines = [
-    bank.bankName && `🏦 *Bank / బ్యాంక్:* ${bank.bankName}`,
-    bank.accountNo && `🔢 *A/C No / ఖాతా నం:* \`${bank.accountNo}\``,
-    bank.ifsc && `🏛️ *IFSC:* \`${bank.ifsc}\``,
-    bank.upiId && `📱 *UPI ID:* \`${bank.upiId}\``,
-  ].filter(Boolean);
-  const payBlock = payLines.length
-    ? `\n\nPlease pay to our bank account or UPI below.\nదయచేసి క్రింది మా బ్యాంక్ ఖాతా లేదా UPI ద్వారా చెల్లించగలరు:\n${payLines.join("\n")}`
-    : "";
+  const pay = (bankWord: string, acWord: string) =>
+    [
+      bank.bankName && `🏦 *${bankWord}:* ${bank.bankName}`,
+      bank.accountNo && `🔢 *${acWord}:* \`${bank.accountNo}\``,
+      bank.ifsc && `🏛️ *IFSC:* \`${bank.ifsc}\``,
+      bank.upiId && `📱 *UPI ID:* \`${bank.upiId}\``,
+    ].filter(Boolean);
+  const payEn = pay("Bank", "A/C No");
+  const payTe = pay("బ్యాంక్", "ఖాతా నం");
 
-  return `🔔 *PAYMENT REMINDER / చెల్లింపు రిమైండర్*
-━━━━━━━━━━━━━━━━━━━
+  const english = `🔔 *PAYMENT REMINDER*
+${RULE}
 ${firmHeader(firm)}
 
 Dear *${params.partyName}*, here are your account dues.
-నమస్కారం *${params.partyName}* గారు, మీ ఖాతా బకాయి వివరాలు:
 
-• *Total Outstanding / మొత్తం బకాయి:* *${formatINR(params.balance)}*${daysText}${payBlock}
+• *Total Outstanding:* *${formatINR(params.balance)}*${overdue ? `\n• *Overdue:* ${overdue} days` : ""}${payEn.length ? `\n\nPlease pay to our bank account or UPI below.\n${payEn.join("\n")}` : ""}
 
 _After paying, please send the receipt or a screenshot._
-_చెల్లించిన తర్వాత దయచేసి రసీదు లేదా స్క్రీన్‌షాట్ పంపగలరు._
 
-Contact / సంప్రదించండి:${contactLine(firm)}
-━━━━━━━━━━━━━━━━━━━`;
+Contact:${contactLine(firm)}`;
+
+  const telugu = `🔔 *చెల్లింపు రిమైండర్*
+
+నమస్కారం *${params.partyName}* గారు, మీ ఖాతా బకాయి వివరాలు:
+
+• *మొత్తం బకాయి:* *${formatINR(params.balance)}*${overdue ? `\n• *గడువు దాటి:* ${overdue} రోజులు` : ""}${payTe.length ? `\n\nదయచేసి క్రింది మా బ్యాంక్ ఖాతా లేదా UPI ద్వారా చెల్లించగలరు:\n${payTe.join("\n")}` : ""}
+
+_చెల్లించిన తర్వాత దయచేసి రసీదు లేదా స్క్రీన్‌షాట్ పంపగలరు._`;
+
+  return twoLanguages(english, telugu);
 }
 
 /**
@@ -99,30 +108,36 @@ export function buildInvoiceMessage(
   params: SendInvoiceParams,
   firm: FirmLines,
 ): string {
-  const itemsText = params.items
-    .map((item) => `  ▫️ ${item.name}: *${item.qty} ${item.unit}*`)
-    .join("\n");
+  const itemsText = params.items.map((item) => `  ▫️ ${item.name}: *${item.qty} ${item.unit}*`).join("\n");
+  const hasBalance = params.balanceAfter !== undefined;
 
-  const balanceText =
-    params.balanceAfter !== undefined
-      ? `\n• *Your balance / మీ బాకీ:* ${formatINR(params.balanceAfter)}`
-      : "";
-
-  return `📦 *SALE & DISPATCH / సరుకు డెలివరీ*
-━━━━━━━━━━━━━━━━━━━
+  const english = `📦 *SALE & DISPATCH*
+${RULE}
 ${firmHeader(firm)}
 
 Dear *${params.partyName}*, here are your bill and goods details.
+
+• *Bill No:* #${params.billNo}
+• *Date:* ${params.date}
+• *Items Loaded:*
+${itemsText}
+• *Total Bill Amount:* *${formatINR(params.total)}*${params.vehicleNo ? `\n• *Vehicle:* ${params.vehicleNo}` : ""}${hasBalance ? `\n• *Your balance:* ${formatINR(params.balanceAfter!)}` : ""}
+
+Please check the goods when they arrive.${contactLine(firm)}`;
+
+  const telugu = `📦 *సరుకు డెలివరీ*
+
 నమస్కారం *${params.partyName}* గారు, మీ బిల్లు & సరుకు వివరాలు:
 
-• *Bill No / బిల్లు నం:* #${params.billNo}
-• *Date / తేదీ:* ${params.date}
-• *Items Loaded / లోడ్ చేసిన సరుకు:*
+• *బిల్లు నం:* #${params.billNo}
+• *తేదీ:* ${params.date}
+• *లోడ్ చేసిన సరుకు:*
 ${itemsText}
-• *Total Bill Amount / మొత్తం బిల్లు:* *${formatINR(params.total)}*${params.vehicleNo ? `\n• *Vehicle / వాహనం:* ${params.vehicleNo}` : ""}${balanceText}
+• *మొత్తం బిల్లు:* *${formatINR(params.total)}*${params.vehicleNo ? `\n• *వాహనం:* ${params.vehicleNo}` : ""}${hasBalance ? `\n• *మీ బాకీ:* ${formatINR(params.balanceAfter!)}` : ""}
 
-Please check the goods when they arrive. / సరుకు అందిన వెంటనే పరిశీలించగలరు.${contactLine(firm)}
-━━━━━━━━━━━━━━━━━━━`;
+సరుకు అందిన వెంటనే పరిశీలించగలరు.`;
+
+  return twoLanguages(english, telugu);
 }
 
 /**
@@ -196,37 +211,44 @@ export type ApprovedBillMessageParams = {
 };
 
 /**
- * The message the owner sends a customer once their bill is approved (bilingual, like the other messages): the bill
+ * The message the owner sends a customer once their bill is approved (English, then the same in Telugu): the bill
  * no., items with rates, discount and charges, the total and, for credit customers, their balance with us.
  */
 export function buildApprovedBillMessage(params: ApprovedBillMessageParams, firm: FirmLines): string {
   const items = params.items.map((i) => `  ▫️ ${i.name}: ${i.qty} @ ${formatINR(i.rate)} = ${formatINR(i.amount)}`).join("\n");
-  const extras = [
-    params.discount > 0 ? `• *Discount / డిస్కౌంట్:* −${formatINR(params.discount)}` : "",
-    ...params.charges.filter((c) => c.amount > 0).map((c) => `• *${c.name}:* ${formatINR(c.amount)}`),
-  ].filter(Boolean);
-  const balance =
-    params.balance === undefined
-      ? ""
-      : params.balance > 0
-        ? `\n• *Your balance with us / మీ బాకీ:* ${formatINR(params.balance)}`
-        : params.balance < 0
-          ? `\n• *Advance with us / మీ అడ్వాన్స్:* ${formatINR(-params.balance)}`
-          : "\n• *Your account / మీ ఖాతా:* clear / క్లియర్";
+  const charges = params.charges.filter((c) => c.amount > 0).map((c) => `• *${c.name}:* ${formatINR(c.amount)}`);
+  const extras = (discountWord: string) => [params.discount > 0 ? `• *${discountWord}:* −${formatINR(params.discount)}` : "", ...charges].filter(Boolean);
+  const extrasEn = extras("Discount");
+  const extrasTe = extras("డిస్కౌంట్");
+  const b = params.balance;
+  const balanceEn = b === undefined ? "" : b > 0 ? `\n• *Your balance with us:* ${formatINR(b)}` : b < 0 ? `\n• *Advance with us:* ${formatINR(-b)}` : "\n• *Your account:* clear";
+  const balanceTe = b === undefined ? "" : b > 0 ? `\n• *మీ బాకీ:* ${formatINR(b)}` : b < 0 ? `\n• *మీ అడ్వాన్స్:* ${formatINR(-b)}` : "\n• *మీ ఖాతా:* క్లియర్";
 
-  return `✅ *BILL APPROVED / బిల్లు ఆమోదించబడింది*
-━━━━━━━━━━━━━━━━━━━
+  const english = `✅ *BILL APPROVED*
+${RULE}
 ${firmHeader(firm)}
 
 Dear *${params.partyName}*, your bill is approved. Details below.
+
+• *Bill No:* #${params.billNo}
+• *Date:* ${params.date}
+• *Items:*
+${items}${extrasEn.length ? `\n${extrasEn.join("\n")}` : ""}
+• *Total Bill Amount:* *${formatINR(params.total)}*${balanceEn}
+
+Thank you for your business. 🙏${contactLine(firm)}`;
+
+  const telugu = `✅ *బిల్లు ఆమోదించబడింది*
+
 నమస్కారం *${params.partyName}* గారు, మీ బిల్లు ఆమోదించబడింది. వివరాలు:
 
-• *Bill No / బిల్లు నం:* #${params.billNo}
-• *Date / తేదీ:* ${params.date}
-• *Items / సరుకులు:*
-${items}${extras.length ? `\n${extras.join("\n")}` : ""}
-• *Total Bill Amount / మొత్తం బిల్లు:* *${formatINR(params.total)}*${balance}
+• *బిల్లు నం:* #${params.billNo}
+• *తేదీ:* ${params.date}
+• *సరుకులు:*
+${items}${extrasTe.length ? `\n${extrasTe.join("\n")}` : ""}
+• *మొత్తం బిల్లు:* *${formatINR(params.total)}*${balanceTe}
 
-Thank you for your business. / మీ వ్యాపారానికి ధన్యవాదాలు! 🙏${contactLine(firm)}
-━━━━━━━━━━━━━━━━━━━`;
+మీ వ్యాపారానికి ధన్యవాదాలు! 🙏`;
+
+  return twoLanguages(english, telugu);
 }

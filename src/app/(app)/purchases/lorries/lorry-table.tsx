@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { LorryStateChip } from "@/components/lorries/lorry-bits";
-import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { DataTable } from "@/components/ui/data-table";
-import { EditButton } from "@/components/ui/edit-button";
+import { RowActions } from "@/components/ui/row-actions";
 import { describeDamaged } from "@/lib/damaged-bags";
 import type { Firm, Lorry, Product } from "@/lib/data/types";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
@@ -13,15 +11,14 @@ import { removeLorry } from "./actions";
 export function LorryTable({ lorries, products, firms, empty }: { lorries: Lorry[]; products: Product[]; firms: Firm[]; empty: string }) {
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   const total = lorries.reduce((s, l) => s + (l.invoiceValue ?? 0), 0);
-  // Open the lorry's sale, change the purchase, or delete it.
+  // As on godown sales: a pencil to change the purchase, and the three dots for the lorry's sale and Delete.
   const actions = (l: Lorry) => (
-    <div className="flex items-center justify-end gap-1">
-      <Link href={`/sales/lorries/${l.id}`} className="whitespace-nowrap px-1 text-[13px] font-medium text-link hover:underline">
-        {l.sold ? "Sale" : "Update sale"}
-      </Link>
-      <EditButton href={`/purchases/lorries/${l.id}/edit`} label={`Edit lorry ${l.lorryNo}`} />
-      <ConfirmDelete what={`lorry ${l.lorryNo}`} onDelete={removeLorry.bind(null, l.id)} compact />
-    </div>
+    <RowActions
+      what={`lorry ${l.lorryNo}`}
+      editHref={`/purchases/lorries/${l.id}/edit`}
+      links={[{ label: l.sold ? "Open the sale" : "Update the sale", href: `/sales/lorries/${l.id}`, icon: "truck" }]}
+      onDelete={removeLorry.bind(null, l.id)}
+    />
   );
   return (
     <DataTable
@@ -45,6 +42,21 @@ export function LorryTable({ lorries, products, firms, empty }: { lorries: Lorry
       })}
       columns={[
         {
+          // Invoice no. over its date, as on godown sales.
+          key: "invoice",
+          header: "Invoice / date",
+          className: "w-[150px]",
+          cell: (l) => (
+            <div className="py-0.5">
+              {l.invoiceNo ? <span className="block font-medium text-ink">{l.invoiceNo}</span> : <span className="block text-[13px] font-medium text-danger">No invoice no.</span>}
+              <span className="mt-0.5 block whitespace-nowrap text-ink-secondary">
+                {formatDate(l.invoiceDate)}
+                {l.receivedOn && l.receivedOn !== l.invoiceDate ? ` · came ${formatShortDate(l.receivedOn)}` : ""}
+              </span>
+            </div>
+          ),
+        },
+        {
           key: "truck",
           header: "Truck / company",
           cell: (l) => (
@@ -58,27 +70,14 @@ export function LorryTable({ lorries, products, firms, empty }: { lorries: Lorry
           ),
         },
         {
-          key: "invoice",
-          header: "Invoice",
-          cell: (l) => (
-            <>
-              {l.invoiceNo ? <span className="block text-ink">{l.invoiceNo}</span> : <span className="block text-[13px] font-medium text-danger">No invoice no.</span>}
-              <span className="block whitespace-nowrap text-[13px] text-ink-secondary">
-                {formatDate(l.invoiceDate)}
-                {l.receivedOn && l.receivedOn !== l.invoiceDate ? ` · came ${formatShortDate(l.receivedOn)}` : ""}
-              </span>
-            </>
-          ),
-        },
-        {
           key: "items",
           header: "Items",
           cell: (l) => (
             <>
               {l.lines.length ? (
                 l.lines.map((line) => (
-                  <span key={line.productId} className="block whitespace-nowrap text-ink">
-                    {products.find((p) => p.id === line.productId)?.name ?? "Item"} <span className="tabular-nums text-ink-secondary">{lineQty(line.qty, products.find((p) => p.id === line.productId))}</span>
+                  <span key={line.productId} className="flex items-baseline gap-2 whitespace-nowrap">
+                    <span className="font-medium text-ink">{products.find((p) => p.id === line.productId)?.name ?? "Item"}</span> <span className="tabular-nums text-ink-secondary">{lineQty(line.qty, products.find((p) => p.id === line.productId))}</span>
                   </span>
                 ))
               ) : (
@@ -95,7 +94,7 @@ export function LorryTable({ lorries, products, firms, empty }: { lorries: Lorry
           cell: (l) => (l.invoiceValue ? <span className="font-medium tabular-nums">{formatINR(l.invoiceValue)}</span> : <span className="text-[13px] font-medium text-danger">Not added</span>),
         },
         { key: "status", header: "", srHeader: "Status", cell: (l) => <LorryStateChip lorry={l} /> },
-        { key: "actions", header: "", srHeader: "Actions", align: "right", cell: actions },
+        { key: "actions", header: "", srHeader: "Edit, sale or delete", className: "w-[88px] text-right", cell: actions },
       ]}
       footer={
         lorries.length > 1 ? (

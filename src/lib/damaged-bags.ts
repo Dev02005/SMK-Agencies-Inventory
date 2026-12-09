@@ -1,9 +1,25 @@
 /**
  * Damaged bags noted on a purchase (godown or lorry), optional: per cement item, how many came torn and how many
- * clotted (set hard). On a godown purchase they go into the godown as their own damaged stock line ("Maha PPC
- * (Damaged)"), apart from the good stock; on a lorry purchase they are a note.
+ * clotted (set hard). On a godown purchase each kind goes into the godown as its own stock line ("Maha PPC (Torn)",
+ * "Maha PPC (Clotted)"), apart from the good stock; on a lorry purchase they are a note.
  */
 export type DamagedBags = { productId: string; torn: number; clotted: number }[];
+
+/** The two kinds of damaged bag, each kept as its own stock line. */
+export type DamageKind = "torn" | "clotted";
+
+/**
+ * Which stock line a movement belongs to: "" for good stock, "torn" or "clotted", or "damaged" for bags saved before
+ * torn and clotted were kept apart.
+ */
+export type DamageLine = "" | DamageKind | "damaged";
+export const damageLine = (m: { damaged?: boolean; damage?: DamageKind }): DamageLine => (m.damaged ? (m.damage ?? "damaged") : "");
+
+const damageLabels: Record<Exclude<DamageLine, "">, string> = { torn: "Torn", clotted: "Clotted", damaged: "Damaged" };
+/** "Torn", "Clotted" or "Damaged"; empty for good stock. */
+export const damageLabel = (line: DamageLine) => (line ? damageLabels[line] : "");
+/** "Maha PPC (Torn)", "Maha PPC (Clotted)"; the plain name for good stock. */
+export const withDamage = (name: string, line: DamageLine) => (line ? `${name} (${damageLabels[line]})` : name);
 
 /** Whole bags, 0 when empty. NaN for anything that isn't a whole number of bags. */
 const bags = (v: unknown) => {

@@ -6,7 +6,8 @@ import type { TransportMode, Unit } from "@/lib/sales";
 export type { TransportMode, Unit };
 
 export type Role = "owner" | "office" | "godown" | "field" | "driver";
-export type PartyKind = "cash" | "customer" | "sub_dealer" | "contractor" | "builder" | "company" | "lorry_owner";
+/** cash, company (supplier) and lorry_owner are fixed; any other value is a party type from the saved list (lib/party-kinds). */
+export type PartyKind = "cash" | "company" | "lorry_owner" | (string & {});
 export type PaymentMode = "cash" | "upi" | "cheque" | "neft";
 export type SaleStatus = "saved" | "pending_approval" | "cancelled";
 export type StockSource = "godown" | "lorry" | "van";
@@ -70,7 +71,10 @@ export type Party = {
   id: string;
   name: string;
   kind: PartyKind;
+  /** The area (village or town) the party is in; one of its region's areas when it has a region. */
   place?: string;
+  /** The region (Settings › Lists › Regions) the party is in, by name. */
+  region?: string;
   mobile?: string;
   email?: string;
   gstin?: string;
@@ -87,6 +91,9 @@ export type Party = {
 
 export type SaleLine = { productId: string; qty: number; rate: number };
 
+/** A charge added to a bill with its own name: Hamali ₹500, Loading ₹200… */
+export type BillCharge = { name: string; amount: number };
+
 export type Sale = {
   id: string;
   /** Billed from a suspense load (Sales › Suspense loads): that load's id. */
@@ -102,9 +109,23 @@ export type Sale = {
   godownId?: string;
   vehicleNo?: string;
   transportMode: TransportMode;
+  /** FOR or RENT: the vehicle from Fleet that took the goods; each such sale counts as one trip. */
+  vehicleId?: string;
+  /** FOR: our driver on this trip (a staff id). */
+  driverId?: string;
+  /** RENT: the rented vehicle's own driver on this trip. */
+  rentDriver?: { name: string; mobile?: string };
+  /** RENT: freight per bag paid to the rented vehicle, and this trip's freight (bags × rate). Never on the bill. */
+  freightPerBag?: number;
+  freight?: number;
+  /** The vehicle's own costs on this trip (Toll, Hamali…): ours, never on the bill. */
+  vehicleCosts?: BillCharge[];
   transportCharge: number;
   unloadingCharge: number;
+  /** The total of `charges` (or, on older bills, one unnamed "Other charges" amount). */
   otherCharge: number;
+  /** Charges added to the bill, each with its own name; their total is `otherCharge`. */
+  charges?: BillCharge[];
   discountAmount: number;
   subtotal: number;
   total: number;
@@ -197,7 +218,7 @@ export type Quotation = {
 
 export type LedgerEntry = {
   date: string;
-  kind: "opening" | "sale" | "receipt" | "purchase" | "payment";
+  kind: "opening" | "sale" | "receipt" | "purchase" | "payment" | "freight";
   ref: string;
   href?: string;
   narration: string;
@@ -218,8 +239,10 @@ export type StockMovement = {
   ref: string;
   /** The sale that took this stock out (sales saved since bill editing came in). */
   saleId?: string;
-  /** Bags noted torn or clotted on the purchase: kept as their own stock line ("Maha PPC (Damaged)"), out of the good stock. */
+  /** Bags noted torn or clotted on the purchase: kept out of the good stock, each kind its own line ("Maha PPC (Torn)"). */
   damaged?: boolean;
+  /** Which kind, on bags saved since torn and clotted were kept apart; older damaged bags have none ("Damaged"). */
+  damage?: "torn" | "clotted";
 };
 
 export type Ageing = { "0-7": number; "8-30": number; "31-60": number; "61-90": number; "90+": number };

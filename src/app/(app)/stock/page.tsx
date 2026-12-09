@@ -9,6 +9,7 @@ import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
+import { damageLabel, damageLine, withDamage, type DamageKind, type DamageLine } from "@/lib/damaged-bags";
 import { getDamagedStock, getMyGodowns, getProducts, getProfiles, getStockBalances, getStockMovements } from "@/lib/data";
 import { inDateFilter, type DatePreset } from "@/lib/date-filter";
 import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
@@ -56,18 +57,16 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
   const inCharge = (ids: string[] = []) => ids.map((id) => profiles.find((p) => p.id === id)?.fullName).filter(Boolean).join(", ");
   const product = (id: string) => products.find((p) => p.id === id);
   const movements = all.filter((m) => inDateFilter(m.date, dates));
-  // "Maha PPC (Damaged)" for torn and clotted bags kept apart from the good stock.
-  const itemName = (m: { productId: string; damaged?: boolean }) => {
-    const name = product(m.productId)?.name ?? "Unknown product";
-    return m.damaged ? `${name} (Damaged)` : name;
-  };
+  // "Maha PPC (Torn)" and "Maha PPC (Clotted)": each kind of damaged bag kept apart from the good stock.
+  const itemName = (m: { productId: string; damaged?: boolean; damage?: DamageKind; line?: DamageLine }) =>
+    withDamage(product(m.productId)?.name ?? "Unknown product", m.line ?? damageLine(m));
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         {godowns.map((g) => {
           const rows = balances.filter((b) => b.godownId === g.id).sort((a, b) => a.productId.localeCompare(b.productId));
-          const damagedRows = damagedStock.filter((b) => b.godownId === g.id).sort((a, b) => a.productId.localeCompare(b.productId));
+          const damagedRows = damagedStock.filter((b) => b.godownId === g.id).sort((a, b) => a.productId.localeCompare(b.productId) || a.line.localeCompare(b.line));
           const cementMT = rows.reduce((s, r) => s + (product(r.productId)?.unit === "bag" ? toMT(r.qty, "bag") : 0), 0);
           const steelMT = rows.reduce((s, r) => s + (product(r.productId)?.unit === "kg" ? toMT(r.qty, "kg") : 0), 0);
           return (
@@ -96,14 +95,14 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
                     </li>
                   );
                 })}
-                {/* Torn and clotted bags from purchases: their own tile, not billed as good stock. */}
+                {/* Torn and clotted bags from purchases: a tile for each kind, not billed as good stock. */}
                 {damagedRows.map((r) => {
                   const p = product(r.productId);
                   return (
-                    <li key={`${r.productId}-damaged`} className="relative flex flex-col items-center rounded-2xl bg-danger-soft/40 px-2 pt-1 pb-3 text-center ring-1 ring-danger/20">
-                      <Chip tone="danger" className="absolute top-2 right-2 z-10">Damaged</Chip>
+                    <li key={`${r.productId}-${r.line}`} className="relative flex flex-col items-center rounded-2xl bg-danger-soft/40 px-2 pt-1 pb-3 text-center ring-1 ring-danger/20">
+                      <Chip tone="danger" className="absolute top-2 right-2 z-10">{damageLabel(r.line)}</Chip>
                       {p && <ProductArt product={p} size={104} />}
-                      <span className="mt-0.5 line-clamp-2 text-[14px] leading-[18px] font-medium text-ink">{itemName({ productId: r.productId, damaged: true })}</span>
+                      <span className="mt-0.5 line-clamp-2 text-[14px] leading-[18px] font-medium text-ink">{itemName(r)}</span>
                       <span className="mt-1 text-[17px] font-semibold tracking-[-0.2px] text-danger tabular-nums">{lineQty(r.qty, p)}</span>
                     </li>
                   );
@@ -118,9 +117,9 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
         title="Stock now"
         columns={["Godown", "Product", "Quantity", "MT"]}
         rows={godowns.flatMap((g) =>
-          [...balances.map((b) => ({ ...b, damaged: false })), ...damagedStock.map((b) => ({ ...b, damaged: true }))]
+          [...balances, ...damagedStock]
             .filter((b) => b.godownId === g.id)
-            .sort((a, b) => a.productId.localeCompare(b.productId) || Number(a.damaged) - Number(b.damaged))
+            .sort((a, b) => a.productId.localeCompare(b.productId) || a.line.localeCompare(b.line))
             .map((b) => {
               const p = product(b.productId);
               return [g.name, itemName(b), lineQty(b.qty, p), p && toMT(b.qty, p.unit) > 0 ? formatNumber(toMT(b.qty, p.unit), 2) : "—"];

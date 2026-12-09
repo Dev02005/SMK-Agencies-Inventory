@@ -5,20 +5,23 @@
 import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
+import { isEmployeeSignInAllowed } from "@/lib/app-name-defaults";
 import { requireSession } from "@/lib/auth";
 import { todayISO } from "@/lib/format";
 import { billName, expenseHeadLabels } from "@/lib/labels";
-import { checkCredit } from "@/lib/sales";
+import { checkCredit, cleanCharges } from "@/lib/sales";
+import { damageLine, type DamageLine } from "@/lib/damaged-bags";
 import * as base from "./masters";
 import { isMockId, mockSales, mockVehicleLoads, SAMPLE_REFUSAL } from "./mock";
 import { loadAppName } from "./app-name";
+import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { loadFirms } from "./firms";
-import { addLocalCustomer, addLocalDestination, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
 import { reminderRules, reminderTemplates } from "./reminder-defaults";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
-import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
+import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
 
 export type * from "./types";
 
@@ -124,6 +127,105 @@ export async function getDestinations(): Promise<string[]> {
 
 export async function deleteDestination(name: string): Promise<boolean> {
   return saving(() => removeLocalDestination(name));
+}
+
+// ── Party types (Settings › Lists › Party types) ───────────────────────────────────────────────────────────────────
+
+/** The types of party we sell to, in the saved order: Customer, Sub-dealer… plus any added in the app. */
+export async function getPartyTypes(): Promise<PartyType[]> {
+  await live();
+  return localPartyTypes().map((value) => ({ value, label: partyKindLabel(value) }));
+}
+
+// ── Regions and areas ───────────────────────────────────────────────────────────────────────────────────────────
+
+export type { Region };
+
+/** The regions we sell in, each with its areas, and how many parties are in each region and area. */
+export async function getRegions(): Promise<(Region & { parties: number; areaParties: Record<string, number> })[]> {
+  await live();
+  return localRegions().map((r) => {
+    const mine = base.parties.filter((p) => p.region === r.name);
+    const areaParties = Object.fromEntries(r.areas.map((a) => [a, mine.filter((p) => (p.place ?? "").toLowerCase() === a.toLowerCase()).length]));
+    return { ...r, areas: [...r.areas], parties: mine.length, areaParties };
+  });
+}
+
+/** Adds a region unless one with that name is there (any capitals); returns the name as saved. */
+export async function addRegion(name: string): Promise<{ name: string; added: boolean }> {
+  await live();
+  return saving(() => {
+    const taken = localRegions().find((r) => r.name.toLowerCase() === name.toLowerCase());
+    if (taken) return { name: taken.name, added: false };
+    addLocalRegion(name);
+    return { name, added: true };
+  });
+}
+
+/** Deletes a region no party is in. */
+export async function deleteRegion(name: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  await live();
+  return saving(() => {
+    const using = base.parties.filter((p) => p.region === name).length;
+    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} in ${name}. Move ${using === 1 ? "it" : "them"} to another region first.` };
+    if (!removeLocalRegion(name)) return { ok: false as const, problem: "That region is no longer in the list." };
+    return { ok: true as const };
+  });
+}
+
+/** Adds an area to a region unless the region has it already; returns the name as saved. */
+export async function addArea(region: string, name: string): Promise<{ ok: true; name: string; added: boolean } | { ok: false; problem: string }> {
+  await live();
+  return saving(() => {
+    const r = localRegions().find((x) => x.name === region);
+    if (!r) return { ok: false as const, problem: "That region is no longer in the list." };
+    const taken = r.areas.find((a) => a.toLowerCase() === name.toLowerCase());
+    if (taken) return { ok: true as const, name: taken, added: false };
+    addLocalAreas(region, [name]);
+    return { ok: true as const, name, added: true };
+  });
+}
+
+/** Deletes an area from a region when no party in that region is in it. */
+export async function deleteArea(region: string, name: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  await live();
+  return saving(() => {
+    const using = base.parties.filter((p) => p.region === region && (p.place ?? "").toLowerCase() === name.toLowerCase()).length;
+    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} in ${name}. Move ${using === 1 ? "it" : "them"} first.` };
+    if (!removeLocalArea(region, name)) return { ok: false as const, problem: "That area is no longer in the list." };
+    return { ok: true as const };
+  });
+}
+
+/** Adds a party type unless one with that name is already there (any capitals); returns the name as saved. */
+export async function addPartyType(name: string): Promise<{ name: string; added: boolean }> {
+  await live();
+  return saving(() => {
+    const taken = [...localPartyTypes(), "cash", "company", "lorry_owner"].find(
+      (t) => t.toLowerCase() === name.toLowerCase() || partyKindLabel(t).toLowerCase() === name.toLowerCase(),
+    );
+    if (taken) return { name: partyKindLabel(taken), added: false };
+    addLocalPartyType(name);
+    return { name, added: true };
+  });
+}
+
+/**
+ * Deletes a party type, found by its name. Refused while any party is of that type (change them first), and the
+ * last type stays so there is always one to pick.
+ */
+export async function deletePartyType(name: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  await live();
+  return saving(() => {
+    const types = localPartyTypes();
+    const value = types.find((t) => partyKindLabel(t) === name);
+    if (!value) return { ok: false as const, problem: "That party type is no longer in the list." };
+    if (types.length === 1) return { ok: false as const, problem: "Keep at least one party type." };
+    const using = base.parties.filter((p) => p.kind === value).length;
+    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} ${name}. Change ${using === 1 ? "it" : "them"} to another type first.` };
+    removeLocalPartyType(value);
+    return { ok: true as const };
+  });
 }
 
 /** Adds a destination unless it is already there (any capitals); returns the name as saved. */
@@ -424,7 +526,24 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       }),
     );
 
-  const order = { opening: 0, sale: 1, purchase: 1, receipt: 2, payment: 2 };
+  // Rent freight: each trip on a rented vehicle this party owns is owed to them (bags × rate per bag).
+  const theirVehicles = new Set(base.vehicles.filter((v) => v.category === "rented" && v.ownerPartyId === partyId).map((v) => v.id));
+  if (theirVehicles.size)
+    localSales()
+      .filter((s) => s.vehicleId && theirVehicles.has(s.vehicleId) && (s.freight ?? 0) > 0 && s.status !== "cancelled" && !s.sample)
+      .forEach((s) =>
+        rows.push({
+          date: s.billDate,
+          kind: "freight",
+          ref: s.billNo ? `Freight, Bill ${s.billNo}` : "Freight, sale request",
+          href: `/sales/${s.id}`,
+          narration: `${tripBags(s)} bags × ${formatRate(s.freightPerBag ?? 0)} · ${s.vehicleNo ?? "vehicle"} · to ${partyName(s.partyId)}${s.rentDriver ? ` · driver ${s.rentDriver.name}` : ""}`,
+          debit: 0,
+          credit: s.freight ?? 0,
+        }),
+      );
+
+  const order = { opening: 0, sale: 1, purchase: 1, freight: 1, receipt: 2, payment: 2 };
   rows.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
   let balance = 0;
   return rows.map((r) => {
@@ -510,6 +629,35 @@ export async function addParty(input: Omit<Party, "id" | "original">): Promise<P
   const party: Party = { ...input, id: `c-${Date.now().toString(36)}` };
   await saving(() => addLocalCustomer(base.parties, party));
   return buildPartySummary(party).party;
+}
+
+/**
+ * Parties › Import from Excel: adds many parties in one save. A party whose name or mobile number is already taken
+ * (by a saved party or an earlier one in the list) is left out and named in `skipped`.
+ */
+export async function addParties(list: Omit<Party, "id" | "original">[]): Promise<{ added: number; skipped: string[] }> {
+  await live();
+  return saving(() => {
+    const names = new Set(base.parties.map((p) => p.name.toLowerCase()));
+    const mobiles = new Set(base.parties.map((p) => p.mobile).filter(Boolean));
+    const stamp = Date.now().toString(36);
+    const skipped: string[] = [];
+    let added = 0;
+    list.forEach((p, i) => {
+      if (names.has(p.name.toLowerCase()) || (p.mobile && mobiles.has(p.mobile))) {
+        skipped.push(p.name);
+        return;
+      }
+      names.add(p.name.toLowerCase());
+      if (p.mobile) mobiles.add(p.mobile);
+      // A party in a saved region: its place becomes one of that region's areas (added when new).
+      const region = p.region && localRegions().some((r) => r.name === p.region) ? p.region : undefined;
+      if (region && p.place) addLocalAreas(region, [p.place]);
+      addLocalCustomer(base.parties, { ...p, region, id: `c-${stamp}-${i.toString(36)}` });
+      added++;
+    });
+    return { added, skipped };
+  });
 }
 
 /** Changes a party added in the app or a supplier; false when it can't be changed here. */
@@ -642,6 +790,8 @@ export type AddSaleInput = {
   transportCharge: number;
   unloadingCharge: number;
   otherCharge: number;
+  /** Named charges added to the bill; their total becomes otherCharge. */
+  charges?: { name: string; amount: number }[];
   discountAmount: number;
   subtotal: number;
   total: number;
@@ -651,7 +801,40 @@ export type AddSaleInput = {
   lines: SaleLine[];
   /** Billing a suspense load: its id. The load is marked billed and its stock is counted back before the bill takes it. */
   suspenseLoadId?: string;
+} & TripInput;
+
+/** The vehicle side of a sale: which vehicle and driver took it, rent freight per bag and the vehicle's own costs. */
+export type TripInput = {
+  vehicleId?: string;
+  driverId?: string;
+  freightPerBag?: number;
+  vehicleCosts?: { name: string; amount: number }[];
 };
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * Cleans a sale's trip details: EX (the customer's vehicle) has none. FOR keeps our vehicle and driver; RENT keeps the
+ * rented vehicle, its own driver and the freight (rate × bags of the bag items). Vehicle costs are kept for FOR and RENT.
+ */
+function tripOf(input: TripInput & { transportMode: TransportMode; lines: SaleLine[]; vehicleNo?: string }) {
+  if (input.transportMode === "EX")
+    return { vehicleId: undefined, driverId: undefined, rentDriver: undefined, freightPerBag: undefined, freight: undefined, vehicleCosts: undefined, vehicleNo: input.vehicleNo };
+  const rented = input.transportMode === "RENT";
+  const vehicle = base.vehicles.find((v) => v.id === input.vehicleId && (rented ? v.category === "rented" : v.category !== "rented"));
+  const rate = rented ? round2(Math.max(0, Number(input.freightPerBag) || 0)) : 0;
+  const bags = input.lines.filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + Math.abs(l.qty), 0);
+  const costs = input.vehicleCosts === undefined ? undefined : cleanCharges(input.vehicleCosts);
+  return {
+    vehicleId: vehicle?.id,
+    vehicleNo: vehicle?.number ?? input.vehicleNo,
+    driverId: !rented && base.profiles.some((p) => p.id === input.driverId) ? input.driverId : undefined,
+    rentDriver: rented ? vehicle?.rentDriver : undefined,
+    freightPerBag: rate || undefined,
+    freight: rate ? round2(rate * bags) : undefined,
+    vehicleCosts: costs?.length ? costs : undefined,
+  };
+}
 
 export type ApproveSaleInput = {
   saleId: string;
@@ -680,10 +863,16 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
       if (user?.role !== "owner") throw new Error("Only the owner can bill a suspense load.");
     }
 
+    // Named charges: kept clean, and the bill's other charges and total follow them.
+    const charges = input.charges === undefined ? undefined : cleanCharges(input.charges);
+    const otherCharge = charges ? Math.round(charges.reduce((s, c) => s + c.amount, 0) * 100) / 100 : input.otherCharge;
     const sale: Sale = {
       ...input,
+      charges: charges?.length ? charges : undefined,
+      otherCharge,
+      total: Math.max(0, Math.round((input.total - (input.otherCharge || 0) + otherCharge) * 100) / 100),
       id,
-      vehicleNo: input.vehicleNo ?? load?.vehicleNo,
+      ...tripOf({ ...input, vehicleId: input.vehicleId ?? load?.vehicleId, vehicleNo: input.vehicleNo ?? load?.vehicleNo }),
       billNo: input.status === "saved" ? (billNo ?? nextBillNumberNow()) : undefined,
       createdBy: user?.id ?? "u-office",
     };
@@ -748,8 +937,8 @@ function saleMovements(movements: StockMovement[], sale: Sale): StockMovement[] 
 
 export type UpdateSaleInput = Pick<
   Sale,
-  "firmId" | "partyId" | "billDate" | "godownId" | "transportMode" | "transportCharge" | "otherCharge" | "discountAmount" | "destination" | "remarks" | "lines"
-> & { billNo?: number };
+  "firmId" | "partyId" | "billDate" | "godownId" | "transportMode" | "transportCharge" | "otherCharge" | "charges" | "discountAmount" | "destination" | "remarks" | "lines"
+> & { billNo?: number } & TripInput;
 
 /**
  * Changes a saved bill or a sale waiting for approval: party, date, godown, items, rates and charges (and the bill no.
@@ -770,7 +959,10 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
       billNo = input.billNo;
     }
     const subtotal = input.lines.reduce((s, l) => s + l.qty * (l.rate || 0), 0);
-    const total = Math.max(0, subtotal - input.discountAmount + input.transportCharge + input.otherCharge);
+    // Named charges, when given, decide the other charges.
+    const charges = input.charges === undefined ? old.charges : cleanCharges(input.charges);
+    const otherCharge = input.charges === undefined ? input.otherCharge : Math.round((charges ?? []).reduce((s, c) => s + c.amount, 0) * 100) / 100;
+    const total = Math.max(0, subtotal - input.discountAmount + input.transportCharge + otherCharge);
     const sale: Sale = {
       ...old,
       firmId: input.firmId,
@@ -779,7 +971,8 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
       godownId: input.godownId,
       transportMode: input.transportMode,
       transportCharge: input.transportCharge,
-      otherCharge: input.otherCharge,
+      otherCharge,
+      charges: charges?.length ? charges : undefined,
       discountAmount: input.discountAmount,
       destination: input.destination,
       remarks: input.remarks,
@@ -791,6 +984,10 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
       subtotal,
       total,
       unloadingCharge: old.unloadingCharge ?? 0,
+      // Vehicle, driver, freight and vehicle costs: as sent, or the old ones when the form didn't send them.
+      ...("vehicleId" in input
+        ? tripOf({ ...input, vehicleNo: old.vehicleNo, vehicleCosts: input.vehicleCosts ?? old.vehicleCosts })
+        : tripOf({ ...old, transportMode: input.transportMode, lines: input.lines })),
     };
     saveLocalSale(sale);
 
@@ -1124,17 +1321,22 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
 function purchaseInward(
   lines: { productId: string; qty: number }[],
   damaged: { productId: string; torn: number; clotted: number }[] | undefined,
-  base: Omit<StockMovement, "id" | "productId" | "qty" | "damaged">,
+  base: Omit<StockMovement, "id" | "productId" | "qty" | "damaged" | "damage">,
   idPrefix: string,
 ): StockMovement[] {
-  const left = new Map((damaged ?? []).map((d) => [d.productId, d.torn + d.clotted]));
+  // Torn and clotted bags still to place for each item; a line takes torn first, then clotted, up to its quantity.
+  const left = new Map((damaged ?? []).map((d) => [d.productId, { torn: d.torn, clotted: d.clotted }]));
   const out: StockMovement[] = [];
   lines.forEach((l, i) => {
     const qty = Math.abs(l.qty);
-    const bad = Math.min(qty, left.get(l.productId) ?? 0);
-    left.set(l.productId, (left.get(l.productId) ?? 0) - bad);
-    if (qty - bad > 0) out.push({ ...base, id: `${idPrefix}-${i}`, productId: l.productId, qty: qty - bad });
-    if (bad > 0) out.push({ ...base, id: `${idPrefix}-${i}-dmg`, productId: l.productId, qty: bad, damaged: true });
+    const still = left.get(l.productId) ?? { torn: 0, clotted: 0 };
+    const torn = Math.min(qty, still.torn);
+    const clotted = Math.min(qty - torn, still.clotted);
+    still.torn -= torn;
+    still.clotted -= clotted;
+    if (qty - torn - clotted > 0) out.push({ ...base, id: `${idPrefix}-${i}`, productId: l.productId, qty: qty - torn - clotted });
+    if (torn > 0) out.push({ ...base, id: `${idPrefix}-${i}-torn`, productId: l.productId, qty: torn, damaged: true, damage: "torn" });
+    if (clotted > 0) out.push({ ...base, id: `${idPrefix}-${i}-clotted`, productId: l.productId, qty: clotted, damaged: true, damage: "clotted" });
   });
   return out;
 }
@@ -1327,7 +1529,7 @@ export async function getStockBalances() {
   return stockTotals(false);
 }
 
-/** Damaged bags per godown and item ("Maha PPC (Damaged)"), from the purchases they were noted on. */
+/** Damaged bags per godown, item and kind ("Maha PPC (Torn)", "Maha PPC (Clotted)"), from the purchases they were noted on. */
 export async function getDamagedStock() {
   return (await stockTotals(true)).filter((r) => r.qty > 0);
 }
@@ -1335,11 +1537,13 @@ export async function getDamagedStock() {
 async function stockTotals(damaged: boolean) {
   await live();
   const visible = await visibleGodowns();
-  const totals = new Map<string, { godownId: string; productId: string; qty: number }>();
+  const totals = new Map<string, { godownId: string; productId: string; qty: number; line: DamageLine }>();
   const movements = localStockMovements();
   for (const m of movements.filter((x) => canSee(visible, x.godownId) && Boolean(x.damaged) === damaged)) {
-    const key = `${m.godownId}|${m.productId}`;
-    const row = totals.get(key) ?? { godownId: m.godownId, productId: m.productId, qty: 0 };
+    // Damaged bags: one line per kind (torn, clotted, or older ones simply "damaged").
+    const line = damageLine(m);
+    const key = `${m.godownId}|${m.productId}|${line}`;
+    const row = totals.get(key) ?? { godownId: m.godownId, productId: m.productId, qty: 0, line };
     row.qty += m.qty;
     totals.set(key, row);
   }
@@ -1837,9 +2041,11 @@ function designationsNow(): Record<string, string> {
 
 /** Everyone who can sign in, with their designation, from one fetch of the records (the sign-in screen). Drivers don't sign in. */
 export async function getSignInPeople(): Promise<(Profile & { designation: string })[]> {
-  await live();
+  const [, app] = await Promise.all([live(), loadAppName()]);
   const designations = designationsNow();
-  return base.profiles.filter((p) => p.active && p.role !== "driver").map((p) => ({ ...p, designation: designations[p.id] ?? "" }));
+  return base.profiles
+    .filter((p) => p.active && p.role !== "driver" && isEmployeeSignInAllowed(p, app.employee.access))
+    .map((p) => ({ ...p, designation: designations[p.id] ?? "" }));
 }
 
 export async function getEmployees() {
@@ -2277,9 +2483,48 @@ export async function getVehicle(id: string) {
   };
 }
 
+/** Bags of bag items on a sale (what rent freight is paid on). */
+function tripBags(s: Pick<Sale, "lines">) {
+  return s.lines.filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((n, l) => n + Math.abs(l.qty), 0);
+}
+
+const formatRate = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+/** Every FOR or RENT sale with a vehicle is one trip, newest first; cancelled sales and samples are left out. */
+function saleTrips() {
+  return localSales()
+    .filter((s) => s.vehicleId && s.transportMode !== "EX" && s.status !== "cancelled" && !s.sample && !deletedSales().includes(s.id))
+    .sort((a, b) => b.billDate.localeCompare(a.billDate));
+}
+
+/** One trip per sale, for a driver's or a vehicle's trip list: date, bill, party, place, bags and rent freight. */
+function tripRow(s: Sale) {
+  return {
+    saleId: s.id,
+    date: s.billDate,
+    billNo: s.billNo,
+    partyName: partyName(s.partyId),
+    destination: s.destination,
+    vehicleNo: s.vehicleNo,
+    bags: tripBags(s),
+    freightPerBag: s.freightPerBag ?? 0,
+    freight: s.freight ?? 0,
+    costs: (s.vehicleCosts ?? []).reduce((n, c) => n + c.amount, 0),
+  };
+}
+
 export async function getTrips() {
   await live();
-  return notStoredYet.trips.map((t) => {
+  const fromSales: Trip[] = saleTrips().map((s) => ({
+    id: `t-${s.id}`,
+    date: s.billDate,
+    vehicleId: s.vehicleId!,
+    driverId: s.driverId,
+    saleIds: [s.id],
+    startKm: 0,
+    status: "completed",
+  }));
+  return [...notStoredYet.trips, ...fromSales].filter((t) => base.vehicles.some((v) => v.id === t.vehicleId)).map((t) => {
     const vehicle = base.vehicles.find((v) => v.id === t.vehicleId)!;
     const label = base.vehicleLabel(vehicle);
     const stops = t.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
@@ -2299,6 +2544,7 @@ export async function getTrips() {
 export async function getDrivers() {
   await live();
   const cash = await getCashSummary();
+  const trips = saleTrips();
   const own = base.profiles
     .filter((p) => p.role === "driver")
     .map((p) => {
@@ -2315,14 +2561,23 @@ export async function getDrivers() {
         spent: -inMonth.filter((e) => e.kind === "expense").reduce((s, e) => s + e.amount, 0),
         returned: -inMonth.filter((e) => e.kind === "handover_out").reduce((s, e) => s + e.amount, 0),
         loanBalance: notStoredYet.loans.filter((l) => l.profileId === p.id).reduce((s, l) => s + loanBalance(l), 0),
-        trips: notStoredYet.trips.filter((t) => t.driverId === p.id).length,
+        trips: trips.filter((s) => s.transportMode === "FOR" && s.driverId === p.id).map(tripRow),
         entries,
       };
     });
   const parties = await getParties();
+  // Every rented vehicle with its trips and the freight on each (owed to its owner, on the owner's party account).
   const rented = base.vehicles
-    .filter((v) => v.category === "rented" && v.ownerPartyId)
-    .map((v) => ({ id: v.ownerPartyId!, name: partyName(v.ownerPartyId!), kind: "rented" as const, vehicle: v, balance: parties.find((p) => p.id === v.ownerPartyId)?.balance ?? 0 }));
+    .filter((v) => v.category === "rented")
+    .map((v) => ({
+      id: v.id,
+      partyId: v.ownerPartyId,
+      name: v.ownerPartyId ? partyName(v.ownerPartyId) : (v.rentDriver?.name ?? v.number),
+      kind: "rented" as const,
+      vehicle: v,
+      balance: parties.find((p) => p.id === v.ownerPartyId)?.balance ?? 0,
+      trips: trips.filter((s) => s.transportMode === "RENT" && s.vehicleId === v.id).map(tripRow),
+    }));
   return { own, rented };
 }
 
@@ -2362,4 +2617,37 @@ export async function getReminderSetup() {
       };
     });
   return { templates: [...reminderTemplates], rules: { ...reminderRules }, previews, firm: await getFirm() };
+}
+
+// ── Database backups (Settings › Backups) ───────────────────────────────────
+
+export type { BackupCounts, BackupOverview, BackupSummary };
+
+/** Reads the live database summary and any saved backup snapshots (owner only). */
+export async function getBackupOverview(): Promise<BackupOverview | null> {
+  await connection();
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return null;
+  await syncRecords(true);
+  return readBackupOverview();
+}
+
+/** Saves a fresh full-database snapshot inside `backups.json` (owner only). */
+export async function createDatabaseBackup(note?: string): Promise<{ ok: true; backup: BackupSummary } | { ok: false; problem: string }> {
+  await connection();
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return { ok: false, problem: "Only the owner can create a database backup." };
+  const backup = await saving(() => saveBackupSnapshot(user.fullName, note));
+  return { ok: true, backup };
+}
+
+/** Returns the JSON backup payload for a saved snapshot (`savedId`) or the live database (owner only). */
+export async function exportBackupFromDatabase(savedId?: string) {
+  await connection();
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return { ok: false as const, status: 403 as const };
+  await syncRecords(true);
+  const payload = buildBackupPayload(user.fullName, savedId);
+  if (!payload) return { ok: false as const, status: 404 as const };
+  return { ok: true as const, payload };
 }

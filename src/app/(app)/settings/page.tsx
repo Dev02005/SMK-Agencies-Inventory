@@ -12,16 +12,16 @@ export const metadata: Metadata = { title: "Settings" };
 type Item = { href: string; title: string; description: string; icon: typeof Landmark; live: boolean; tone: Tone; ownerOnly?: boolean };
 
 const masters: Item[] = [
-  { href: "/settings/app", title: "App name", description: "The name on the sign-in page, sidebar, browser tab and installed app", icon: AppWindow, live: true, tone: "blue" },
+  { href: "/settings/app", title: "App & sign-in pages", description: "Employee & Customer sign-in views, app name and common branding", icon: AppWindow, live: true, tone: "blue" },
   { href: "/settings/firm", title: "Firm details", description: "Both firms: name, GSTIN, address and phone on bills", icon: Landmark, live: true, tone: "purple" },
   { href: "/settings/godowns", title: "Godowns", description: "Locations where stock is kept", icon: Warehouse, live: true, tone: "amber" },
   { href: "/settings/products", title: "Products", description: "Brands, types and units", icon: Package, live: true, tone: "teal" },
-  { href: "/settings/lists", title: "Destinations & rent drivers", description: "The lists offered on New sale: add or delete", icon: MapPin, live: true, tone: "green" },
+  { href: "/settings/lists", title: "Lists", description: "Party types, destinations and rent drivers: add or delete", icon: MapPin, live: true, tone: "green" },
   { href: "/settings/users", title: "Users & roles", description: "Who can log in and what they see", icon: UserCog, live: true, tone: "blue", ownerOnly: true },
   { href: "/settings", title: "Expense heads", description: "Rent, driver payments, salaries… · editable once the database is connected", icon: ReceiptText, live: false, tone: "grey" },
   { href: "/settings/whatsapp", title: "WhatsApp Bot & Reminders", description: "Automated payment receipts, balance reminders & 2-way Telugu bot", icon: MessageSquare, live: true, tone: "green" },
   { href: "/settings/reminders", title: "Reminder messages", description: "WhatsApp and SMS message rules and schedules", icon: BellRing, live: true, tone: "teal" },
-  { href: "/settings", title: "Backups", description: "Daily backups and restore checks · set up with the database", icon: DatabaseBackup, live: false, tone: "grey" },
+  { href: "/settings/backups", title: "Backups", description: "Back up the database or download an existing backup", icon: DatabaseBackup, live: true, tone: "blue", ownerOnly: true },
 ];
 
 function ItemRow({ item }: { item: Item }) {

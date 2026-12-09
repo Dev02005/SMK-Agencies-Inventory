@@ -7,7 +7,7 @@ import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getDrivers } from "@/lib/data";
-import { formatBalance, formatDate, formatINR, formatShortDate } from "@/lib/format";
+import { formatBalance, formatDate, formatINR, formatNumber, formatShortDate, todayISO } from "@/lib/format";
 import { OwnerPage } from "@/components/auth/owner-only";
 
 export const metadata: Metadata = { title: "Drivers" };
@@ -17,7 +17,7 @@ function DriversPageContent() {
     <>
       <PageHeader
         title="Drivers"
-        subtitle="Our drivers' ledger (money given, spent and returned) and the lorry owners we hire from"
+        subtitle="Our drivers' cash and trips, and each rent vehicle's trips with the freight per bag"
         actions={<ExportMenu title={"Drivers"} />}
       />
       <RoleGuard roles={["owner", "office"]}>
@@ -29,10 +29,44 @@ function DriversPageContent() {
   );
 }
 
+type TripRow = Awaited<ReturnType<typeof getDrivers>>["own"][number]["trips"][number];
+
+/** Trip by trip: date, bill, party and place, bags, and for a rented vehicle the freight per bag and the trip's freight. */
+function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boolean; empty: string }) {
+  return (
+    <DataTable
+      rows={trips}
+      empty={empty}
+      rowKey={(t) => t.saleId}
+      rowHref={(t) => `/sales/${t.saleId}`}
+      mobile={(t) => ({
+        title: t.partyName,
+        subtitle: [formatShortDate(t.date), t.billNo ? `Bill #${t.billNo}` : "Sale request", `${formatNumber(t.bags)} bags`, rent && t.freightPerBag ? `@ ${formatINR(t.freightPerBag)}/bag` : t.vehicleNo].filter(Boolean).join(" · "),
+        value: rent ? formatINR(t.freight) : t.destination,
+      })}
+      columns={[
+        { key: "date", header: "Date", cell: (t) => formatDate(t.date), className: "whitespace-nowrap text-ink-secondary" },
+        { key: "bill", header: "Bill", cell: (t) => (t.billNo ? `#${t.billNo}` : "Request") },
+        { key: "party", header: "Party", cell: (t) => [t.partyName, t.destination].filter(Boolean).join(" · ") },
+        ...(rent ? [] : [{ key: "vehicle", header: "Vehicle", cell: (t: TripRow) => t.vehicleNo ?? "—" }]),
+        { key: "bags", header: "Bags", align: "right" as const, cell: (t) => formatNumber(t.bags) },
+        ...(rent
+          ? [
+              { key: "rate", header: "Freight / bag", align: "right" as const, cell: (t: TripRow) => (t.freightPerBag ? formatINR(t.freightPerBag) : "—") },
+              { key: "freight", header: "Freight", align: "right" as const, cell: (t: TripRow) => formatINR(t.freight) },
+            ]
+          : []),
+        { key: "costs", header: "Vehicle costs", align: "right" as const, cell: (t) => (t.costs ? formatINR(t.costs) : "—") },
+      ]}
+    />
+  );
+}
+
 const signed = (n: number) => (n >= 0 ? `+ ${formatINR(n)}` : `− ${formatINR(-n)}`);
 
 async function Drivers() {
   const { own, rented } = await getDrivers();
+  const thisMonth = todayISO().slice(0, 7);
   return (
     <div className="space-y-6">
       {own.map((d) => (
@@ -49,7 +83,8 @@ async function Drivers() {
                   { label: "Spent (diesel, batta…)", value: formatINR(d.spent) },
                   { label: "Returned", value: formatINR(d.returned) },
                   { label: "Loan balance", value: d.loanBalance ? <span className="text-warning">{formatINR(d.loanBalance)}</span> : "None" },
-                  { label: "Trips (2 weeks)", value: d.trips },
+                  { label: "Trips this month", value: d.trips.filter((t) => t.date.startsWith(thisMonth)).length },
+                  { label: "Trips in all", value: d.trips.length },
                 ]}
               />
               <div className="mt-3 flex gap-4 text-[15px]">
@@ -74,29 +109,38 @@ async function Drivers() {
               />
             </div>
           </div>
+          <SectionCard title={`${d.name}'s trips`} action={<span className="text-[13px] text-ink-secondary">{d.trips.length} in all</span>}>
+            <TripTable trips={d.trips} empty="No trips yet. A FOR sale with this driver on it counts as a trip." />
+          </SectionCard>
         </section>
       ))}
 
-      <SectionCard title="Hired lorries">
-        <ul className="divide-y divide-hairline">
-          {rented.map((r) => (
-            <li key={r.id}>
-              <Link href={`/parties/${r.id}`} className="flex items-center gap-3 py-3">
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] text-ink">{r.name}</span>
-                  <span className="block text-[12px] text-ink-secondary">
-                    {r.vehicle.number} · {r.vehicle.model} · {r.vehicle.capacityMT} MT
-                  </span>
-                </span>
-                <span className="text-right text-[15px] tabular-nums text-ink">
+      <h2 className="pt-2 text-[22px] font-semibold tracking-[-0.3px] text-ink">Rent vehicles</h2>
+      {rented.length === 0 && <p className="text-[15px] text-ink-secondary">No rented vehicles in Fleet yet.</p>}
+      {rented.map((r) => {
+        const freight = r.trips.reduce((n, t) => n + t.freight, 0);
+        const bags = r.trips.reduce((n, t) => n + t.bags, 0);
+        return (
+          <SectionCard
+            key={r.id}
+            title={`${r.vehicle.number} · ${r.name}`}
+            action={
+              r.partyId ? (
+                <Link href={`/parties/${r.partyId}`} className="text-right text-[15px] tabular-nums text-ink hover:underline">
                   {formatBalance(r.balance)}
-                  <span className="block text-[12px] text-ink-secondary">{r.balance < 0 ? "we owe" : "settled"}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </SectionCard>
+                  <span className="block text-[12px] text-ink-secondary">{r.balance < 0 ? "we owe" : "settled"} · account ›</span>
+                </Link>
+              ) : undefined
+            }
+          >
+            <p className="-mt-2 mb-2 text-[13px] text-ink-secondary">
+              {[r.vehicle.rentDriver ? `Driver ${r.vehicle.rentDriver.name}` : "No driver saved", `${r.trips.length} ${r.trips.length === 1 ? "trip" : "trips"}`, `${formatNumber(bags)} bags`, `${formatINR(freight)} freight`].join(" · ")}
+              {!r.partyId && " · no owner party set, so the freight is not on an account yet (set the owner in Fleet)"}
+            </p>
+            <TripTable trips={r.trips} rent empty="No trips yet. A Rent sale on this vehicle counts as a trip." />
+          </SectionCard>
+        );
+      })}
     </div>
   );
 }

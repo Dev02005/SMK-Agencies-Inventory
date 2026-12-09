@@ -186,3 +186,28 @@
 - Over: each tap changing the list straight away, with each filter folded in its own row.
 - Why: the owner wanted to pick one or more choices and then apply them, in a cleaner panel. Done in the shared `components/ui/filter-sort.tsx`, so every list gets it.
 
+
+## [2026-12-10] Party types as a saved list
+- Chose: the types of party we sell to are one saved list (`party-types.json`), starting with Customer, Sub-dealer, Contractor, Builder and Mason. The first types keep their old stored values (customer, sub_dealer…) so saved parties still match; a type added in the app is stored by its name. Supplier (company), lorry owner and the cash counter stay fixed because they have their own rules. A type can be deleted only when no party is of that type.
+- Over: the fixed list of kinds in code, which needed a code change for every new type.
+- Why: the owner wants to add Mason and any other type themself, and delete ones they don't use, with every screen following the list.
+
+## [2026-12-10] Employee & Customer public sign-in customization in app-name.json
+- Chose: extend `app-name.json` (`src/lib/app-name-defaults.ts`, `src/lib/data/app-name.ts`) with shared Common branding (`name`, `shortName`, `tagline`, `proprietor`), left-panel showcase copy, and dynamic right-side access rules (`employee.access`: `allowDirectory`, `allowedRoles`, `blockedStaffIds`; `customer.access`: `enabled`, `blockedKinds`, `blockedPartyIds`, `requirePinChange`), enforced in `getSignInPeople()`, `/login`, `/portal/login`, and `customerSignIn()`.
+- Over: keeping hardcoded sign-in access or exposing form-label text editors.
+- Why: lets the owner/office control who can sign in on the right side of both `/login` and `/portal/login` dynamically (using saved party types and staff/customer lists) while keeping the showcase copy and customer phone-number default PINs manageable in one place.
+
+## [2026-12-10] Torn and clotted bags as separate stock lines
+- Chose: each kind of damaged bag is its own godown stock line ("Maha PPC (Torn)", "Maha PPC (Clotted)"); older damaged bags without a kind stay as "(Damaged)".
+- Over: one combined "(Damaged)" line per item.
+- Why: the owner enters torn and clotted separately and wants to see each count in stock.
+
+## [2026-12-10] A sale is a trip; rent freight on the owner's account
+- Chose: every FOR or RENT sale with a vehicle counts as one trip (no separate trip record), and rent freight (bags x rate per bag) is a credit line on the rented vehicle's owner party ledger.
+- Over: a separate trips list typed in by hand, or freight kept only as a note.
+- Why: the sale already has the vehicle, driver and bags, so trips and freight follow without double entry, and the owner's balance shows what we owe them.
+
+## [2026-12-10] Regions hold areas; a party has a region and an area
+- Chose: a saved list of regions, each with its own areas; a party stores the region's name and its area as its place.
+- Over: a flat list of places.
+- Why: the owner's sub-dealer sheets are split by region (division) with villages under each, and wants to add parties by area.

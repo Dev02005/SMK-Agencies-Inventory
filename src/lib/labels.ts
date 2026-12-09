@@ -1,5 +1,5 @@
 import type { ChipTone } from "@/components/ui/chip";
-import type { ExpenseHead, OrderStatus, PartyKind, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
+import type { ExpenseHead, OrderStatus, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
 import type { TransportMode } from "@/lib/sales";
 
 export const roleLabels: Record<Role, string> = {
@@ -12,15 +12,6 @@ export const roleLabels: Record<Role, string> = {
 
 export const allRoles = Object.keys(roleLabels) as Role[];
 
-export const partyKindLabels: Record<PartyKind, string> = {
-  cash: "Cash",
-  customer: "Customer",
-  sub_dealer: "Sub-dealer",
-  contractor: "Contractor",
-  builder: "Builder",
-  company: "Supplier company",
-  lorry_owner: "Lorry owner",
-};
 
 export const paymentModeLabels: Record<PaymentMode, string> = {
   cash: "Cash",

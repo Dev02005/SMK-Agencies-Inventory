@@ -133,6 +133,9 @@ export async function updateSaleAction(saleId: string, input: UpdateSaleInput) {
       transportMode,
       destination: words(input.destination, 80),
       remarks: words(input.remarks, 500),
+      // The trip: vehicle and driver (checked against Fleet and staff in the data layer).
+      vehicleId: typeof input.vehicleId === "string" && input.vehicleId ? input.vehicleId : undefined,
+      driverId: typeof input.driverId === "string" && input.driverId ? input.driverId : undefined,
     };
     const change: UpdateSaleInput = owner
       ? {
@@ -142,7 +145,11 @@ export async function updateSaleAction(saleId: string, input: UpdateSaleInput) {
           lines: lines.map((l) => ({ productId: l.productId, qty: l.qty, rate: amount(l.rate ?? 0) || 0 })),
           transportCharge: transportMode === "EX" ? 0 : amount(input.transportCharge) || 0,
           otherCharge: amount(input.otherCharge) || 0,
+          // Named charges (cleaned in the data layer, which totals them into otherCharge).
+          ...(input.charges !== undefined ? { charges: input.charges } : {}),
           discountAmount: amount(input.discountAmount) || 0,
+          freightPerBag: amount(input.freightPerBag ?? 0) || undefined,
+          vehicleCosts: Array.isArray(input.vehicleCosts) ? input.vehicleCosts : old.vehicleCosts,
         }
       : {
           // The office: prices, charges and the bill no. stay as they were.
@@ -153,6 +160,8 @@ export async function updateSaleAction(saleId: string, input: UpdateSaleInput) {
           discountAmount: old.discountAmount,
           billNo: old.billNo,
           firmId: old.firmId,
+          freightPerBag: old.freightPerBag,
+          vehicleCosts: old.vehicleCosts,
         };
     if (old.status === "saved" && owner && !(Number.isInteger(change.billNo) && (change.billNo ?? 0) > 0)) return { ok: false as const, error: "Enter the bill no." };
     if (old.status === "saved" && change.lines.some((l) => !(l.rate > 0))) return { ok: false as const, error: "Enter the rate for every item." };

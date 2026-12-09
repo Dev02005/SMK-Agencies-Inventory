@@ -6,9 +6,9 @@ import { Suspense } from "react";
 import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
-import { getCustomerAccount, getCustomerQuotations, getFirm } from "@/lib/data";
+import { getAppName, getCustomerAccount, getCustomerQuotations, getFirm } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
-import { partyKindLabels } from "@/lib/labels";
+import { partyKindLabel } from "@/lib/party-kinds";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { customerSignOut } from "./actions";
@@ -27,7 +27,7 @@ export default function PortalPage() {
 
 async function Account() {
   const { partyId } = await requireCustomer();
-  const [account, firm, wa, quotations] = await Promise.all([getCustomerAccount(partyId), getFirm(), getWhatsAppConfig(), getCustomerQuotations(partyId)]);
+  const [account, firm, app, wa, quotations] = await Promise.all([getCustomerAccount(partyId), getFirm(), getAppName(), getWhatsAppConfig(), getCustomerQuotations(partyId)]);
 
   if (!account) {
     return (
@@ -97,7 +97,7 @@ async function Account() {
           <div className="mt-8 animate-rise [animation-delay:150ms]">
             <div className="inline-flex items-center gap-1.5">
               <span className="size-1.5 rounded-full bg-[#fbbf24]" />
-              <span className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#fbbf24]">{partyKindLabels[party.kind]} account</span>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#fbbf24]">{partyKindLabel(party.kind)} account</span>
             </div>
             <h1 className="mt-1.5 font-serif text-[28px] font-normal leading-[1.15] tracking-tight md:text-[36px]">
               Namaste, <span className="italic text-[#fcd34d]">{firstName}</span>
@@ -198,7 +198,7 @@ async function Account() {
         <p className="pt-4 text-center text-[12px] font-medium text-ink-tertiary">© 2026 D2W</p>
       </main>
 
-      {!hasOwnPin(party.id) && <SetPinDialog mobile={party.mobile} />}
+      {app.customer.access.requirePinChange && !hasOwnPin(party.id) && <SetPinDialog mobile={party.mobile} />}
     </div>
   );
 }

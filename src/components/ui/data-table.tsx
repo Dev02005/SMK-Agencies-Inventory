@@ -29,6 +29,7 @@ export function DataTable<T>({
   mobile,
   empty = "Nothing here yet.",
   footer,
+  fixedLayout = false,
 }: {
   rows: T[];
   columns: Column<T>[];
@@ -39,6 +40,8 @@ export function DataTable<T>({
   mobile: (row: T) => MobileRow;
   empty?: ReactNode;
   footer?: ReactNode;
+  /** Columns keep the widths their classNames give, so several tables on one page line up. */
+  fixedLayout?: boolean;
 }) {
   if (rows.length === 0) {
     return <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">{empty}</div>;
@@ -81,7 +84,7 @@ export function DataTable<T>({
 
       {/* Rows without links leave nothing to tab to, so the wrapper itself takes focus for sideways scrolling. */}
       <div className="surface hidden overflow-x-auto md:block" tabIndex={rowHref ? undefined : 0}>
-        <table className="w-full text-[15px]">
+        <table className={cn("w-full text-[15px]", fixedLayout && "min-w-[960px] table-fixed")}>
           <thead>
             <tr className="border-b border-hairline bg-[#f2f7fd]">
               {columns.map((c) => (

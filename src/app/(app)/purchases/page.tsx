@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
-import { StopClick } from "@/components/ui/stop-click";
+import { RowActions } from "@/components/ui/row-actions";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getGodowns, getProducts, getPurchases } from "@/lib/data";
@@ -11,8 +11,8 @@ import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { pageDateFilter } from "@/lib/page-dates";
 import { describeDamaged } from "@/lib/damaged-bags";
-import { describeQuantities, sumQuantities } from "@/lib/quantities";
-import { DeletePurchaseButton } from "./[id]/delete-purchase-button";
+import { describeQuantities, lineQty, sumQuantities } from "@/lib/quantities";
+import { deletePurchaseAction } from "./actions";
 
 export const metadata: Metadata = { title: "Godown purchases" };
 
@@ -75,41 +75,56 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
           ),
           subtitle: `Receipt #${p.purchaseNo} · ${formatShortDate(p.invoiceDate)} · ${describeQuantities(p.lines, products)}`,
           value: formatINR(p.total),
-          meta: (
-            <StopClick>
-              <DeletePurchaseButton purchaseId={p.id} what={`Purchase #${p.purchaseNo}`} compact />
-            </StopClick>
-          ),
+          meta: <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />,
         })}
         columns={[
-          { key: "no", header: "Receipt no.", cell: (p) => `#${p.purchaseNo}`, className: "font-semibold text-ink whitespace-nowrap" },
-          { key: "date", header: "Invoice date", cell: (p) => formatDate(p.invoiceDate), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "company", header: "Company", cell: (p) => p.companyName },
-          ...(firms.length > 1 ? [{ key: "firm", header: "For firm", cell: (p: (typeof purchases)[number]) => firmName(p.firmId), className: "hidden text-ink-secondary lg:table-cell" }] : []),
-          { key: "invoice", header: "Company invoice no.", cell: (p) => p.invoiceNo, className: "hidden text-ink-secondary lg:table-cell" },
-          { key: "lorry", header: "Truck number", cell: (p) => p.lorryNo, className: "hidden whitespace-nowrap text-ink-secondary lg:table-cell" },
-          { key: "godown", header: "Godown", cell: (p) => godownName(p.godownId), className: "hidden text-ink-secondary xl:table-cell" },
+          {
+            // Receipt no. over the invoice date, as on godown sales.
+            key: "no",
+            header: "Receipt / date",
+            className: "w-[140px]",
+            cell: (p) => (
+              <div className="py-0.5">
+                <span className="font-medium text-ink">#{p.purchaseNo}</span>
+                <span className="mt-0.5 block whitespace-nowrap text-ink-secondary">{formatDate(p.invoiceDate)}</span>
+              </div>
+            ),
+          },
+          {
+            key: "company",
+            header: "Company",
+            cell: (p) => (
+              <div className="py-0.5">
+                <span className="block text-ink">{p.companyName}</span>
+                <span className="block text-[13px] text-ink-secondary">
+                  {[p.lorryNo, p.invoiceNo && `inv ${p.invoiceNo}`, firms.length > 1 && `for ${firmName(p.firmId)}`].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+            ),
+          },
+          { key: "godown", header: "Godown", cell: (p) => godownName(p.godownId), className: "hidden text-ink-secondary lg:table-cell" },
           {
             key: "qty",
-            header: "Quantity",
+            header: "Cement / item",
             cell: (p) => (
-              <>
-                {describeQuantities(p.lines, products)}
-                {describeDamaged(p.damaged) && <span className="block text-[13px] text-warning">Damaged: {describeDamaged(p.damaged)}</span>}
-              </>
+              <ul className="space-y-0.5">
+                {p.lines.map((l, i) => (
+                  <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
+                    <span className="font-medium text-ink">{products.find((x) => x.id === l.productId)?.name ?? "Item"}</span>
+                    <span className="tabular-nums text-ink-secondary">{lineQty(l.qty, products.find((x) => x.id === l.productId))}</span>
+                  </li>
+                ))}
+                {describeDamaged(p.damaged) && <li className="text-[13px] text-warning">Damaged: {describeDamaged(p.damaged)}</li>}
+              </ul>
             ),
-            className: "whitespace-nowrap text-ink-secondary",
           },
-          { key: "total", header: "Amount", align: "right", cell: (p) => formatINR(p.total) },
+          { key: "total", header: "Amount", align: "right", className: "w-[150px]", cell: (p) => formatINR(p.total) },
           {
             key: "actions",
             header: "",
-            className: "w-10 text-right",
-            cell: (p) => (
-              <StopClick>
-                <DeletePurchaseButton purchaseId={p.id} what={`Purchase #${p.purchaseNo}`} compact />
-              </StopClick>
-            ),
+            srHeader: "Edit or delete",
+            className: "w-[88px] text-right",
+            cell: (p) => <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />,
           },
         ]}
       />

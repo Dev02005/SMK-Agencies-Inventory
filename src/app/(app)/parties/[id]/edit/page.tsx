@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, getParty, getProfiles } from "@/lib/data";
+import { getCurrentUser, getParty, getProfiles, getRegions } from "@/lib/data";
 import { PartyForm } from "../../new/party-form";
 
 export const metadata: Metadata = { title: "Edit party" };
@@ -32,11 +32,12 @@ async function Form({ params }: { params: PageProps<"/parties/[id]/edit">["param
       </>
     );
   }
-  const staff = (await getProfiles()).filter((p) => p.role === "field" && p.active);
+  const [profiles, regions] = await Promise.all([getProfiles(), getRegions()]);
+  const staff = profiles.filter((p) => p.role === "field" && p.active);
   return (
     <>
       {header}
-      <PartyForm staff={staff.map((s) => ({ id: s.id, name: s.fullName }))} initial={party} />
+      <PartyForm staff={staff.map((s) => ({ id: s.id, name: s.fullName }))} initial={party} canAddTypes regions={regions.map((r) => ({ name: r.name, areas: r.areas }))} />
     </>
   );
 }

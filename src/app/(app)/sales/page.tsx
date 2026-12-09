@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getFirms, getGodowns, getNextBillNo, getParties, getProducts, getProfiles, getSales } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { lineQty } from "@/lib/quantities";
-import { toMT, unitLabel } from "@/lib/sales";
+import { billChargeLines, toMT, unitLabel } from "@/lib/sales";
 import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import type { PendingRequest, ShareBill } from "./sales-list";
@@ -82,7 +82,7 @@ async function SalesData() {
             charges: [
               { name: "Transport", amount: s.transportCharge },
               { name: "Unloading", amount: s.unloadingCharge },
-              { name: "Other charges", amount: s.otherCharge },
+              ...billChargeLines(s),
             ],
             total: s.total,
             balance: s.partyId === "cash" || !party ? undefined : party.balance,

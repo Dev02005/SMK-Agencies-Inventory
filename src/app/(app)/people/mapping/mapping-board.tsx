@@ -1,7 +1,7 @@
 "use client";
 
 import { formatBalance } from "@/lib/format";
-import { partyKindLabels } from "@/lib/labels";
+import { partyKindLabel } from "@/lib/party-kinds";
 import type { PartyKind } from "@/lib/data/types";
 
 type PartyRow = { id: string; name: string; place?: string; kind: PartyKind; assignedTo: string; balance: number };
@@ -29,7 +29,7 @@ export function MappingBoard({ parties, staff }: { parties: PartyRow[]; staff: {
                     <div className="min-w-0">
                         <p className="truncate text-[15px] text-ink">{p.name}</p>
                         <p className="text-[12px] text-ink-secondary">
-                          {p.place} · {partyKindLabels[p.kind]} · {formatBalance(p.balance)}
+                          {p.place} · {partyKindLabel(p.kind)} · {formatBalance(p.balance)}
                         </p>
                     </div>
                   </li>

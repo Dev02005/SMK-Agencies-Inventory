@@ -24,7 +24,7 @@ import {
 } from "@/lib/sales";
 import type { Godown, Party, Product, SaleStatus } from "@/lib/data/types";
 import { FirmPicker, type FirmChoice } from "@/components/forms/firm-picker";
-import { filledCharges, OtherCharges, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
+import { chargesTotal, filledCharges, OtherCharges, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { DestinationField } from "./destination-field";
 import { NewCustomer } from "./new-customer";
 import { partyOptions } from "@/lib/party-options";
@@ -206,6 +206,9 @@ export function NewSaleForm({
   const [customerVehicle, setCustomerVehicle] = useState("");
   // The vehicle's other costs, each with a name ("Toll", "Hamali"…): kept with the sale, never added to the bill.
   const [vehicleCosts, setVehicleCosts] = useState<OtherCharge[]>([]);
+  // Charges added to the bill, each with a name the user types (Hamali, Loading…): added to the bill total.
+  const [billCharges, setBillCharges] = useState<OtherCharge[]>([]);
+  const addBillCharge = () => setBillCharges((list) => [...list, { key: Math.max(0, ...list.map((c) => c.key)) + 1, name: "", amount: "" }]);
   // RENT: what the rented vehicle's driver is paid per bag; not on the bill either.
   const [freightPerBag, setFreightPerBag] = useState("");
   const [destination, setDestination] = useState("");
@@ -235,7 +238,7 @@ export function NewSaleForm({
     transportMode,
     transportCharge: 0,
     unloadingCharge: 0,
-    otherCharge: 0,
+    otherCharge: chargesTotal(billCharges),
   });
   const costs = charged ? filledCharges(vehicleCosts) : [];
   const credit = party && pricing ? checkCredit(party.creditLimit, party.outstanding, totals.total) : null;
@@ -283,6 +286,8 @@ export function NewSaleForm({
       ? "Enter the cash customer's name."
     : party.kind === "cash" && cashMobile.length !== 10
       ? "Enter the cash customer's 10-digit phone number."
+    : unnamedCharge(billCharges)
+      ? "Enter a name for each charge on the bill."
     : charged && unnamedCharge(vehicleCosts)
       ? "Enter a name for each vehicle cost."
     : !loadFromKnown
@@ -323,6 +328,7 @@ export function NewSaleForm({
     setRentedVehicleId("");
     setCustomerVehicle("");
     setVehicleCosts([]);
+    setBillCharges([]);
     setFreightPerBag("");
   }
 
@@ -407,6 +413,7 @@ export function NewSaleForm({
       transportCharge: totals.transport,
       unloadingCharge: 0,
       otherCharge: totals.charges,
+      charges: filledCharges(billCharges),
       discountAmount: totals.discount,
       subtotal: totals.subtotal,
       total: totals.total,
@@ -415,6 +422,11 @@ export function NewSaleForm({
       status,
       lines: validLines,
       suspenseLoadId: fromLoad?.id,
+      // The trip: which vehicle and driver took it, rent freight per bag and the vehicle's own costs (not on the bill).
+      vehicleId: transportMode === "FOR" ? ownVehicleId || undefined : transportMode === "RENT" ? rentedVehicleId || undefined : undefined,
+      driverId: transportMode === "FOR" ? ownDriverId || undefined : undefined,
+      freightPerBag: transportMode === "RENT" ? num(freightPerBag) || undefined : undefined,
+      vehicleCosts: costs,
     });
     setSaving(false);
     if (!result.ok) {
@@ -649,10 +661,23 @@ export function NewSaleForm({
               );
             })}
           </ul>
-          <Button variant="secondary" onClick={addLine} disabled={godownEmpty && allProducts.length === 0} className="mt-3 gap-1.5">
-            <Plus size={18} strokeWidth={2.25} aria-hidden />
-            Add item
-          </Button>
+          {billCharges.length > 0 && (
+            <div className="mt-4 border-t border-hairline pt-4">
+              <OtherCharges value={billCharges} onChange={setBillCharges} title="Charges on the bill" hint="Added to the bill total. Name each one, like Hamali or Loading." />
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={addLine} disabled={godownEmpty && allProducts.length === 0} className="gap-1.5">
+              <Plus size={18} strokeWidth={2.25} aria-hidden />
+              Add item
+            </Button>
+            {pricing && billCharges.length === 0 && (
+              <Button variant="secondary" onClick={addBillCharge} className="gap-1.5">
+                <Plus size={18} strokeWidth={2.25} aria-hidden />
+                Add charge
+              </Button>
+            )}
+          </div>
         </section>
 
         <section className="surface space-y-4 p-5">
@@ -827,6 +852,9 @@ export function NewSaleForm({
               <dl className="mt-4 space-y-2.5 text-[15px]">
                 <SummaryRow label="Items" value={formatINR(totals.subtotal)} />
                 {totals.discount > 0 && <SummaryRow label="Discount" value={`− ${formatINR(totals.discount)}`} />}
+                {filledCharges(billCharges).map((c, i) => (
+                  <SummaryRow key={i} label={c.name || "Charge"} value={formatINR(c.amount)} />
+                ))}
               </dl>
               <div className="mt-4 border-t border-hairline pt-4">
                 <p className="text-[13px] text-ink-secondary">Total</p>

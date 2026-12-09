@@ -12,7 +12,7 @@ import { getFirms, getGodowns, getNextBillNo, getParty, getProducts, getProfile,
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { billName, saleStatus, transportLabels } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
-import { toMT, unitLabel } from "@/lib/sales";
+import { billChargeLines, toMT, unitLabel } from "@/lib/sales";
 import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { ConfirmRequest, type RequestLine } from "./confirm-request";
@@ -37,14 +37,16 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
   const { id } = await params;
   const sale = await getSale(id);
   if (!sale) notFound();
-  const [products, godowns, createdBy, firms, nextBillNo, party] = await Promise.all([
+  const [products, godowns, createdBy, firms, nextBillNo, party, driver] = await Promise.all([
     getProducts(),
     getGodowns(),
     getProfile(sale.createdBy),
     getFirms(),
     getNextBillNo(),
     getParty(sale.partyId),
+    sale.driverId ? getProfile(sale.driverId) : undefined,
   ]);
+  const vehicleCosts = (sale.vehicleCosts ?? []).reduce((n, c) => n + c.amount, 0);
   const firm = firms.find((f) => f.id === sale.firmId) ?? firms[0];
   const status = saleStatus[sale.status];
   const pending = sale.status === "pending_approval";
@@ -63,7 +65,7 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
       charges: [
         { name: "Transport", amount: sale.transportCharge },
         { name: "Unloading", amount: sale.unloadingCharge },
-        { name: "Other charges", amount: sale.otherCharge },
+        ...billChargeLines(sale),
       ],
       total: sale.total,
       balance: sale.partyId === "cash" || !party ? undefined : party.balance,
@@ -158,6 +160,7 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
               requestedBy={createdBy?.fullName}
               transportMode={sale.transportMode}
               nextBillNo={sale.billNo ?? nextBillNo}
+              charges={billChargeLines(sale)}
             />
           </RoleGuard>
         ) : (
@@ -185,7 +188,7 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
                 { label: "Discount", value: sale.discountAmount ? `− ${formatINR(sale.discountAmount)}` : undefined },
                 { label: "Transport", value: sale.transportCharge ? formatINR(sale.transportCharge) : undefined },
                 { label: "Unloading", value: sale.unloadingCharge ? formatINR(sale.unloadingCharge) : undefined },
-                { label: "Other charges", value: sale.otherCharge ? formatINR(sale.otherCharge) : undefined },
+                ...billChargeLines(sale).map((c) => ({ label: c.name, value: formatINR(c.amount) })),
               ]}
             />
             <div className="mt-2 flex items-baseline justify-between border-t border-hairline pt-3">
@@ -201,6 +204,16 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
               items={[
                 { label: "Load from", value: sale.source === "godown" ? godown?.name : `${sale.source === "lorry" ? "Lorry" : "Van"} ${sale.vehicleNo ?? ""}` },
                 { label: "Transport", value: transportLabels[sale.transportMode] },
+                { label: "Vehicle", value: sale.transportMode !== "EX" ? sale.vehicleNo : undefined },
+                { label: "Driver", value: sale.transportMode === "RENT" ? sale.rentDriver?.name : driver?.fullName },
+                {
+                  label: "Freight to vehicle",
+                  value: sale.freight ? `${formatINR(sale.freight)} (${formatINR(sale.freightPerBag ?? 0)} / bag)` : undefined,
+                },
+                {
+                  label: "Vehicle costs",
+                  value: vehicleCosts ? `${formatINR(vehicleCosts)} (${(sale.vehicleCosts ?? []).map((c) => c.name).join(", ")})` : undefined,
+                },
                 { label: "Destination", value: sale.destination },
                 { label: "Truck received", value: sale.receivedDate && formatDate(sale.receivedDate) },
               ]}

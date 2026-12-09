@@ -10,18 +10,21 @@ export function Switch({
   checked,
   onChange,
   className,
+  "aria-label": ariaLabel,
 }: {
   label: string;
   hint?: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
   className?: string;
+  "aria-label"?: string;
 }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={ariaLabel}
       onClick={(e) => {
         onChange(!checked);
         markEdited(e.currentTarget);

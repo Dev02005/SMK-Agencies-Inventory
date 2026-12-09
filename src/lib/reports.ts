@@ -2,6 +2,7 @@
  * Reports: each one is worked out from the same data layer as the screens, so a report never disagrees with
  * the screen it summarises. Every report returns plain rows that the report view shows, prints and exports.
  */
+import { damageLine, withDamage, type DamageLine } from "@/lib/damaged-bags";
 import "server-only";
 import {
   getAgeingReport,
@@ -296,18 +297,18 @@ export const reports: ReportDef[] = [
     async run(dates) {
       const [movements, godowns, products] = await Promise.all([getAllStockMovements(), getGodowns(), getProducts()]);
       const rows = godowns.flatMap((g) =>
-        // Damaged bags (torn or clotted on a purchase) are their own row, "Maha PPC (Damaged)", as in the godown.
+        // Damaged bags are their own rows, one per kind ("Maha PPC (Torn)", "Maha PPC (Clotted)"), as in the godown.
         products
-          .flatMap((p) => [false, true].map((damaged) => ({ p, damaged })))
-          .map(({ p, damaged }) => {
-            const mine = movements.filter((m) => m.godownId === g.id && m.productId === p.id && Boolean(m.damaged) === damaged);
+          .flatMap((p) => (["", "torn", "clotted", "damaged"] as DamageLine[]).map((line) => ({ p, line })))
+          .map(({ p, line }) => {
+            const mine = movements.filter((m) => m.godownId === g.id && m.productId === p.id && damageLine(m) === line);
             const before = sumBy(mine.filter((m) => dates.from !== "" && m.date < dates.from), (m) => m.qty);
             const during = mine.filter((m) => inDateFilter(m.date, dates));
             const inward = sumBy(during.filter((m) => m.kind === "inward"), (m) => m.qty);
             const sold = -sumBy(during.filter((m) => m.kind === "sale"), (m) => m.qty) || 0;
             const moved = sumBy(during.filter((m) => m.kind === "transfer" || m.kind === "suspense"), (m) => m.qty);
             const closing = before + inward - sold + moved;
-            return { godown: g.name, product: damaged ? `${p.name} (Damaged)` : p.name, unit: unitLabel[p.unit] || (p.unit === "bag" ? "bags" : p.unit === "kg" ? "kg" : p.unit), opening: before, inward, sold, moved, closing, mt: toMT(closing, p.unit) };
+            return { godown: g.name, product: withDamage(p.name, line), unit: unitLabel[p.unit] || (p.unit === "bag" ? "bags" : p.unit === "kg" ? "kg" : p.unit), opening: before, inward, sold, moved, closing, mt: toMT(closing, p.unit) };
           })
           .filter((r) => r.opening || r.inward || r.sold || r.moved || r.closing),
       );

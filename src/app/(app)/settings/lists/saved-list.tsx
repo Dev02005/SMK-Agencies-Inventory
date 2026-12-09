@@ -17,6 +17,8 @@ export function SavedList({
   items,
   noun,
   placeholder,
+  hint,
+  maxLength = 40,
   onAdd,
   onDelete,
 }: {
@@ -24,6 +26,9 @@ export function SavedList({
   items: string[];
   noun: string;
   placeholder: string;
+  /** A line under the title, such as what can't be deleted. */
+  hint?: string;
+  maxLength?: number;
   onAdd: (name: string) => Promise<AddResult>;
   onDelete: (name: string) => Promise<DeleteResult>;
 }) {
@@ -49,6 +54,7 @@ export function SavedList({
 
   return (
     <SectionCard title={`${title} · ${items.length}`}>
+      {hint && <p className="-mt-1 mb-3 text-[13px] text-ink-secondary">{hint}</p>}
       <form
         className="flex gap-2"
         onSubmit={(e) => {
@@ -59,7 +65,7 @@ export function SavedList({
         <label htmlFor={`${id}-new`} className="sr-only">
           New {noun}
         </label>
-        <input id={`${id}-new`} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder={placeholder} autoCapitalize="words" />
+        <input id={`${id}-new`} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} maxLength={maxLength} placeholder={placeholder} autoCapitalize="words" />
         <IconButton label={`Add ${noun}`} variant="primary" type="submit" disabled={!name.trim() || pending}>
           <Plus size={20} strokeWidth={2} aria-hidden />
         </IconButton>

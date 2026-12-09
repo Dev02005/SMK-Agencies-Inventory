@@ -29,7 +29,7 @@ const linkButton = "cursor-pointer font-medium text-[#0068d1] hover:underline";
  * Staff sign-in in two steps: who you are (mobile number, or your name from the list), then your 6-digit code.
  * Each step says what it needs once: one heading, one label per field, no repeated hints.
  */
-export function LoginForm({ people }: { people: SignInPerson[] }) {
+export function LoginForm({ people, allowDirectory = true }: { people: SignInPerson[]; allowDirectory?: boolean }) {
   const id = useId();
   const router = useRouter();
 
@@ -221,7 +221,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
           }}
           className="mt-6 space-y-5"
         >
-          {!useDirectoryView ? (
+          {!allowDirectory || !useDirectoryView ? (
             <div>
               <label htmlFor={`${id}-mobile`} className="mb-2 block text-[13.5px] font-semibold text-[#334155]">
                 Mobile number
@@ -245,18 +245,20 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
                   autoFocus
                 />
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setUseDirectoryView(true);
-                  setSelectedPerson(null);
-                  setIsDropdownOpen(true);
-                  if (problem) setProblem(null);
-                }}
-                className={`${linkButton} mt-2.5 text-[13px]`}
-              >
-                Pick your name instead
-              </button>
+              {allowDirectory && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUseDirectoryView(true);
+                    setSelectedPerson(null);
+                    setIsDropdownOpen(true);
+                    if (problem) setProblem(null);
+                  }}
+                  className={`${linkButton} mt-2.5 text-[13px]`}
+                >
+                  Pick your name instead
+                </button>
+              )}
             </div>
           ) : (
             <div className="relative" ref={dropdownRef}>
@@ -349,7 +351,7 @@ export function LoginForm({ people }: { people: SignInPerson[] }) {
 
           <button
             type="submit"
-            disabled={pending || (useDirectoryView ? !selectedPerson : mobileNumber.trim().length < 5)}
+            disabled={pending || (allowDirectory && useDirectoryView ? !selectedPerson : mobileNumber.trim().length < 5)}
             className={primaryButton}
           >
             {pending ? (

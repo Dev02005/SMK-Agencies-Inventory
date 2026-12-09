@@ -6,10 +6,8 @@ import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
 import { createCustomer } from "./actions";
 import type { SaleParty } from "./new-sale-form";
-import { partyKindLabels } from "@/lib/labels";
-import { buyerKinds, isBuyer, type BuyerKind } from "@/lib/party-kinds";
-
-const kinds: { value: BuyerKind; label: string }[] = buyerKinds.map((k) => ({ value: k, label: partyKindLabels[k] }));
+import { usePartyTypes } from "@/components/party-types";
+import { isBuyer, partyKindLabel, type BuyerKind } from "@/lib/party-kinds";
 
 /**
  * New sale › New customer. Whatever was typed in the party search fills the name (or the mobile number, if it was
@@ -40,7 +38,8 @@ export function NewCustomer({
   const [name, setName] = useState(typedIsNumber ? "" : typed);
   const [mobile, setMobile] = useState(typedIsNumber ? typedDigits.slice(-10) : (typedMobile ?? ""));
   const [place, setPlace] = useState("");
-  const [kind, setKind] = useState<BuyerKind>("customer");
+  const kinds = usePartyTypes();
+  const [kind, setKind] = useState<BuyerKind>(kinds[0]?.value ?? "customer");
   const [problem, setProblem] = useState<string | null>(null);
   const [existing, setExisting] = useState<SaleParty | null>(null);
   const [pending, startTransition] = useTransition();
@@ -128,7 +127,7 @@ export function NewCustomer({
             });
           }}
         >
-          {pending ? "Adding…" : `Add ${partyKindLabels[kind].toLowerCase()}`}
+          {pending ? "Adding…" : `Add ${partyKindLabel(kind).toLowerCase()}`}
         </Button>
       </div>
     </section>

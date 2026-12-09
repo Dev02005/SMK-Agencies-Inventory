@@ -13,6 +13,7 @@ import { cn } from "@/lib/cn";
 import type { QuickNote } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
 import { formatNumber } from "@/lib/format";
+import { NOTES_CHANGE_EVENT, notifyNotesChanged } from "@/lib/notes-events";
 import { quickAddItems, toneClasses, type Tone } from "@/lib/sections";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimeSelect } from "@/components/ui/time-select";
@@ -81,6 +82,20 @@ export function NotesBall({ role }: { role: Role }) {
   const [, startLoading] = useTransition();
   useReminderToasts(notes, setNotes);
 
+  function updateNotes(next: QuickNote[]) {
+    setNotes(next);
+    notifyNotesChanged(next);
+  }
+
+  useEffect(() => {
+    const onExternal = (e: Event) => {
+      const detail = (e as CustomEvent<QuickNote[]>).detail;
+      if (Array.isArray(detail)) setNotes(detail);
+    };
+    window.addEventListener(NOTES_CHANGE_EVENT, onExternal);
+    return () => window.removeEventListener(NOTES_CHANGE_EVENT, onExternal);
+  }, []);
+
   function show() {
     setOpen(true);
     startLoading(async () => setNotes(await listQuickNotes()));
@@ -142,7 +157,7 @@ export function NotesBall({ role }: { role: Role }) {
           <NotebookPen size={18} strokeWidth={2} aria-hidden />
         </span>
       </button>
-      {open && <Panel role={role} tab={tab} onTab={setTab} notes={notes} onNotes={setNotes} onClose={() => setOpen(false)} />}
+      {open && <Panel role={role} tab={tab} onTab={setTab} notes={notes} onNotes={updateNotes} onClose={() => setOpen(false)} />}
     </>
   );
 }

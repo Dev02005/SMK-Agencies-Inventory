@@ -26,6 +26,7 @@ export function ConfirmRequest({
   requestedBy,
   transportMode,
   nextBillNo,
+  charges = [],
 }: {
   saleId: string;
   lines: RequestLine[];
@@ -33,6 +34,8 @@ export function ConfirmRequest({
   transportMode: TransportMode;
   /** The next number in the bill series, filled in for the owner to keep or change. */
   nextBillNo: number;
+  /** Charges already on the sale (Hamali, Loading…): shown and counted in the total, as approving keeps them. */
+  charges?: { name: string; amount: number }[];
 }) {
   const id = useId();
   const router = useRouter();
@@ -52,7 +55,7 @@ export function ConfirmRequest({
     transportMode,
     transportCharge: 0,
     unloadingCharge: 0,
-    otherCharge: 0,
+    otherCharge: charges.reduce((s, c) => s + c.amount, 0),
   });
   const bill = Number(billNo);
   const missing = !(Number.isInteger(bill) && bill > 0)
@@ -144,6 +147,16 @@ export function ConfirmRequest({
           <OtherCharges value={vehicleCosts} onChange={setVehicleCosts} title="Vehicle other costs" hint="Not added to the bill. Name each one, like Toll or Hamali." />
           {chargesTotal(vehicleCosts) > 0 && <p className="mt-2 text-[13px] text-ink-secondary">Vehicle costs {formatINR(chargesTotal(vehicleCosts))} · not on the bill</p>}
         </div>
+      )}
+      {charges.length > 0 && (
+        <dl className="mt-4 space-y-1 border-t border-hairline pt-4 text-[15px]">
+          {charges.map((c, i) => (
+            <div key={i} className="flex justify-between gap-3">
+              <dt className="text-ink-secondary">{c.name}</dt>
+              <dd className="tabular-nums text-ink">{formatINR(c.amount)}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4 border-t border-hairline pt-4">
         <div>

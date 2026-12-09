@@ -1,5 +1,5 @@
 import "server-only";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -54,6 +54,34 @@ export function readRecord(name: string): unknown {
   } catch {
     return undefined;
   }
+}
+
+const RECORD_FILE_RE = /^[a-z0-9-]+\.json$/;
+
+/**
+ * Snapshot of every live record stored in Supabase (`ska_records`) or `local-data/`, excluding `backups.json`
+ * so saved snapshots never nest inside each other. Call after `syncRecords(true)`.
+ */
+export function snapshotRecords(): Record<string, { version: number; data: unknown }> {
+  const out: Record<string, { version: number; data: unknown }> = {};
+  if (online) {
+    for (const name of [...held.keys()].sort()) {
+      if (name === "backups.json" || !RECORD_FILE_RE.test(name)) continue;
+      const entry = held.get(name);
+      if (entry) out[name] = { version: entry.version, data: structuredClone(entry.data) };
+    }
+    return out;
+  }
+  try {
+    for (const name of readdirSync(folder).sort()) {
+      if (name === "backups.json" || !RECORD_FILE_RE.test(name)) continue;
+      const data = readRecord(name);
+      if (data !== undefined) out[name] = { version: 0, data };
+    }
+  } catch {
+    // local-data/ doesn't exist yet
+  }
+  return out;
 }
 
 /**

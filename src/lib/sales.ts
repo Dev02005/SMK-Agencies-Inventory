@@ -78,6 +78,21 @@ export function computeTotals(input: SaleInput): SaleTotals {
   };
 }
 
+/** Named bill charges as typed, cleaned: a name and an amount above 0, at most 20, in rupees and paise. */
+export function cleanCharges(list: unknown): { name: string; amount: number }[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .map((c) => ({ name: typeof c?.name === "string" ? c.name.trim().replace(/\s+/g, " ").slice(0, 40) : "", amount: round2(Number(c?.amount)) }))
+    .filter((c) => c.name && Number.isFinite(c.amount) && c.amount > 0)
+    .slice(0, 20);
+}
+
+/** The charges to show on a bill: each named one, or an older bill's single amount as "Other charges". */
+export function billChargeLines(sale: { charges?: { name: string; amount: number }[]; otherCharge?: number }): { name: string; amount: number }[] {
+  if (sale.charges?.length) return sale.charges;
+  return sale.otherCharge ? [{ name: "Other charges", amount: sale.otherCharge }] : [];
+}
+
 export type CreditCheck = {
   limit: number;
   outstanding: number;

@@ -8,6 +8,7 @@ import { getFirms, getParty, getProducts, getProfiles, getSale } from "@/lib/dat
 import { formatDate, formatINR, rupeesInWords } from "@/lib/format";
 import { transportLabels } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
+import { billChargeLines } from "@/lib/sales";
 
 export const metadata: Metadata = { title: "Print bill" };
 
@@ -32,7 +33,7 @@ async function PrintBill({ params }: { params: PageProps<"/sales/[id]/print">["p
     { label: "Discount", value: -sale.discountAmount },
     { label: "Transport", value: sale.transportCharge },
     { label: "Unloading", value: sale.unloadingCharge },
-    { label: "Other charges", value: sale.otherCharge },
+    ...billChargeLines(sale).map((c) => ({ label: c.name, value: c.amount })),
   ].filter((c) => c.value !== 0);
 
   return (

@@ -2,10 +2,11 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { isCustomerSignInAllowed } from "@/lib/app-name-defaults";
 import { requireCustomer } from "@/lib/auth";
 import { checkCustomerPin, setCustomerPin } from "@/lib/customer-pins";
 import { CUSTOMER_COOKIE, newCustomerSession } from "@/lib/customer-session";
-import { findBuyerByMobile, getParty } from "@/lib/data";
+import { findBuyerByMobile, getAppName, getParty } from "@/lib/data";
 import { customerPinProblem } from "@/lib/password-rules";
 
 // Wrong attempts per mobile number in the last 15 minutes, so a PIN can't be guessed by trying many.
@@ -31,7 +32,15 @@ export async function customerSignIn(mobileInput: string, pinInput: string): Pro
   const recent = (attempts.get(mobile) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
   if (recent.length >= ATTEMPT_LIMIT) return { ok: false, problem: "Too many wrong tries. Please wait 15 minutes, or call us." };
 
+  const app = await getAppName();
+  if (!app.customer.access.enabled) {
+    return { ok: false, problem: "Customer portal sign-in is currently turned off. Please call us." };
+  }
+
   const party = await findBuyerByMobile(mobile);
+  if (party && !isCustomerSignInAllowed(party, app.customer.access)) {
+    return { ok: false, problem: "Online access is not enabled for this account. Please call us." };
+  }
   if (!party || !checkCustomerPin(party, pin)) {
     attempts.set(mobile, [...recent, now]);
     await slow();

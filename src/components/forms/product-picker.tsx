@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { Field, inputClass } from "@/components/ui/field";
-import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import type { Product } from "@/lib/data/types";
 import { categoryLabels, variantOf } from "@/lib/product-options";
@@ -148,16 +147,18 @@ export function ProductPicker({
         </div>
       )}
 
-      {categories.length > 1 ? (
-        categories.length <= 4 ? (
-          <Segmented
-            label={`${label}: category`}
-            value={current.category}
-            onChange={(category) => onChange(firstOf(category).id)}
-            options={categories.map((c) => ({ value: c, label: getCategoryLabel(c) }))}
-          />
-        ) : (
-          <Field label="Category" htmlFor={`${id}-cat`}>
+      {categories.length <= 1 && (
+        <div className="flex items-center gap-1.5 text-[12px] text-ink-secondary">
+          <span>Category:</span>
+          <span className="rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent capitalize">
+            {getCategoryLabel(current.category)}
+          </span>
+        </div>
+      )}
+      {/* Category, brand and type as three dropdowns in one row (category on its own row on phones). */}
+      <div className={categories.length > 1 ? "grid grid-cols-2 gap-3 sm:grid-cols-3" : "grid grid-cols-2 gap-3"}>
+        {categories.length > 1 && (
+          <Field label="Category" htmlFor={`${id}-cat`} className="col-span-2 sm:col-span-1">
             <Select
               id={`${id}-cat`}
               label="Category"
@@ -166,16 +167,7 @@ export function ProductPicker({
               options={categories.map((c) => ({ value: c, label: getCategoryLabel(c) }))}
             />
           </Field>
-        )
-      ) : (
-        <div className="flex items-center gap-1.5 text-[12px] text-ink-secondary">
-          <span>Category:</span>
-          <span className="rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent capitalize">
-            {getCategoryLabel(current.category)}
-          </span>
-        </div>
-      )}
-      <div className="grid grid-cols-2 gap-3">
+        )}
         <Field label="Brand" htmlFor={`${id}-brand`}>
           <Select
             id={`${id}-brand`}

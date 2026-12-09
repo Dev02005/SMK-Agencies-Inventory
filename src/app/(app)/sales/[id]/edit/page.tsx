@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, getDestinations, getFirms, getMyGodowns, getParties, getProducts, getSale, getStockBalances } from "@/lib/data";
+import { getCurrentUser, getDestinations, getFirms, getMyGodowns, getParties, getProducts, getProfiles, getSale, getStockBalances, getVehicles } from "@/lib/data";
 import { billName } from "@/lib/labels";
 import { isBuyer } from "@/lib/party-kinds";
 import { SaleEditForm } from "./sale-edit-form";
@@ -37,14 +37,25 @@ async function EditForm({ params }: { params: PageProps<"/sales/[id]/edit">["par
       </>
     );
   }
-  const [firms, parties, products, godowns, balances, destinations] = await Promise.all([
+  const [firms, parties, products, godowns, balances, destinations, vehicles, profiles] = await Promise.all([
     getFirms(),
     getParties(),
     getProducts(),
     getMyGodowns(),
     getStockBalances(),
     getDestinations(),
+    getVehicles(),
+    getProfiles(),
   ]);
+  // Delivery vehicles, as on New sale: ours for FOR (with the usual driver), rented ones with their own driver for RENT.
+  const delivery = vehicles.filter((v) => v.kind === "lorry" || v.kind === "van" || v.id === sale.vehicleId);
+  const ownVehicles = delivery
+    .filter((v) => v.category !== "rented")
+    .map((v) => ({ id: v.id, label: v.label, hint: [v.model, v.driverName].filter(Boolean).join(" · "), driverId: v.driverId }));
+  const rentedVehicles = delivery
+    .filter((v) => v.category === "rented")
+    .map((v) => ({ id: v.id, label: v.label, hint: [v.model, v.rentDriver?.name ?? v.ownerName].filter(Boolean).join(" · "), driver: v.rentDriver }));
+  const ownDrivers = profiles.filter((p) => p.role === "driver" && (p.active || p.id === sale.driverId)).map((p) => ({ id: p.id, name: p.fullName }));
   // What each godown holds, with this sale's own items counted back at its godown (they come back if it is changed).
   const stock = balances.map((b) => ({ godownId: b.godownId, productId: b.productId, qty: b.qty }));
   for (const l of sale.lines) {
@@ -67,6 +78,9 @@ async function EditForm({ params }: { params: PageProps<"/sales/[id]/edit">["par
         godowns={godowns}
         stock={stock}
         destinations={destinations}
+        ownVehicles={ownVehicles}
+        rentedVehicles={rentedVehicles}
+        ownDrivers={ownDrivers}
       />
     </>
   );

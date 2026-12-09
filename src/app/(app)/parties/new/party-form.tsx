@@ -1,7 +1,10 @@
 "use client";
 
+import { Plus, Settings2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
 import { Segmented } from "@/components/ui/segmented";
@@ -9,21 +12,58 @@ import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
-import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
+import { usePartyTypes } from "@/components/party-types";
+import { isBuyer, partyKindLabel } from "@/lib/party-kinds";
 import type { Party } from "@/lib/data/types";
-import { createParty, editParty } from "../actions";
+import { createArea, createParty, createPartyType, createRegion, editParty } from "../actions";
 
-type Kind = BuyerKind | "company" | "lorry_owner";
-
-/** New party, or (with `initial`) a party's details changed; a supplier keeps its kind. */
-export function PartyForm({ staff, initial }: { staff: { id: string; name: string }[]; initial?: Party }) {
+/**
+ * New party, or (with `initial`) a party's details changed; a supplier keeps its kind. The party types come from the
+ * saved list (Settings › Lists); the owner and office can add a new one here with "New type".
+ */
+export function PartyForm({
+  staff,
+  initial,
+  canAddTypes = false,
+  regions = [],
+}: {
+  staff: { id: string; name: string }[];
+  initial?: Party;
+  canAddTypes?: boolean;
+  /** Saved regions, each with its areas (Settings › Lists); the party is placed in one region and one of its areas. */
+  regions?: { name: string; areas: string[] }[];
+}) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [pending, startTransition] = useTransition();
-  const [kind, setKind] = useState<Kind>((initial?.kind as Kind | undefined) ?? "customer");
+  const partyTypes = usePartyTypes();
+  const [kind, setKind] = useState<string>(initial?.kind ?? partyTypes[0]?.value ?? "customer");
+  const [newType, setNewType] = useState<string | null>(null);
+  const [addingType, startAddingType] = useTransition();
   const [name, setName] = useState(initial?.name ?? "");
   const [place, setPlace] = useState(initial?.place ?? "");
+  const [region, setRegion] = useState(initial?.region && regions.some((r) => r.name === initial.region) ? initial.region : "");
+  const areas = regions.find((r) => r.name === region)?.areas ?? [];
+  const [placing, startPlacing] = useTransition();
+
+  /** Adds a region or an area typed in the list's search box, then picks it. */
+  function addPlace(kind: "region" | "area", typed: string) {
+    if (!typed.trim() || placing) return;
+    startPlacing(async () => {
+      const result = kind === "region" ? await createRegion(typed) : await createArea(region, typed);
+      if (!result.ok) {
+        toast(result.problem, "error");
+        return;
+      }
+      toast(result.added ? `${result.name} added` : `${result.name} is already there`);
+      if (kind === "region") {
+        setRegion(result.name);
+        setPlace("");
+      } else setPlace(result.name);
+      router.refresh();
+    });
+  }
   const [mobile, setMobile] = useState(initial?.mobile ?? "");
   const [email, setEmail] = useState(initial?.email ?? "");
   const [gstin, setGstin] = useState(initial?.gstin ?? "");
@@ -36,6 +76,29 @@ export function PartyForm({ staff, initial }: { staff: { id: string; name: strin
   const [remarks, setRemarks] = useState("");
 
   const sellsToThem = isBuyer(kind);
+  // The saved types, the party's own type if it has left the list, then Supplier.
+  const kindOptions = [
+    ...partyTypes,
+    ...(initial && isBuyer(initial.kind) && !partyTypes.some((t) => t.value === initial.kind) ? [{ value: initial.kind, label: partyKindLabel(initial.kind) }] : []),
+    { value: "company", label: "Supplier" },
+  ];
+
+  function addType() {
+    const typed = newType?.trim() ?? "";
+    if (!typed || addingType) return;
+    startAddingType(async () => {
+      const result = await createPartyType(typed);
+      if (!result.ok) {
+        toast(result.problem, "error");
+        return;
+      }
+      toast(result.added ? `${result.name} added to party types` : `${result.name} is already a party type`);
+      const picked = partyTypes.find((t) => t.label.toLowerCase() === result.name.toLowerCase());
+      setKind(picked?.value ?? result.name);
+      setNewType(null);
+      router.refresh();
+    });
+  }
   const mobileError = mobile && !/^\d{10}$/.test(mobile) ? "Enter a 10-digit mobile number." : null;
   const gstinError = gstin && !/^\d{2}[A-Z]{5}\d{4}[A-Z][A-Z\d]Z[A-Z\d]$/.test(gstin) ? "This doesn't look like a GSTIN." : null;
   const missing = !name.trim()
@@ -52,6 +115,7 @@ export function PartyForm({ staff, initial }: { staff: { id: string; name: strin
         kind,
         name,
         place,
+        region,
         mobile,
         email,
         gstin,
@@ -79,24 +143,99 @@ export function PartyForm({ staff, initial }: { staff: { id: string; name: strin
       }}
     >
       <section className="surface space-y-4 p-5">
-        {!kindFixed && <FilterChips
-          label="Party type"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: "customer", label: "Customer" },
-            { value: "sub_dealer", label: "Sub-dealer" },
-            { value: "contractor", label: "Contractor" },
-            { value: "builder", label: "Builder" },
-            { value: "company", label: "Supplier" },
-          ]}
-        />}
+        {!kindFixed && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[14px] font-medium text-ink">Party type</p>
+              {canAddTypes && (
+                <Link href="/settings/lists" className="inline-flex items-center gap-1 text-[13px] font-medium text-link hover:underline">
+                  <Settings2 size={14} aria-hidden />
+                  Manage types
+                </Link>
+              )}
+            </div>
+            <FilterChips
+              label="Party type"
+              value={kind}
+              onChange={setKind}
+              options={kindOptions.some((o) => o.value === kind) ? kindOptions : [...kindOptions, { value: kind, label: partyKindLabel(kind) }]}
+            />
+            {canAddTypes &&
+              (newType === null ? (
+                <button type="button" onClick={() => setNewType("")} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-hairline px-4 text-[14px] text-ink-secondary hover:text-ink">
+                  <Plus size={15} aria-hidden />
+                  New type
+                </button>
+              ) : (
+                <div className="flex gap-2">
+                  <label htmlFor={`${id}-type`} className="sr-only">
+                    New party type
+                  </label>
+                  <input
+                    id={`${id}-type`}
+                    autoFocus
+                    className={inputClass}
+                    value={newType}
+                    maxLength={30}
+                    placeholder="Like Plumber or Engineer"
+                    autoCapitalize="words"
+                    onChange={(e) => setNewType(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addType();
+                      } else if (e.key === "Escape") setNewType(null);
+                    }}
+                  />
+                  <Button type="button" onClick={addType} disabled={!newType.trim() || addingType}>
+                    {addingType ? "Adding…" : "Add"}
+                  </Button>
+                  <Button type="button" variant="ghost" onClick={() => setNewType(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              ))}
+          </div>
+        )}
         <Field label="Party name" htmlFor={`${id}-name`}>
           <input id={`${id}-name`} className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Village / town" htmlFor={`${id}-place`}>
-          <input id={`${id}-place`} className={inputClass} value={place} onChange={(e) => setPlace(e.target.value)} />
-        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Region" htmlFor={`${id}-region`} hint={regions.length ? undefined : "Add regions and their areas in Settings › Lists"}>
+            <Select
+              id={`${id}-region`}
+              label="Region"
+              value={region}
+              onChange={(next) => {
+                setRegion(next);
+                // The area belongs to the region: keep it only if the new region has it.
+                if (!(regions.find((r) => r.name === next)?.areas ?? []).some((a) => a.toLowerCase() === place.toLowerCase())) setPlace(next ? "" : place);
+              }}
+              options={[{ value: "", label: "No region" }, ...regions.map((r) => ({ value: r.name, label: r.name, hint: `${r.areas.length} areas` }))]}
+              searchable
+              action={canAddTypes ? { label: "Add region", onPick: (typed) => addPlace("region", typed) } : undefined}
+            />
+          </Field>
+          <Field label={region ? `Area in ${region}` : "Village / town"} htmlFor={`${id}-place`}>
+            {region ? (
+              <Select
+                id={`${id}-place`}
+                label={`Area in ${region}`}
+                value={place}
+                onChange={setPlace}
+                options={[
+                  ...areas.map((a) => ({ value: a, label: a })),
+                  ...(place && !areas.some((a) => a === place) ? [{ value: place, label: place, hint: "Not in this region's list" }] : []),
+                ]}
+                placeholder="Choose the area…"
+                searchable
+                action={canAddTypes ? { label: `Add area to ${region}`, onPick: (typed) => addPlace("area", typed) } : undefined}
+              />
+            ) : (
+              <input id={`${id}-place`} className={inputClass} value={place} onChange={(e) => setPlace(e.target.value)} />
+            )}
+          </Field>
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Mobile number" htmlFor={`${id}-mobile`} error={mobileError} hint="Used for calls and WhatsApp reminders">
             <AffixInput

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, MessageCircle, Pencil, Warehouse } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -17,11 +17,11 @@ import type { Product, SaleStatus } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
 import { inDateFilter, salesPresets } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
-import { billName, saleStatus } from "@/lib/labels";
+import { billName, saleStatus, transportLabels } from "@/lib/labels";
 import { lineQty, sumQuantities } from "@/lib/quantities";
 import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
-import { DeleteSaleButton } from "./[id]/delete-sale-button";
+import { SaleRowMenu } from "./sale-row-menu";
 import { approveSaleAction } from "./actions";
 
 /** A waiting sale's items, prepared on the server, so the owner can price it right in its row. */
@@ -97,7 +97,6 @@ export function SalesList({
   );
   // From every bill, not just the dates picked, so the chips are the same on the server and in the browser.
   const godownOptions = [...new Set(sales.map(godownOf))].sort((a, b) => a.localeCompare(b));
-  const nextSort: Record<GodownSort, GodownSort> = { none: "asc", asc: "desc", desc: "none" };
   // The panel's single "Sort by" choice, made of the date order and the godown order (the column headers set them too).
   const sortChoice: SortChoice = godownSort === "none" ? dateOrder : godownSort === "asc" ? "godown-asc" : "godown-desc";
   function setSortChoice(choice: SortChoice) {
@@ -114,7 +113,18 @@ export function SalesList({
     setDateOrder("newest");
     if (dates.kind !== salesPresets[0]) dateControl.go({ preset: salesPresets[0] });
   }
-  const SortIcon = godownSort === "asc" ? ArrowUp : godownSort === "desc" ? ArrowDown : ArrowUpDown;
+  // One table per godown, A to Z (Z to A when sorted so), bills without a godown last; each opens and closes.
+  const groups = [...new Set(rows.map(godownOf))]
+    .sort((a, b) => Number(a === "Godown not set") - Number(b === "Godown not set") || (godownSort === "desc" ? -1 : 1) * a.localeCompare(b))
+    .map((name) => ({ name, rows: rows.filter((s) => godownOf(s) === name) }));
+  const [closed, setClosed] = useState<string[]>([]);
+  // Each godown's tonnes out on one day: the day picked in the dates filter, or today. Every bill that isn't cancelled.
+  const outDay = dates.from && dates.from === dates.to ? dates.from : dateControl.today;
+  const tonnesOut = (name: string) => {
+    const q = sumQuantities(sales.filter((s) => godownOf(s) === name && s.status !== "cancelled" && s.billDate.slice(0, 10) === outDay).flatMap((s) => s.lines), products);
+    return Math.round((q.cementMT + q.steelMT) * 100) / 100;
+  };
+  const toggle = (name: string) => setClosed((all) => (all.includes(name) ? all.filter((n) => n !== name) : [...all, name]));
 
   const saved = rows.filter((s) => s.status === "saved");
   const qty = sumQuantities(saved.flatMap((s) => s.lines), products);
@@ -134,7 +144,8 @@ export function SalesList({
     return initial ? String(initial) : "";
   };
   const setDraft = (id: string, change: (d: Draft) => Draft) => setDrafts((all) => ({ ...all, [id]: change(all[id] ?? { rates: {} }) }));
-  const totalOf = (s: SaleWithParty) => (pending[s.id]?.lines ?? []).reduce((sum, l) => sum + l.qty * num(rateOf(s, l.productId)), 0);
+  // Items at the typed rates, plus any charges already on the sale (approving keeps them).
+  const totalOf = (s: SaleWithParty) => (pending[s.id]?.lines ?? []).reduce((sum, l) => sum + l.qty * num(rateOf(s, l.productId)), 0) + (s.otherCharge || 0);
   const problemOf = (s: SaleWithParty) => {
     const bill = Number(billOf(s));
     if (!(Number.isInteger(bill) && bill > 0)) return "Enter the bill no.";
@@ -224,216 +235,228 @@ export function SalesList({
         </p>
       )}
 
-      <DataTable
-        rows={rows}
-        rowKey={(s) => s.id}
-        rowHref={(s) => `/sales/${s.id}`}
-        // A row being priced has an input where its bill no. link would be.
-        tableLink={(s) => !editable(s)}
-        empty="No bills for these dates."
-        mobile={(s) => ({
-          title: s.sample ? (
-            <span className="flex flex-wrap items-center gap-2">
-              {s.partyName} <Chip tone="accent">Sample</Chip>
-            </span>
-          ) : (
-            s.partyName
-          ),
-          subtitle: `${billName(s)} · ${formatShortDate(s.billDate)} · ${godownOf(s)} · ${s.lines.map((l) => `${productName(l.productId)} ${lineQty(l.qty, products.find((p) => p.id === l.productId))}`).join(", ")}`,
-          value: <SaleTotal sale={s} />,
-          meta: (
-            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-              {s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>}
-              {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
-              {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
-              <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
-            </div>
-          ),
-        })}
-        columns={[
-          {
-            // Bill no. with its date (and FOR / RENT) under it, so the table fits without scrolling sideways.
-            key: "bill",
-            header: (
-              <button
-                type="button"
-                onClick={() => setDateOrder(dateOrder === "newest" ? "oldest" : "newest")}
-                aria-label={`Bill and date, ${dateOrder} first. Tap for ${dateOrder === "newest" ? "oldest" : "newest"} first`}
-                title={dateOrder === "newest" ? "Newest first" : "Oldest first"}
-                className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", dateOrder === "oldest" && "text-accent")}
-              >
-                Bill / date
-                {dateOrder === "newest" ? <ArrowDown size={13} strokeWidth={2.2} aria-hidden /> : <ArrowUp size={13} strokeWidth={2.2} aria-hidden />}
-              </button>
-            ),
-            cell: (s) => (
-              <div className="py-0.5">
-                {editable(s) ? (
-                  <label className="flex items-center gap-1">
-                    <span className="text-ink-secondary">#</span>
-                    <input
-                      aria-label={`Bill no. for ${s.partyName}`}
-                      inputMode="numeric"
-                      className={`${cellInput} w-[76px]`}
-                      value={billOf(s)}
-                      onChange={(e) => setDraft(s.id, (d) => ({ ...d, billNo: e.target.value.replace(/\D/g, "") }))}
-                    />
-                  </label>
-                ) : (
-                  <span className="font-medium text-ink">{s.billNo ? `#${s.billNo}` : "No bill no. yet"}</span>
-                )}
-                <span className="mt-0.5 block whitespace-nowrap text-[13px] font-normal text-ink-secondary">
-                  {formatDate(s.billDate)} · {s.transportMode}
+      {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No bills for these dates.</div>}
+      {groups.map((g) => {
+        const open = !closed.includes(g.name);
+        const waitingHere = g.rows.filter((s) => s.status === "pending_approval").length;
+        const billed = g.rows.filter((s) => s.status === "saved");
+        return (
+          <section key={g.name} aria-label={g.name} className="space-y-2">
+            <button
+              type="button"
+              onClick={() => toggle(g.name)}
+              aria-expanded={open}
+              className="surface flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-subtle md:px-6"
+            >
+              <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
+              <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[16px] font-semibold text-ink">{g.name}</span>
+                <span className="block text-[13px] text-ink-secondary">
+                  {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"}
+                  {billed.length > 0 && ` · ${formatINR(billed.reduce((sum, x) => sum + x.total, 0))}`}
                 </span>
-              </div>
-            ),
-            className: "w-[150px]",
-          },
-          {
-            // Party with the godown it goes out from under it; the header sorts by godown.
-            key: "party",
-            header: (
-              <button
-                type="button"
-                onClick={() => setGodownSort(nextSort[godownSort])}
-                aria-label={`Party and godown. Sort by godown${godownSort === "none" ? "" : godownSort === "asc" ? ", now A to Z" : ", now Z to A"}`}
-                title="Sort by godown"
-                className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", godownSort !== "none" && "text-accent")}
-              >
-                Party / godown
-                <SortIcon size={13} strokeWidth={2.2} aria-hidden />
-              </button>
-            ),
-            cell: (s) => (
-              <div className="min-w-0 py-0.5">
-                <span className="flex flex-wrap items-center gap-2 text-ink">
-                  {s.partyName}
-                  {s.sample && <Chip tone="accent">Sample</Chip>}
-                </span>
-                <span className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-secondary">
-                  <Warehouse size={13} strokeWidth={1.9} className="shrink-0" aria-hidden />
-                  {godownOf(s)}
-                </span>
-              </div>
-            ),
-          },
-          {
-            key: "items",
-            header: "Cement / item",
-            cell: (s) => (
-              <ul className="space-y-0.5">
-                {s.lines.map((l, i) => (
-                  <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
-                    <span className="font-medium text-ink">{productName(l.productId)}</span>
-                    <span className="text-[14px] tabular-nums text-ink-secondary">{lineQty(l.qty, products.find((p) => p.id === l.productId))}</span>
-                  </li>
-                ))}
-              </ul>
-            ),
-          },
-          {
-            key: "total",
-            header: "Total",
-            align: "right",
-            cell: (s) => {
-              if (!editable(s)) return <SaleTotal sale={s} />;
-              const lines = pending[s.id].lines;
-              return (
-                <div className="flex flex-col items-end gap-1 py-1">
-                  {lines.map((l) => (
-                    <label key={l.productId} className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
-                      {lines.length > 1 && <span className="max-w-[120px] truncate">{l.name}</span>}
-                      <span>₹</span>
-                      <input
-                        aria-label={`Rate per ${l.unit} for ${l.name}, ${s.partyName}`}
-                        inputMode="decimal"
-                        placeholder="Rate"
-                        className={`${cellInput} w-[84px] text-right`}
-                        value={rateOf(s, l.productId)}
-                        onChange={(e) => setDraft(s.id, (d) => ({ ...d, rates: { ...d.rates, [l.productId]: e.target.value } }))}
-                      />
-                      <span className="whitespace-nowrap">/ {l.unit}</span>
-                    </label>
-                  ))}
-                  <span className="text-[14px] font-semibold text-ink">{formatINR(totalOf(s))}</span>
-                </div>
-              );
-            },
-          },
-          {
-            key: "status",
-            header: "",
-            cell: (s) => {
-              if (!editable(s)) return s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>;
-              const problem = problemOf(s);
-              return (
-                <div className="flex flex-col items-start gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void approve(s)}
-                    disabled={Boolean(problem) || approving !== null}
-                    title={problem ?? undefined}
-                    className="inline-flex h-9 cursor-pointer items-center whitespace-nowrap rounded-lg bg-accent px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
-                  >
-                    {approving === s.id ? "Approving…" : "Approve"}
-                  </button>
-                  {/* Discount, vehicle costs and Reject are on the bill itself. */}
-                  <Link href={`/sales/${s.id}`} className="text-[12px] text-link hover:underline">
-                    {problem ?? "More on the bill"}
-                  </Link>
-                </div>
-              );
-            },
-          },
-          {
-            key: "actions",
-            header: "",
-            srHeader: "Share, edit or delete",
-            className: "w-[112px] text-right",
-            cell: (s) => (
-              <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-1">
-                {share[s.id] && <ShareButton bill={share[s.id]} what={billName(s)} />}
-                {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
-                <DeleteSaleButton saleId={s.id} what={billName(s)} compact />
-              </div>
-            ),
-          },
-        ]}
-      />
+              </span>
+              {waitingHere > 0 && <Chip tone="warning">{waitingHere} waiting approval</Chip>}
+              <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
+                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.name))} MT</span>
+                out {outDay === dateControl.today ? "today" : formatShortDate(outDay)}
+              </span>
+            </button>
+            {open && (
+              <DataTable
+                rows={g.rows}
+                rowKey={(s) => s.id}
+                rowHref={(s) => `/sales/${s.id}`}
+                // A row being priced has an input where its bill no. link would be.
+                tableLink={(s) => !editable(s)}
+                fixedLayout
+                empty="No bills for these dates."
+                mobile={(s) => ({
+                  title: s.sample ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      {s.partyName} <Chip tone="accent">Sample</Chip>
+                    </span>
+                  ) : (
+                    s.partyName
+                  ),
+                  subtitle: `${billName(s)} · ${formatShortDate(s.billDate)} · ${s.transportMode === "RENT" ? "Rent" : s.transportMode} · ${s.lines.map((l) => `${productName(l.productId)} ${lineQty(l.qty, products.find((p) => p.id === l.productId))}`).join(", ")}`,
+                  value: <SaleTotal sale={s} />,
+                  meta: (
+                    <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                      {s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>}
+                      {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
+                      <SaleRowMenu saleId={s.id} what={billName(s)} share={share[s.id]} />
+                    </div>
+                  ),
+                })}
+                columns={[
+                  {
+                    // Bill no. with its date under it, in the same size; the transport has its own column.
+                    key: "bill",
+                    header: (
+                      <button
+                        type="button"
+                        onClick={() => setDateOrder(dateOrder === "newest" ? "oldest" : "newest")}
+                        aria-label={`Bill and date, ${dateOrder} first. Tap for ${dateOrder === "newest" ? "oldest" : "newest"} first`}
+                        title={dateOrder === "newest" ? "Newest first" : "Oldest first"}
+                        className={cn("-mx-1 inline-flex cursor-pointer items-center gap-1 rounded px-1 hover:text-ink", dateOrder === "oldest" && "text-accent")}
+                      >
+                        Bill / date
+                        {dateOrder === "newest" ? <ArrowDown size={13} strokeWidth={2.2} aria-hidden /> : <ArrowUp size={13} strokeWidth={2.2} aria-hidden />}
+                      </button>
+                    ),
+                    cell: (s) => (
+                      <div className="py-0.5">
+                        {editable(s) ? (
+                          <label className="flex items-center gap-1">
+                            <span className="text-ink-secondary">#</span>
+                            <input
+                              aria-label={`Bill no. for ${s.partyName}`}
+                              inputMode="numeric"
+                              className={`${cellInput} w-[76px]`}
+                              value={billOf(s)}
+                              onChange={(e) => setDraft(s.id, (d) => ({ ...d, billNo: e.target.value.replace(/\D/g, "") }))}
+                            />
+                          </label>
+                        ) : (
+                          <span className="font-medium text-ink">{s.billNo ? `#${s.billNo}` : "No bill no. yet"}</span>
+                        )}
+                        <span className="mt-0.5 block whitespace-nowrap font-normal text-ink-secondary">{formatDate(s.billDate)}</span>
+                      </div>
+                    ),
+                    className: "w-[140px]",
+                  },
+                  {
+                    // FOR (our lorry), EX (customer's vehicle) or Rent (hired vehicle); the full name shows on hover.
+                    key: "transport",
+                    header: "Transport",
+                    cell: (s) => (
+                      <span title={transportLabels[s.transportMode]} className="whitespace-nowrap text-ink">
+                        {s.transportMode === "RENT" ? "Rent" : s.transportMode}
+                      </span>
+                    ),
+                    className: "w-[96px]",
+                  },
+                  {
+                    // The godown is the table's own heading, so the party stands alone.
+                    key: "party",
+                    header: "Party",
+                                        cell: (s) => (
+                      <span className="flex flex-wrap items-center gap-2 py-0.5 text-ink">
+                        {s.partyName}
+                        {s.sample && <Chip tone="accent">Sample</Chip>}
+                      </span>
+                    ),
+                  },
+                  {
+                    key: "items",
+                    header: "Cement / item",
+                                        cell: (s) => (
+                      <ul className="space-y-0.5">
+                        {s.lines.map((l, i) => (
+                          <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
+                            <span className="font-medium text-ink">{productName(l.productId)}</span>
+                            <span className="tabular-nums text-ink-secondary">{lineQty(l.qty, products.find((p) => p.id === l.productId))}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ),
+                  },
+                  {
+                    key: "total",
+                    header: "Total",
+                    align: "right",
+                    className: "w-[180px]",
+                    cell: (s) => {
+                      if (!editable(s)) return <SaleTotal sale={s} />;
+                      const lines = pending[s.id].lines;
+                      return (
+                        <div className="flex flex-col items-end gap-1 py-1">
+                          {lines.map((l) => (
+                            <label key={l.productId} className="flex items-center gap-1.5 text-[13px] text-ink-secondary">
+                              {lines.length > 1 && <span className="max-w-[120px] truncate">{l.name}</span>}
+                              <span>₹</span>
+                              <input
+                                aria-label={`Rate per ${l.unit} for ${l.name}, ${s.partyName}`}
+                                inputMode="decimal"
+                                placeholder="Rate"
+                                className={`${cellInput} w-[84px] text-right`}
+                                value={rateOf(s, l.productId)}
+                                onChange={(e) => setDraft(s.id, (d) => ({ ...d, rates: { ...d.rates, [l.productId]: e.target.value } }))}
+                              />
+                              <span className="whitespace-nowrap">/ {l.unit}</span>
+                            </label>
+                          ))}
+                          <span className="text-[14px] font-semibold text-ink">{formatINR(totalOf(s))}</span>
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    key: "status",
+                    header: "",
+                    className: "w-[130px]",
+                    cell: (s) => {
+                      if (!editable(s)) return s.status !== "saved" && <Chip tone={saleStatus[s.status].tone}>{saleStatus[s.status].label}</Chip>;
+                      const problem = problemOf(s);
+                      return (
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => void approve(s)}
+                            disabled={Boolean(problem) || approving !== null}
+                            title={problem ?? undefined}
+                            className="inline-flex h-9 cursor-pointer items-center whitespace-nowrap rounded-lg bg-accent px-3.5 text-[14px] font-semibold text-white transition-colors hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-45"
+                          >
+                            {approving === s.id ? "Approving…" : "Approve"}
+                          </button>
+                          {/* Discount, vehicle costs and Reject are on the bill itself. */}
+                          <Link href={`/sales/${s.id}`} className="text-[12px] text-link hover:underline">
+                            {problem ?? "More on the bill"}
+                          </Link>
+                        </div>
+                      );
+                    },
+                  },
+                  {
+                    key: "actions",
+                    header: "",
+                    srHeader: "Edit, share or delete",
+                    className: "w-[88px] text-right",
+                    cell: (s) => (
+                      <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-1">
+                        {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
+                        <SaleRowMenu saleId={s.id} what={billName(s)} share={share[s.id]} />
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            )}
+          </section>
+        );
+      })}
     </div>
   );
 }
 
-/** Opens the bill's edit page: party, items, quantities, godown and the rest. */
+/** Opens the bill's edit page: party, items, quantities, godown and the rest. A button, not a link: on phones the whole row is already a link. */
 function EditBillLink({ saleId, what }: { saleId: string; what: string }) {
+  const router = useRouter();
   return (
-    <Link
-      href={`/sales/${saleId}/edit`}
-      aria-label={`Edit ${what}`}
-      title={`Edit ${what}`}
-      className="rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-accent"
-    >
-      <Pencil size={16} strokeWidth={1.9} aria-hidden />
-    </Link>
-  );
-}
-
-/** Opens WhatsApp with the approved bill's message, to the party's number when one is saved. */
-function ShareButton({ bill, what }: { bill: ShareBill; what: string }) {
-  return (
-    // A button, not a link: on phones the whole row is already a link to the bill.
     <button
       type="button"
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        window.open(bill.href, "_blank", "noopener,noreferrer");
+        router.push(`/sales/${saleId}/edit`);
       }}
-      aria-label={`Share ${what} on WhatsApp`}
-      title={bill.toNumber ? "Send on WhatsApp" : "Share on WhatsApp (no mobile number saved for this party)"}
-      className="grid size-8 cursor-pointer place-items-center rounded-full text-[#1e9e55] transition-colors hover:bg-[#25d366]/12"
+      aria-label={`Edit ${what}`}
+      title={`Edit ${what}`}
+      className="cursor-pointer rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-accent"
     >
-      <MessageCircle size={17} strokeWidth={2} aria-hidden />
+      <Pencil size={16} strokeWidth={1.9} aria-hidden />
     </button>
   );
 }

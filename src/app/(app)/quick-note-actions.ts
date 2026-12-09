@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { addMyQuickNote, getMyQuickNotes, removeMyQuickNote, setMyQuickNoteDone, type QuickNote } from "@/lib/data";
 
 const MAX_LENGTH = 1000;
@@ -25,14 +26,20 @@ export async function saveQuickNote(text: string, remindAt?: string): Promise<{ 
     when = new Date(ms).toISOString();
   }
   if ((await getMyQuickNotes()).length >= MAX_NOTES) return { ok: false, problem: "You have a lot of notes; delete some old ones first." };
-  return { ok: true, note: await addMyQuickNote(clean, when) };
+  const note = await addMyQuickNote(clean, when);
+  revalidatePath("/");
+  return { ok: true, note };
 }
 
 export async function deleteQuickNote(id: string): Promise<boolean> {
-  return typeof id === "string" && removeMyQuickNote(id);
+  const ok = typeof id === "string" && (await removeMyQuickNote(id));
+  if (ok) revalidatePath("/");
+  return ok;
 }
 
 /** Ticks a note off, or back on. */
 export async function markQuickNoteDone(id: string, done: boolean): Promise<boolean> {
-  return typeof id === "string" && setMyQuickNoteDone(id, Boolean(done));
+  const ok = typeof id === "string" && (await setMyQuickNoteDone(id, Boolean(done)));
+  if (ok) revalidatePath("/");
+  return ok;
 }

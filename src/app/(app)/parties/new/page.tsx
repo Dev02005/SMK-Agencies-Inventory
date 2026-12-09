@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getProfiles } from "@/lib/data";
+import { getCurrentUser, getProfiles, getRegions } from "@/lib/data";
 import { PartyForm } from "./party-form";
 
 export const metadata: Metadata = { title: "New party" };
@@ -20,6 +20,7 @@ export default function NewPartyPage() {
 
 // The staff list is read at request time, so the form streams in.
 async function NewPartyForm() {
-  const staff = (await getProfiles()).filter((p) => p.role === "field" && p.active);
-  return <PartyForm staff={staff.map((s) => ({ id: s.id, name: s.fullName }))} />;
+  const [profiles, user, regions] = await Promise.all([getProfiles(), getCurrentUser(), getRegions()]);
+  const staff = profiles.filter((p) => p.role === "field" && p.active);
+  return <PartyForm staff={staff.map((s) => ({ id: s.id, name: s.fullName }))} canAddTypes={user.role === "owner" || user.role === "office"} regions={regions.map((r) => ({ name: r.name, areas: r.areas }))} />;
 }

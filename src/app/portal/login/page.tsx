@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SignInFallback, SignInShell } from "@/components/sign-in/sign-in-shell";
-import { getFirm } from "@/lib/data";
+import { getAppName, getFirm } from "@/lib/data";
 import { CustomerSignIn } from "./customer-sign-in";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const firm = await getFirm();
-  return { title: `Customer sign in • ${firm.name}`, robots: { index: false, follow: false } };
+  const app = await getAppName();
+  return { title: `Customer sign in • ${app.name}`, robots: { index: false, follow: false } };
 }
 
 export default function CustomerLoginPage() {
@@ -18,10 +18,14 @@ export default function CustomerLoginPage() {
 }
 
 async function CustomerLogin() {
-  const firm = await getFirm();
+  const [firm, app] = await Promise.all([getFirm(), getAppName()]);
   return (
     <SignInShell variant="customer">
-      <CustomerSignIn firmPhone={firm.phone} />
+      <CustomerSignIn
+        firmPhone={firm.phone}
+        portalEnabled={app.customer.access.enabled}
+        requirePinChange={app.customer.access.requirePinChange}
+      />
     </SignInShell>
   );
 }

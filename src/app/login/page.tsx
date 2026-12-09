@@ -31,8 +31,8 @@ function LoginFormSkeleton() {
 }
 
 async function LoginPanel() {
-  const people = await getSignInPeople();
-  return <LoginForm people={people} />;
+  const [people, app] = await Promise.all([getSignInPeople(), getAppName()]);
+  return <LoginForm people={people} allowDirectory={app.employee.access.allowDirectory} />;
 }
 
 export default function LoginPage() {

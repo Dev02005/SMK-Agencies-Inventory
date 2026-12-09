@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FirmPicker, type FirmChoice } from "@/components/forms/firm-picker";
 import { filledLines, ItemLines, toNumber, type ItemLine } from "@/components/forms/item-lines";
+import { chargesTotal, filledCharges, OtherCharges, toChargeRows, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { DatePicker } from "@/components/ui/date-picker";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
@@ -13,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Godown, Party, Product, Sale, TransportMode } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
+import { billChargeLines } from "@/lib/sales";
 import { partyOptions } from "@/lib/party-options";
 import { DestinationField } from "../../new/destination-field";
 import { updateSaleAction } from "../../actions";
@@ -33,6 +35,9 @@ export function SaleEditForm({
   godowns,
   stock,
   destinations,
+  ownVehicles,
+  rentedVehicles,
+  ownDrivers,
 }: {
   sale: Sale;
   /** The owner: rates, charges, discount and bill no. are on the form. */
@@ -44,6 +49,10 @@ export function SaleEditForm({
   /** What each godown holds now, with this sale's own items already counted back at its godown. */
   stock: { godownId: string; productId: string; qty: number }[];
   destinations: string[];
+  /** FOR: our vehicles (each with its usual driver) and our drivers. RENT: rented vehicles with their own driver. */
+  ownVehicles: { id: string; label: string; hint?: string; driverId?: string }[];
+  rentedVehicles: { id: string; label: string; hint?: string; driver?: { name: string; mobile?: string } }[];
+  ownDrivers: { id: string; name: string }[];
 }) {
   const id = useId();
   const router = useRouter();
@@ -59,8 +68,16 @@ export function SaleEditForm({
   );
   const [transportMode, setTransportMode] = useState<TransportMode>(sale.transportMode);
   const [transportCharge, setTransportCharge] = useState(sale.transportCharge ? String(sale.transportCharge) : "");
-  const [otherCharge, setOtherCharge] = useState(sale.otherCharge ? String(sale.otherCharge) : "");
+  // Each charge on the bill with its own name; an older bill's single amount comes in as "Other charges".
+  const [billCharges, setBillCharges] = useState<OtherCharge[]>(() => toChargeRows(billChargeLines(sale)));
   const [discount, setDiscount] = useState(sale.discountAmount ? String(sale.discountAmount) : "");
+  // The trip: vehicle and driver, rent freight per bag, and the vehicle's own costs (Toll…), never on the bill.
+  const [vehicleId, setVehicleId] = useState(sale.vehicleId ?? "");
+  const [driverId, setDriverId] = useState(sale.driverId ?? "");
+  const [freightPerBag, setFreightPerBag] = useState(sale.freightPerBag ? String(sale.freightPerBag) : "");
+  const [vehicleCosts, setVehicleCosts] = useState<OtherCharge[]>(() => toChargeRows(sale.vehicleCosts ?? []));
+  const vehicleChoices = transportMode === "RENT" ? rentedVehicles : transportMode === "FOR" ? ownVehicles : [];
+  const rentDriver = rentedVehicles.find((v) => v.id === vehicleId)?.driver;
   const [destination, setDestination] = useState(sale.destination ?? "");
   const [remarks, setRemarks] = useState(sale.remarks ?? "");
   const [saving, setSaving] = useState(false);
@@ -69,7 +86,9 @@ export function SaleEditForm({
   const filled = filledLines(lines);
   const subtotal = filled.reduce((s, l) => s + toNumber(l.qty) * toNumber(l.rate), 0);
   const charges = transportMode === "EX" ? 0 : toNumber(transportCharge);
-  const total = Math.max(0, subtotal - toNumber(discount) + charges + toNumber(otherCharge));
+  const total = Math.max(0, subtotal - toNumber(discount) + charges + chargesTotal(billCharges));
+  const bags = filled.filter((l) => products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + toNumber(l.qty), 0);
+  const freight = transportMode === "RENT" ? Math.round(toNumber(freightPerBag) * bags * 100) / 100 : 0;
   const over = [...new Set(filled.map((l) => l.productId))].find(
     (pid) => filled.filter((l) => l.productId === pid).reduce((s, l) => s + toNumber(l.qty), 0) > held(pid),
   );
@@ -81,6 +100,10 @@ export function SaleEditForm({
         ? "Enter the quantity for at least one item."
         : over
           ? `${products.find((p) => p.id === over)?.name ?? "An item"}: only ${held(over)} at this godown.`
+          : pricing && unnamedCharge(billCharges)
+            ? "Enter a name for each charge on the bill."
+          : pricing && transportMode !== "EX" && unnamedCharge(vehicleCosts)
+            ? "Enter a name for each vehicle cost."
           : pricing && saved && !(Number(billNo) > 0 && Number.isInteger(Number(billNo)))
             ? "Enter the bill no."
             : pricing && saved && filled.some((l) => !(toNumber(l.rate) > 0))
@@ -98,11 +121,16 @@ export function SaleEditForm({
       godownId,
       transportMode,
       transportCharge: charges,
-      otherCharge: toNumber(otherCharge),
+      otherCharge: chargesTotal(billCharges),
+      ...(pricing ? { charges: filledCharges(billCharges) } : {}),
       discountAmount: toNumber(discount),
       destination: destination.trim() || undefined,
       remarks: remarks.trim() || undefined,
       lines: filled.map((l) => ({ productId: l.productId, qty: toNumber(l.qty), rate: toNumber(l.rate) })),
+      vehicleId: vehicleChoices.some((v) => v.id === vehicleId) ? vehicleId : undefined,
+      driverId: transportMode === "FOR" ? driverId || undefined : undefined,
+      freightPerBag: transportMode === "RENT" ? toNumber(freightPerBag) || undefined : undefined,
+      vehicleCosts: transportMode === "EX" ? [] : filledCharges(vehicleCosts),
     });
     setSaving(false);
     if (!result.ok) {
@@ -132,7 +160,7 @@ export function SaleEditForm({
         <Field label="Party" htmlFor={`${id}-party`}>
           <Select id={`${id}-party`} label="Party" value={partyId} onChange={setPartyId} options={partyOptions(parties)} searchable />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {saved && (
             <Field label="Bill no." htmlFor={`${id}-bill`} hint={pricing ? "Must not be used by another bill" : undefined}>
               {pricing ? (
@@ -168,29 +196,71 @@ export function SaleEditForm({
         <Segmented
           label="Delivery"
           value={transportMode}
-          onChange={setTransportMode}
+          onChange={(mode) => {
+            setTransportMode(mode);
+            // A vehicle belongs to one kind of delivery: ours for FOR, rented for RENT.
+            if (!(mode === "RENT" ? rentedVehicles : mode === "FOR" ? ownVehicles : []).some((v) => v.id === vehicleId)) setVehicleId("");
+          }}
           options={[
             { value: "FOR", label: "FOR (our vehicle)" },
             { value: "EX", label: "EX (customer's)" },
             { value: "RENT", label: "RENT" },
           ]}
         />
+        {transportMode !== "EX" && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label={transportMode === "RENT" ? "Rented vehicle" : "Our vehicle"} htmlFor={`${id}-vehicle`}>
+              <Select
+                id={`${id}-vehicle`}
+                label={transportMode === "RENT" ? "Rented vehicle" : "Our vehicle"}
+                value={vehicleId}
+                onChange={(next) => {
+                  setVehicleId(next);
+                  const usual = ownVehicles.find((v) => v.id === next)?.driverId;
+                  if (transportMode === "FOR" && usual) setDriverId(usual);
+                }}
+                options={[{ value: "", label: "Not set" }, ...vehicleChoices.map((v) => ({ value: v.id, label: v.label, hint: v.hint }))]}
+              />
+            </Field>
+            {transportMode === "FOR" ? (
+              <Field label="Driver" htmlFor={`${id}-driver`}>
+                <Select id={`${id}-driver`} label="Driver" value={driverId} onChange={setDriverId} options={[{ value: "", label: "Not set" }, ...ownDrivers.map((d) => ({ value: d.id, label: d.name }))]} />
+              </Field>
+            ) : (
+              <Field label="Driver" htmlFor={`${id}-rent-driver`} hint={vehicleId ? (rentDriver ? "Comes with the rented vehicle" : "No driver saved for this vehicle") : "Filled in when you choose the vehicle"}>
+                <output id={`${id}-rent-driver`} className={cn(inputClass, "flex items-center bg-card-subtle", !rentDriver && "text-ink-tertiary")}>
+                  {rentDriver?.name ?? "—"}
+                </output>
+              </Field>
+            )}
+            {pricing && transportMode === "RENT" && (
+              <Field
+                label="Freight per bag"
+                htmlFor={`${id}-freight`}
+                hint={freight > 0 ? `${bags} bags × ${formatINR(toNumber(freightPerBag))} = ${formatINR(freight)} to the vehicle · not on the bill` : "Paid to the rented vehicle, not on the bill"}
+              >
+                <AffixInput id={`${id}-freight`} prefix="₹" suffix="/ bag" inputMode="decimal" placeholder="0" value={freightPerBag} onChange={(e) => setFreightPerBag(e.target.value)} />
+              </Field>
+            )}
+          </div>
+        )}
+        {pricing && transportMode !== "EX" && (
+          <OtherCharges value={vehicleCosts} onChange={setVehicleCosts} title="Vehicle costs" hint="Toll, Hamali and the like for this trip. Ours, not on the bill." />
+        )}
         <DestinationField value={destination} onChange={setDestination} destinations={destinations} />
         {pricing && (
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2">
             {transportMode !== "EX" && (
               <Field label="Transport charge" htmlFor={`${id}-transport`}>
                 <AffixInput id={`${id}-transport`} prefix="₹" inputMode="decimal" placeholder="0" value={transportCharge} onChange={(e) => setTransportCharge(e.target.value)} />
               </Field>
             )}
-            <Field label="Other charges" htmlFor={`${id}-other`}>
-              <AffixInput id={`${id}-other`} prefix="₹" inputMode="decimal" placeholder="0" value={otherCharge} onChange={(e) => setOtherCharge(e.target.value)} />
-            </Field>
             <Field label="Discount" htmlFor={`${id}-discount`}>
               <AffixInput id={`${id}-discount`} prefix="₹" inputMode="decimal" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} />
             </Field>
           </div>
         )}
+        {pricing && <OtherCharges value={billCharges} onChange={setBillCharges} title="Charges on the bill" hint="Added to the bill total. Name each one, like Hamali or Loading." />}
         <Field label="Remarks" htmlFor={`${id}-remarks`}>
           <textarea id={`${id}-remarks`} rows={3} className={cn(inputClass, "h-auto py-3")} value={remarks} onChange={(e) => setRemarks(e.target.value)} />
         </Field>

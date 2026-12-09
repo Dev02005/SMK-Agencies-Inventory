@@ -20,6 +20,11 @@ export function hasOwnPin(partyId: string) {
   return Boolean(savedPins()[partyId]);
 }
 
+/** Ids of parties who have set their own custom PIN (all other buyers use their mobile number as PIN). */
+export function customPinPartyIds(): string[] {
+  return Object.keys(savedPins());
+}
+
 /** Their own PIN once set; before that, only their 10-digit mobile number. */
 export function checkCustomerPin(party: { id: string; mobile?: string }, pin: string) {
   const saved = savedPins()[party.id];
@@ -36,4 +41,18 @@ export async function setCustomerPin(partyId: string, pin: string) {
       pins: { ...savedPins(), [partyId]: hashed },
     }),
   );
+}
+
+/** Removes a party's custom PIN so their default 10-digit mobile number works as their PIN again. */
+export async function resetCustomerPin(partyId: string): Promise<boolean> {
+  return saving(() => {
+    const pins = savedPins();
+    if (!pins[partyId]) return false;
+    delete pins[partyId];
+    writeRecord(FILE, {
+      about: "Customer portal PINs, as salted hashes (never the PINs). Delete a line to put that party back on their mobile number.",
+      pins,
+    });
+    return true;
+  });
 }

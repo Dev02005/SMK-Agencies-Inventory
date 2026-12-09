@@ -3,8 +3,9 @@ import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { MidnightSignOut, SignedInSync } from "@/components/shell/midnight-sign-out";
 import { UnsavedGuard } from "@/components/shell/unsaved-guard";
+import { PartyTypesProvider } from "@/components/party-types";
 import { requireSession } from "@/lib/auth";
-import { getAppName, getCurrentUser, getShellProfiles } from "@/lib/data";
+import { getAppName, getCurrentUser, getPartyTypes, getShellProfiles } from "@/lib/data";
 import { getMyNotifications } from "@/lib/notifications";
 
 /** Everything behind sign-in holds business records, so search engines are told not to list or follow it. */
@@ -18,11 +19,14 @@ export const metadata: Metadata = {
  */
 export default async function AppLayout({ children }: { children: ReactNode }) {
   // The sidebar is headed by the app's name (Settings › App name), not the firm's details.
+  // The party types (Customer, Sub-dealer, Mason…) stream inside Suspense so they don't block prerendering.
   const app = await getAppName();
   return (
     <>
       <AppShell people={getShellProfiles()} firmName={app.name} notices={getMyNotifications()}>
-        {children}
+        <Suspense fallback={<PartyTypesProvider types={[]}>{children}</PartyTypesProvider>}>
+          <WithPartyTypes>{children}</WithPartyTypes>
+        </Suspense>
       </AppShell>
       <UnsavedGuard />
       <Suspense>
@@ -30,6 +34,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       </Suspense>
     </>
   );
+}
+
+async function WithPartyTypes({ children }: { children: ReactNode }) {
+  return <PartyTypesProvider types={await getPartyTypes()}>{children}</PartyTypesProvider>;
 }
 
 async function SessionCheck() {
