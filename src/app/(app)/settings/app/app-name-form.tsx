@@ -160,8 +160,7 @@ export function AppNameForm({ saved, ownerName, autoDealerLine, autoCard0Text }:
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           {tab === "employee" ? (
-            <>
-              <SectionCard title="Employee showcase panel" action={<span className="text-[12px] text-ink-tertiary">/login · left panel</span>}>
+            <SectionCard title="Employee showcase panel" action={<span className="text-[12px] text-ink-tertiary">/login · left panel</span>}>
                 <div className="space-y-4">
                   <Field
                     label="Headline"

@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import {
   ChartColumn,
+  ChartSpline,
   ClipboardList,
   FileText,
   FolderOpen,
@@ -165,6 +166,14 @@ const sections: Section[] = [
     roles: rolesFor("/fleet"),
   },
   {
+    href: "/analytics",
+    title: "Analytics",
+    description: "Sales trends, collections, stock and ERP insights",
+    icon: ChartSpline,
+    tone: "blue",
+    roles: rolesFor("/analytics"),
+  },
+  {
     href: "/reports",
     title: "Reports",
     description: "Daybook, ledgers, ageing and Excel exports",
@@ -199,7 +208,7 @@ export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[
   { label: "Sales", icon: Store, items: ["/sales", "/orders", "/quotations", "/purchases"].map(byHref) },
   { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing", "/money/banks"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
-  { label: "Insights", icon: ChartColumn, items: [byHref("/reports")] },
+  { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
   { label: "Private", icon: Lock, items: [byHref("/personal")] },
   { items: [byHref("/settings")] },
 ];

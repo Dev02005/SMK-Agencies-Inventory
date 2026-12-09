@@ -14,31 +14,44 @@ import { defaultPresets } from "@/lib/date-filter";
 import type { Expense, ExpenseHead } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
-import { expenseHeadLabels } from "@/lib/labels";
+import { expenseHeadLabel, expenseHeadLabels } from "@/lib/labels";
 
 type Order = "newest" | "oldest" | "amount";
 const orderLabels: Record<Order, string> = { newest: "Newest first", oldest: "Oldest first", amount: "Biggest amount" };
 const byOrder = (order: Order) => (a: { date: string; amount: number }, b: { date: string; amount: number }) =>
   order === "amount" ? b.amount - a.amount : (order === "oldest" ? 1 : -1) * a.date.localeCompare(b.date);
 
-type Row = Expense & { paidFromLabel: string };
+type Row = Expense & { paidFromLabel: string; headLabel?: string };
+const defaultHeads = Object.entries(expenseHeadLabels).map(([value, label]) => ({ value, label }));
 
-export function ExpensesList({ expenses, month }: { expenses: Row[]; month: string }) {
+export function ExpensesList({
+  expenses,
+  heads = defaultHeads,
+  month,
+}: {
+  expenses: Row[];
+  heads?: { value: string; label: string }[];
+  month: string;
+}) {
   const [head, setHead] = useState<ExpenseHead | "all">("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("newest");
   const dates = useDateFilter();
+
+  const labelMap = Object.fromEntries(heads.map((h) => [h.value, h.label]));
+  const labelOf = (e: { head: string; headLabel?: string }) => e.headLabel ?? expenseHeadLabel(e.head, labelMap);
 
   const q = query.trim().toLowerCase();
   const rows = expenses.filter(
     (e) =>
       inDateFilter(e.date, dates) &&
       (head === "all" || e.head === head) &&
-      (!q || `${e.description} ${e.tag?.label ?? ""} ${e.paidFromLabel}`.toLowerCase().includes(q)),
+      (!q || `${e.description} ${labelOf(e)} ${e.tag?.label ?? ""} ${e.paidFromLabel}`.toLowerCase().includes(q)),
   ).sort(byOrder(order));
   const thisMonth = expenses.filter((e) => e.date.startsWith(month));
-  const byHead = (Object.keys(expenseHeadLabels) as ExpenseHead[])
-    .map((h) => ({ head: h, total: thisMonth.filter((e) => e.head === h).reduce((s, e) => s + e.amount, 0) }))
+  const headKeys = [...new Set([...heads.map((h) => h.value), ...thisMonth.map((e) => e.head)])];
+  const byHead = headKeys
+    .map((h) => ({ head: h, label: expenseHeadLabel(h, labelMap), total: thisMonth.filter((e) => e.head === h).reduce((s, e) => s + e.amount, 0) }))
     .filter((x) => x.total > 0)
     .sort((a, b) => b.total - a.total);
   const cash = thisMonth.filter((e) => e.paidFrom === "cash").reduce((s, e) => s + e.amount, 0);
@@ -48,7 +61,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
     <div className="space-y-4">
       <StatRow>
         <StatCard label="This month" value={formatINR(total)} hint={`${thisMonth.length} entries`} />
-        <StatCard label="Biggest head" value={byHead[0] ? expenseHeadLabels[byHead[0].head] : "–"} hint={byHead[0] && formatINR(byHead[0].total)} />
+        <StatCard label="Biggest head" value={byHead[0] ? byHead[0].label : "–"} hint={byHead[0] && formatINR(byHead[0].total)} />
         <StatCard label="Paid in cash" value={formatINR(cash)} hint={`${formatINR(total - cash)} from bank`} />
       </StatRow>
 
@@ -57,7 +70,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
         <ul className="space-y-2.5">
           {byHead.map((x) => (
             <li key={x.head} className="grid grid-cols-[130px_1fr_auto] items-center gap-3 text-[13px] md:grid-cols-[160px_1fr_auto]">
-              <span className="truncate text-ink-secondary">{expenseHeadLabels[x.head]}</span>
+              <span className="truncate text-ink-secondary">{x.label}</span>
               <span className="h-2 overflow-hidden rounded-full bg-hairline">
                 <span className="block h-full bg-good" style={{ width: `${(x.total / byHead[0].total) * 100}%` }} />
               </span>
@@ -83,12 +96,12 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
             <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "newest"}>
               <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
             </FilterSection>
-            <FilterSection title="Expense head" summary={head === "all" ? "All heads" : expenseHeadLabels[head]} changed={head !== "all"}>
+            <FilterSection title="Expense head" summary={head === "all" ? "All heads" : expenseHeadLabel(head, labelMap)} changed={head !== "all"}>
               <Choices<ExpenseHead | "all">
                 label="Expense head"
                 value={head}
                 onChange={setHead}
-                options={[{ value: "all", label: "All heads" }, ...(Object.keys(expenseHeadLabels) as ExpenseHead[]).map((h) => ({ value: h, label: expenseHeadLabels[h] }))]}
+                options={[{ value: "all", label: "All heads" }, ...heads]}
               />
             </FilterSection>
           </ListFilterSort>
@@ -103,7 +116,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
         empty="No expenses match."
         mobile={(e) => ({
           title: e.description,
-          subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabels[e.head]}${e.tag ? ` · ${e.tag.label}` : ""}`,
+          subtitle: `${formatShortDate(e.date)} · ${labelOf(e)}${e.tag ? ` · ${e.tag.label}` : ""}`,
           value: formatINR(e.amount),
           meta: (
             <span className="flex items-center gap-1">
@@ -114,7 +127,7 @@ export function ExpensesList({ expenses, month }: { expenses: Row[]; month: stri
         })}
         columns={[
           { key: "date", header: "Date", cell: (e) => formatDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "head", header: "Head", cell: (e) => <Chip>{expenseHeadLabels[e.head]}</Chip> },
+          { key: "head", header: "Head", cell: (e) => <Chip>{labelOf(e)}</Chip> },
           { key: "what", header: "Description", cell: (e) => e.description },
           { key: "tag", header: "For", cell: (e) => e.tag?.label ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
           { key: "from", header: "Paid from", cell: (e) => e.paidFromLabel, className: "hidden text-ink-secondary xl:table-cell" },

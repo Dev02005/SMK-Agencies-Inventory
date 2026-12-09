@@ -1,11 +1,11 @@
-import { Phone } from "lucide-react";
+import { ChevronRight, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TargetBar } from "@/components/people/target-bar";
 import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
-import { iconButtonClass } from "@/components/ui/button";
+import { ButtonLink, iconButtonClass } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
@@ -88,9 +88,9 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
                 { label: "Loan / advance balance", value: e.loanBalance ? <span className="text-warning">{formatINR(e.loanBalance)}</span> : "None" },
               ]}
             />
-            <Link href="/people/salary" className="mt-2 inline-block text-[15px] text-link hover:underline">
-              Salary sheet ›
-            </Link>
+            <ButtonLink href="/people/salary" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
+              Salary sheet
+            </ButtonLink>
           </SectionCard>
         </RoleGuard>
       </div>
@@ -100,9 +100,9 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
           title={`Parties (${e.parties.length})`}
           className="mt-4"
           action={
-            <Link href="/people/mapping" className="text-[15px] text-link hover:underline">
-              Change mapping ›
-            </Link>
+            <ButtonLink href="/people/mapping" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              Change mapping
+            </ButtonLink>
           }
         >
           <ul className="divide-y divide-hairline">
@@ -127,9 +127,9 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
           title="Tour plan"
           className="mt-4"
           action={
-            <Link href="/people/tours" className="text-[15px] text-link hover:underline">
-              All visits ›
-            </Link>
+            <ButtonLink href="/people/tours" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              All visits
+            </ButtonLink>
           }
         >
           <ul className="divide-y divide-hairline">

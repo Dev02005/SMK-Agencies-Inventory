@@ -1,16 +1,21 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { RotateCcw } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useId, useRef, useState, useTransition } from "react";
 import { SectionCard } from "@/components/ui/blocks";
+import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { Select } from "@/components/ui/select";
 import { TimeSelect } from "@/components/ui/time-select";
+import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Firm, ReminderRules, ReminderTemplate } from "@/lib/data/types";
 import { formatDate, formatNumber } from "@/lib/format";
+import { resetReminderSetupAction, saveReminderSetupAction } from "./actions";
 
 export type ReminderPreview = {
   partyId: string;
@@ -77,11 +82,42 @@ export function ReminderSettings({
   firm: Firm;
 }) {
   const id = useId();
+  const router = useRouter();
+  const toast = useToast();
   const [rules, setRules] = useState(initialRules);
   const [templates, setTemplates] = useState(initialTemplates);
   const [selectedId, setSelectedId] = useState(initialTemplates[0]?.id);
   const [previewId, setPreviewId] = useState(previews[0]?.partyId);
+  const [pending, startTransition] = useTransition();
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  function handleSave() {
+    startTransition(async () => {
+      const res = await saveReminderSetupAction(rules, templates);
+      if (!res.ok) {
+        toast(res.problem, "error");
+        return;
+      }
+      setRules(res.rules);
+      setTemplates(res.templates);
+      toast("Reminder rules and messages saved");
+      router.refresh();
+    });
+  }
+
+  function handleReset() {
+    startTransition(async () => {
+      const res = await resetReminderSetupAction();
+      if (!res.ok) {
+        toast(res.problem, "error");
+        return;
+      }
+      setRules(res.rules);
+      setTemplates(res.templates);
+      toast("Reminder settings reset to defaults");
+      router.refresh();
+    });
+  }
 
   const t = templates.find((x) => x.id === selectedId) ?? templates[0];
   const preview = previews.find((p) => p.partyId === previewId);
@@ -108,7 +144,17 @@ export function ReminderSettings({
 
   return (
     <div className="space-y-6">
-      <p className="text-[13px] text-ink-secondary">Try the rules and messages here to see how a reminder reads. Saving them is not built yet, so changes go when you leave the page.</p>
+      <div className="surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        <p className="text-[13px] text-ink-secondary">Customize reminder timing and message templates, then save to store them in the database.</p>
+        <div className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" icon={RotateCcw} disabled={pending} onClick={handleReset}>
+            Reset defaults
+          </Button>
+          <Button type="button" size="sm" loading={pending} onClick={handleSave}>
+            {pending ? "Saving…" : "Save changes"}
+          </Button>
+        </div>
+      </div>
       <SectionCard title="When reminders go">
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">

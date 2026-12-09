@@ -6,20 +6,27 @@ import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
 import { isEmployeeSignInAllowed } from "@/lib/app-name-defaults";
-import { requireSession } from "@/lib/auth";
+import { requireSession, requireSysAdmin } from "@/lib/auth";
+import { customPinPartyIds } from "@/lib/customer-pins";
 import { todayISO } from "@/lib/format";
-import { billName, expenseHeadLabels } from "@/lib/labels";
-import { checkCredit, cleanCharges } from "@/lib/sales";
+import { billName, expenseHeadLabel } from "@/lib/labels";
+import { customCodeUserIds } from "@/lib/passwords";
+import { checkCredit, cleanCharges, toMT } from "@/lib/sales";
+import { lorryMissing } from "@/lib/lorries";
+import { isLowStock } from "@/lib/limits";
 import { damageLine, type DamageLine } from "@/lib/damaged-bags";
+import { getSysAdminMeta } from "@/lib/sysadmin-auth";
+import { SYSADMIN_USER_ID } from "@/lib/sysadmin-session";
 import * as base from "./masters";
 import { isMockId, mockSales, mockVehicleLoads, SAMPLE_REFUSAL } from "./mock";
 import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
+import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
 import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
-import { reminderRules, reminderTemplates } from "./reminder-defaults";
+import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, Rental, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
 
@@ -111,9 +118,19 @@ export async function getAppName() {
 }
 
 /** The signed-in person, from the session (signing in again if there is none). */
+const sysAdminProfile = (): Profile => ({
+  id: SYSADMIN_USER_ID,
+  fullName: "System Admin",
+  initials: "SA",
+  role: "owner",
+  mobile: "",
+  active: true,
+});
+
 export async function getCurrentUser(): Promise<Profile> {
   const { userId } = await requireSession();
   await synced();
+  if (userId === SYSADMIN_USER_ID) return sysAdminProfile();
   return base.profiles.find((p) => p.id === userId) ?? base.profiles[0];
 }
 
@@ -289,6 +306,7 @@ export async function removeMyQuickNote(id: string): Promise<boolean> {
 /** The people the app's frame needs: everyone for the owner ("View as" previews a role's first person), only themself for anyone else. */
 export async function getShellProfiles(): Promise<Profile[]> {
   const me = await getCurrentUser();
+  if (me.id === SYSADMIN_USER_ID) return [me, ...base.profiles];
   return me.role === "owner" ? base.profiles : [me];
 }
 
@@ -298,6 +316,7 @@ export async function getShellProfiles(): Promise<Profile[]> {
  */
 export async function updateMyProfile(change: { name?: string; photo?: string | null }): Promise<Profile> {
   const { userId } = await requireSession();
+  if (userId === SYSADMIN_USER_ID) return sysAdminProfile();
   return saving(() => {
     saveLocalProfileEdit(userId, change);
     base.loadMasters();
@@ -1657,8 +1676,10 @@ export async function getActivity(): Promise<Activity[]> {
   for (const p of payments) {
     items.push({ id: `payment-${p.id}`, date: p.date, kind: "payment", title: `Payment #${p.paymentNo}`, detail: `${p.partyName}, ${p.mode.toUpperCase()}`, amount: p.amount, flow: "out", href: `/parties/${p.partyId}` });
   }
+  const expenseLabels = expenseHeadLabelMap();
   for (const e of expenses) {
-    items.push({ id: `expense-${e.id}`, date: e.date, kind: "expense", title: e.description || expenseHeadLabels[e.head], detail: `${expenseHeadLabels[e.head]}, ${e.paidFromLabel}`, amount: e.amount, flow: "out", href: "/money/expenses" });
+    const label = expenseHeadLabel(e.head, expenseLabels);
+    items.push({ id: `expense-${e.id}`, date: e.date, kind: "expense", title: e.description || label, detail: `${label}, ${e.paidFromLabel}`, amount: e.amount, flow: "out", href: "/money/expenses" });
   }
   return items.sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -1797,12 +1818,14 @@ export async function getVehicleNames() {
   return base.vehicles.filter((v) => !isPersonalVehicle(v)).map(base.vehicleLabel);
 }
 
-export async function getExpenses(): Promise<(Expense & { paidFromLabel: string })[]> {
+export async function getExpenses(): Promise<(Expense & { paidFromLabel: string; headLabel: string })[]> {
   await live();
+  const labels = expenseHeadLabelMap();
   const all = localExpenses();
   return all
     .map((e) => ({
       ...e,
+      headLabel: expenseHeadLabel(e.head, labels),
       paidFromLabel: e.paidFrom === "cash" ? `Cash · ${holderName(e.paidBy ?? base.OFFICE)}` : holderName(`bank:${e.paidFrom}`),
     }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.expenseNo - a.expenseNo);
@@ -2596,6 +2619,7 @@ export async function getFleetMap() {
 /** Templates, rules and a few real overdue parties to preview the messages with. */
 export async function getReminderSetup() {
   await live();
+  const { templates, rules } = readReminderSetupFile();
   const ageing = await getAgeingReport();
   const previews = ageing
     .filter((r) => r.overdue > 0)
@@ -2616,7 +2640,67 @@ export async function getReminderSetup() {
         staff: r.staff ?? "Our staff",
       };
     });
-  return { templates: [...reminderTemplates], rules: { ...reminderRules }, previews, firm: await getFirm() };
+  return { templates, rules, previews, firm: await getFirm() };
+}
+
+export async function saveReminderSetup(rules: ReminderRules, templates: ReminderTemplate[]) {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") {
+    return { ok: false as const, problem: "Only the owner and the office can change reminder rules." };
+  }
+  const saved = await saving(() => writeReminderSetupFile(rules, templates));
+  return { ok: true as const, ...saved };
+}
+
+export async function resetReminderSetup() {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") {
+    return { ok: false as const, problem: "Only the owner and the office can change reminder rules." };
+  }
+  const saved = await saving(() => resetReminderSetupFile());
+  return { ok: true as const, ...saved };
+}
+
+// ── Expense heads (Settings › Expense heads) ─────────────────────────────────
+
+export type { ExpenseHeadItem };
+
+export async function getExpenseHeads(): Promise<ExpenseHeadItem[]> {
+  await live();
+  const expenses = localExpenses();
+  return readExpenseHeadsFile().map((h) => ({
+    ...h,
+    count: expenses.filter((e) => e.head === h.value).length,
+  }));
+}
+
+export async function getExpenseHeadLabels(): Promise<Record<string, string>> {
+  await live();
+  return expenseHeadLabelMap();
+}
+
+export async function createExpenseHead(label: string) {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") {
+    return { ok: false as const, problem: "Only the owner and the office can change expense heads." };
+  }
+  return saving(() => addExpenseHeadRecord(label));
+}
+
+export async function renameExpenseHead(value: string, label: string) {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") {
+    return { ok: false as const, problem: "Only the owner and the office can change expense heads." };
+  }
+  return saving(() => renameExpenseHeadRecord(value, label));
+}
+
+export async function deleteExpenseHead(value: string) {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") {
+    return { ok: false as const, problem: "Only the owner and the office can delete expense heads." };
+  }
+  return saving(() => removeExpenseHeadRecord(value, localExpenses()));
 }
 
 // ── Database backups (Settings › Backups) ───────────────────────────────────
@@ -2650,4 +2734,302 @@ export async function exportBackupFromDatabase(savedId?: string) {
   const payload = buildBackupPayload(user.fullName, savedId);
   if (!payload) return { ok: false as const, status: 404 as const };
   return { ok: true as const, payload };
+}
+
+// ── Hidden System Admin overview (`/sysadmin`) ──────────────────────────────
+
+/** Loads complete System Admin console data (only callable with a verified `ska-sysadmin` session). */
+export async function getSysAdminOverview() {
+  await connection();
+  await requireSysAdmin();
+  await syncRecords(true);
+  const [app, designations, sysadmin] = await Promise.all([loadAppName(), getDesignations(), getSysAdminMeta()]);
+  const customCodes = new Set(customCodeUserIds());
+  const customPins = new Set(customPinPartyIds());
+
+  const staffList = base.profiles
+    .filter((p) => p.active && p.role !== "driver")
+    .map((p) => ({
+      id: p.id,
+      name: p.fullName,
+      designation: designations[p.id] ?? "",
+      role: p.role,
+      mobile: p.mobile,
+      hasCustomCode: customCodes.has(p.id),
+    }))
+    .sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner") || a.name.localeCompare(b.name));
+
+  const customerList = base.parties
+    .filter((p) => isBuyer(p.kind) && Boolean(p.mobile))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      kind: p.kind,
+      mobile: p.mobile ?? "",
+      hasCustomPin: customPins.has(p.id),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return {
+    sysadmin,
+    app,
+    partyTypes: await getPartyTypes(),
+    backups: readBackupOverview(),
+    staffList,
+    customerList,
+  };
+}
+
+// ── ERP Insights & Analytics (`/analytics`) ──────────────────────────────────
+
+export type AnalyticsSaleRow = {
+  id: string;
+  date: string;
+  partyId: string;
+  partyName: string;
+  kind: "godown" | "lorry";
+  total: number;
+  discount: number;
+  mt: number;
+  lines: { productId: string; productName: string; category: string; unit: string; qty: number; amount: number; mt: number }[];
+};
+
+export type AnalyticsData = {
+  today: string;
+  userRole: Role;
+  sales: AnalyticsSaleRow[];
+  pendingApprovals: { count: number; total: number };
+  purchases: { id: string; date: string; partyName: string; kind: "godown" | "lorry"; total: number }[];
+  receipts: { id: string; date: string; mode: string; amount: number }[];
+  payments: { id: string; date: string; mode: string; amount: number }[];
+  expenses: { id: string; date: string; headLabel: string; amount: number }[];
+  receivables: {
+    total: number;
+    overdue30: number;
+    payables: number;
+    partyCountOwing: number;
+    buckets: { "0-7": number; "8-30": number; "31-60": number; "61-90": number; "90+": number };
+    topDebtors: { id: string; name: string; place: string; unpaid: number; overdue30: number }[];
+  };
+  liquidity: {
+    staffCash: number;
+    bankBalance: number;
+    staffHolders: { holder: string; name: string; closing: number }[];
+    banks: { id: string; name: string; balance: number }[];
+  };
+  stock: {
+    godowns: { id: string; name: string; goodBags: number; goodKg: number; damagedUnits: number; totalMT: number }[];
+    lowStockItems: { godownName: string; productName: string; qty: number; unit: string }[];
+    totalGoodMT: number;
+    totalDamagedUnits: number;
+  };
+  operations: {
+    openOrders: number;
+    overdueOrders: number;
+    activeLorries: number;
+    lorriesMissingDetails: number;
+  };
+};
+
+/** Full real-data ERP snapshot for the Analytics dashboard (owner and office, sample bills excluded). */
+export async function getAnalyticsData(): Promise<AnalyticsData> {
+  await live();
+  const [
+    me,
+    rawSales,
+    rawPurchases,
+    lorries,
+    receipts,
+    payments,
+    expenses,
+    parties,
+    ageing,
+    goodStock,
+    damagedStock,
+    godowns,
+    products,
+    orders,
+    cashHolders,
+    banks,
+  ] = await Promise.all([
+    getCurrentUser(),
+    getSales({ samples: false }),
+    getPurchases(),
+    getLorries(),
+    getReceipts(),
+    getPayments(),
+    getExpenses(),
+    getParties(),
+    getAgeingReport(),
+    getStockBalances(),
+    getDamagedStock(),
+    getGodowns(),
+    getProducts(),
+    getOrders(),
+    getCashSummary(),
+    getBankAccounts("business"),
+  ]);
+
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const realSales = rawSales.filter((s) => !s.sample);
+  const pending = realSales.filter((s) => s.status === "pending_approval");
+
+  const analyticsSales: AnalyticsSaleRow[] = [];
+  for (const s of realSales) {
+    if (s.status !== "saved") continue;
+    const lines = s.lines.map((l) => {
+      const prod = productById.get(l.productId);
+      const unit = prod?.unit ?? "bag";
+      return {
+        productId: l.productId,
+        productName: prod?.name ?? l.productId,
+        category: prod?.category ?? "cement",
+        unit,
+        qty: l.qty,
+        amount: l.qty * l.rate,
+        mt: toMT(l.qty, unit),
+      };
+    });
+    analyticsSales.push({
+      id: s.id,
+      date: s.billDate,
+      partyId: s.partyId,
+      partyName: s.partyName,
+      kind: "godown",
+      total: s.total,
+      discount: s.discountAmount,
+      mt: lines.reduce((sum, l) => sum + l.mt, 0),
+      lines,
+    });
+  }
+
+  for (const l of lorries) {
+    for (const b of l.sale?.bills ?? []) {
+      const buyer = (b.partyId && base.parties.find((p) => p.id === b.partyId)?.name) || b.soldTo || b.cashName || "Cash";
+      const totalQty = b.lines.reduce((sum, item) => sum + item.qty, 0);
+      const lines = b.lines.map((item) => {
+        const prod = productById.get(item.productId);
+        const unit = prod?.unit ?? "bag";
+        return {
+          productId: item.productId,
+          productName: prod?.name ?? item.productId,
+          category: prod?.category ?? "cement",
+          unit,
+          qty: item.qty,
+          amount: totalQty > 0 ? Math.round((b.amount * item.qty) / totalQty) : 0,
+          mt: toMT(item.qty, unit),
+        };
+      });
+      analyticsSales.push({
+        id: `lorry-${l.id}-bill-${b.billNo}`,
+        date: b.date ?? l.sale?.updatedOn ?? l.invoiceDate,
+        partyId: b.partyId ?? "",
+        partyName: buyer,
+        kind: "lorry",
+        total: b.amount,
+        discount: 0,
+        mt: lines.reduce((sum, x) => sum + x.mt, 0),
+        lines,
+      });
+    }
+  }
+
+  const purchases = [
+    ...rawPurchases.map((p) => ({
+      id: p.id,
+      date: p.invoiceDate,
+      partyName: p.companyName,
+      kind: "godown" as const,
+      total: p.total,
+    })),
+    ...lorries.map((l) => ({
+      id: l.id,
+      date: l.invoiceDate,
+      partyName: l.companyName,
+      kind: "lorry" as const,
+      total: l.invoiceValue ?? 0,
+    })),
+  ];
+
+  const buckets = { "0-7": 0, "8-30": 0, "31-60": 0, "61-90": 0, "90+": 0 };
+  for (const r of ageing) {
+    buckets["0-7"] += r.ageing["0-7"];
+    buckets["8-30"] += r.ageing["8-30"];
+    buckets["31-60"] += r.ageing["31-60"];
+    buckets["61-90"] += r.ageing["61-90"];
+    buckets["90+"] += r.ageing["90+"];
+  }
+
+  const buyers = parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner");
+  const payables = parties
+    .filter((p) => p.kind === "company" || p.kind === "lorry_owner")
+    .reduce((sum, p) => sum + Math.max(-p.balance, 0), 0);
+
+  const ownGodowns = godowns.filter((g) => g.own);
+  const lowStockItems: AnalyticsData["stock"]["lowStockItems"] = [];
+  const godownRows = ownGodowns.map((g) => {
+    let goodBags = 0;
+    let goodKg = 0;
+    let totalMT = 0;
+    for (const s of goodStock.filter((x) => x.godownId === g.id)) {
+      const prod = productById.get(s.productId);
+      const unit = prod?.unit ?? "bag";
+      if (unit === "bag") goodBags += s.qty;
+      else if (unit === "kg") goodKg += s.qty;
+      totalMT += toMT(s.qty, unit);
+      if (prod && isLowStock(s.qty, prod.unit)) {
+        lowStockItems.push({ godownName: g.name, productName: prod.name, qty: s.qty, unit: prod.unit });
+      }
+    }
+    const damagedUnits = damagedStock.filter((x) => x.godownId === g.id).reduce((sum, x) => sum + x.qty, 0);
+    return { id: g.id, name: g.name, goodBags, goodKg, damagedUnits, totalMT };
+  });
+
+  const openOrderList = orders.filter((o) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched");
+
+  return {
+    today,
+    userRole: me.role,
+    sales: analyticsSales,
+    pendingApprovals: { count: pending.length, total: pending.reduce((sum, s) => sum + s.total, 0) },
+    purchases,
+    receipts: receipts.map((r) => ({ id: r.id, date: r.date, mode: r.mode, amount: r.amount })),
+    payments: payments.map((p) => ({ id: p.id, date: p.date, mode: p.mode, amount: p.amount })),
+    expenses: expenses.map((e) => ({ id: e.id, date: e.date, headLabel: e.headLabel, amount: e.amount })),
+    receivables: {
+      total: buyers.reduce((sum, p) => sum + Math.max(p.balance, 0), 0),
+      overdue30: buyers.reduce((sum, p) => sum + p.overdue30, 0),
+      payables,
+      partyCountOwing: buyers.filter((p) => p.balance > 0).length,
+      buckets,
+      topDebtors: [...ageing]
+        .sort((a, b) => b.unpaid - a.unpaid)
+        .slice(0, 6)
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          place: r.place ?? "",
+          unpaid: r.unpaid,
+          overdue30: r.ageing["31-60"] + r.ageing["61-90"] + r.ageing["90+"],
+        })),
+    },
+    liquidity: {
+      staffCash: cashHolders.reduce((sum, h) => sum + h.closing, 0),
+      bankBalance: banks.reduce((sum, b) => sum + b.balance, 0),
+      staffHolders: cashHolders.map((h) => ({ holder: h.holder, name: h.name, closing: h.closing })),
+      banks: banks.map((b) => ({ id: b.id, name: b.name, balance: b.balance })),
+    },
+    stock: {
+      godowns: godownRows,
+      lowStockItems,
+      totalGoodMT: godownRows.reduce((sum, g) => sum + g.totalMT, 0),
+      totalDamagedUnits: godownRows.reduce((sum, g) => sum + g.damagedUnits, 0),
+    },
+    operations: {
+      openOrders: openOrderList.length,
+      overdueOrders: openOrderList.filter((o) => Boolean(o.deliverBy && o.deliverBy < today)).length,
+      activeLorries: lorries.filter((l) => !l.sold).length,
+      lorriesMissingDetails: lorries.filter((l) => lorryMissing(l).length > 0).length,
+    },
+  };
 }

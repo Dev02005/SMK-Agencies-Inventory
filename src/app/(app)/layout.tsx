@@ -41,10 +41,10 @@ async function WithPartyTypes({ children }: { children: ReactNode }) {
 }
 
 async function SessionCheck() {
-  const [{ until }, user] = await Promise.all([requireSession(), getCurrentUser()]);
+  const [{ until, isSysAdmin }, user] = await Promise.all([requireSession(), getCurrentUser()]);
   return (
     <>
-      <MidnightSignOut until={until} />
+      <MidnightSignOut until={until} loginPath={isSysAdmin ? "/sysadmin/login" : "/login"} />
       <SignedInSync id={user.id} role={user.role} />
     </>
   );

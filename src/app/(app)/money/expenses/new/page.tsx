@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBankAccounts, getCashSummary, getMyGodowns, getProfiles, getVehicleNames } from "@/lib/data";
+import { getBankAccounts, getCashSummary, getExpenseHeads, getMyGodowns, getProfiles, getVehicleNames } from "@/lib/data";
 import { formatINR, todayISO } from "@/lib/format";
 import { ExpenseForm } from "./expense-form";
 
@@ -22,10 +22,18 @@ export default function NewExpensePage() {
 
 async function FormForToday() {
   await connection();
-  const [holders, banks, godowns, profiles, vehicles] = await Promise.all([getCashSummary(), getBankAccounts(), getMyGodowns(), getProfiles(), getVehicleNames()]);
+  const [holders, banks, godowns, profiles, vehicles, heads] = await Promise.all([
+    getCashSummary(),
+    getBankAccounts(),
+    getMyGodowns(),
+    getProfiles(),
+    getVehicleNames(),
+    getExpenseHeads(),
+  ]);
   return (
     <ExpenseForm
       today={todayISO()}
+      heads={heads}
       paidFrom={[
         ...holders.map((h) => ({ value: `cash:${h.holder}`, label: `Cash · ${h.name} (has ${formatINR(h.closing)})` })),
         ...banks.map((b) => ({ value: b.id, label: b.name })),

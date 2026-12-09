@@ -12,24 +12,32 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { cn } from "@/lib/cn";
 import type { Expense, ExpenseHead } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
-import { expenseHeadLabels } from "@/lib/labels";
+import { expenseHeadLabel, expenseHeadLabels } from "@/lib/labels";
 import { createExpenseAction, updateExpenseAction } from "../../actions";
 
 type TagKind = "none" | "vehicle" | "employee" | "godown";
 
-/** Expense with a fixed head (no free typing), who paid it, and what it was for. */
+const defaultHeads = Object.entries(expenseHeadLabels).map(([value, label]) => ({ value, label }));
+
+/** Expense with a chosen head, who paid it, and what it was for. */
 export function ExpenseForm({
   today,
   paidFrom,
   tags,
+  heads = defaultHeads,
   initial,
 }: {
   today: string;
   paidFrom: { value: string; label: string }[];
   tags: Record<Exclude<TagKind, "none">, string[]>;
+  heads?: { value: string; label: string }[];
   /** Editing a saved expense: the form starts with it and saves the changes (it keeps its number). */
   initial?: Expense;
 }) {
+  const headOptions =
+    initial && !heads.some((h) => h.value === initial.head)
+      ? [...heads, { value: initial.head, label: expenseHeadLabel(initial.head) }]
+      : heads;
   const id = useId();
   const toast = useToast();
   const [head, setHead] = useState<ExpenseHead | null>(initial?.head ?? null);
@@ -87,19 +95,19 @@ export function ExpenseForm({
       <section className="surface p-5">
         <p className="mb-3 text-[13px] text-ink-secondary">Expense head</p>
         <div role="radiogroup" aria-label="Expense head" className="grid grid-cols-3 gap-2">
-          {(Object.keys(expenseHeadLabels) as ExpenseHead[]).map((h) => (
+          {headOptions.map((h) => (
             <button
-              key={h}
+              key={h.value}
               type="button"
               role="radio"
-              aria-checked={head === h}
-              onClick={() => setHead(h)}
+              aria-checked={head === h.value}
+              onClick={() => setHead(h.value)}
               className={cn(
                 "min-h-11 rounded-2xl px-2 py-2 text-[14px] leading-tight transition-colors",
-                head === h ? "bg-good-soft font-medium text-good" : "border border-hairline bg-card text-ink-secondary hover:text-ink",
+                head === h.value ? "bg-good-soft font-medium text-good" : "border border-hairline bg-card text-ink-secondary hover:text-ink",
               )}
             >
-              {expenseHeadLabels[h]}
+              {h.label}
             </button>
           ))}
         </div>

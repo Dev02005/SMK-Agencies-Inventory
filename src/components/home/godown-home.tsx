@@ -1,4 +1,4 @@
-import { ClipboardList, Package, ShoppingCart, Truck } from "lucide-react";
+import { ChevronRight, ClipboardList, Package, ShoppingCart, Truck } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
@@ -122,9 +122,9 @@ async function GodownDay() {
           iconTone="purple"
           className="lg:col-span-2"
           action={
-            <Link href="/orders" className="text-[15px] text-link hover:underline">
-              All orders ›
-            </Link>
+            <ButtonLink href="/orders" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              All orders
+            </ButtonLink>
           }
         >
           <ul className="divide-y divide-hairline">

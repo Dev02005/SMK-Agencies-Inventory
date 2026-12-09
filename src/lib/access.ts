@@ -25,6 +25,7 @@ const access: [path: string, roles: Role[]][] = [
   ["/stock", ["owner", "office", "godown"]],
   ["/people", ["owner"]],
   ["/fleet", ["owner"]],
+  ["/analytics", ["owner", "office"]],
   ["/reports", ["owner", "office"]],
   ["/personal", ["owner"]],
   ["/settings/users", ["owner"]],
@@ -34,6 +35,7 @@ const access: [path: string, roles: Role[]][] = [
   ["/settings/godowns", ["owner", "office"]],
   ["/settings/products", ["owner", "office"]],
   ["/settings/reminders", ["owner", "office"]],
+  ["/settings/expense-heads", ["owner", "office"]],
   ["/settings/lists", ["owner", "office"]],
 ];
 

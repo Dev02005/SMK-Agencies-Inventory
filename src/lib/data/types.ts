@@ -257,7 +257,7 @@ export type CashHandover = { id: string; date: string; from: CashHolder; to: Cas
 /** What a staff member physically counted at day end, compared with the expected closing. */
 export type CashCount = { holder: CashHolder; date: string; counted: number };
 
-export type ExpenseHead =
+export type DefaultExpenseHead =
   | "rent"
   | "salary"
   | "driver"
@@ -267,6 +267,8 @@ export type ExpenseHead =
   | "electricity"
   | "office"
   | "other";
+
+export type ExpenseHead = DefaultExpenseHead | (string & {});
 
 export type Expense = {
   id: string;

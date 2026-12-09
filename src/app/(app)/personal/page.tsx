@@ -1,8 +1,9 @@
-import { Pin } from "lucide-react";
+import { ChevronRight, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBankAccounts, getChits, getNotes, getPolicies, getRentals, getToday } from "@/lib/data";
@@ -75,7 +76,15 @@ async function Overview() {
             ))}
           </ul>
         </SectionCard>
-        <SectionCard title="Pinned notes" className="lg:col-span-2" action={<Link href="/personal/notes" className="text-[15px] text-link hover:underline">All notes ›</Link>}>
+        <SectionCard
+          title="Pinned notes"
+          className="lg:col-span-2"
+          action={
+            <ButtonLink href="/personal/notes" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              All notes
+            </ButtonLink>
+          }
+        >
           <ul className="space-y-3">
             {notes
               .filter((n) => n.pinned)

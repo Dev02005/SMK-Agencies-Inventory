@@ -1,6 +1,7 @@
-import { CircleAlert, Truck } from "lucide-react";
+import { ChevronRight, CircleAlert, Truck } from "lucide-react";
 import Link from "next/link";
 import { SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatDate } from "@/lib/format";
 import { lorryLeft, lorryMissing } from "@/lib/lorries";
@@ -24,12 +25,9 @@ export function ActiveLorries({
     <SectionCard
       title="Lorries selling now"
       action={
-        <Link
-          href="/sales/lorries"
-          className="text-[15px] text-link hover:underline"
-        >
-          Lorry sales ›
-        </Link>
+        <ButtonLink href="/sales/lorries" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+          Lorry sales
+        </ButtonLink>
       }
       className={className}
     >
@@ -65,9 +63,9 @@ export function ActiveLorries({
                   </p>
                 )}
                 {missing.length > 0 && (
-                  <p className="mt-1 flex items-start gap-1.5 text-[13px] font-medium text-danger">
-                    <CircleAlert size={15} strokeWidth={2} className="mt-px shrink-0" aria-hidden />
-                    <span>Missing: {missing.join(", ")}</span>
+                  <p title={`Missing: ${missing.join(", ")}`} className="mt-1 flex items-center gap-1.5 text-[13px] font-medium text-danger">
+                    <CircleAlert size={15} strokeWidth={2} className="shrink-0" aria-hidden />
+                    <span>Missing</span>
                   </p>
                 )}
               </div>

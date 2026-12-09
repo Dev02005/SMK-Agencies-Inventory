@@ -1,10 +1,11 @@
+import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { OwnerOnly } from "@/components/auth/owner-only";
 import { LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
 import { LorryProgress } from "@/components/lorries/lorry-progress";
 import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getLorries, getProducts } from "@/lib/data";
 import { soldBills } from "@/lib/lorries";
@@ -37,11 +38,11 @@ async function Lorries() {
           <div className="mt-4">
             <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={soldBills(l)} />
           </div>
-          <p className="mt-2 text-[13px]">
-            <Link href={`/sales/lorries/${l.id}`} className="text-link hover:underline">
-              Update the sale ›
-            </Link>
-          </p>
+          <div className="mt-3">
+            <ButtonLink href={`/sales/lorries/${l.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              Update the sale
+            </ButtonLink>
+          </div>
         </SectionCard>
       ))}
     </div>

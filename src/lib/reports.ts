@@ -23,7 +23,7 @@ import {
 } from "@/lib/data";
 import { inDateFilter, type DateFilter, type DatePreset } from "@/lib/date-filter";
 import { formatDate } from "@/lib/format";
-import { billName, expenseHeadLabels, paymentModeLabels } from "@/lib/labels";
+import { billName, paymentModeLabels } from "@/lib/labels";
 import { toMT, unitLabel } from "@/lib/sales";
 
 /** Quick date choices a report offers (lib/date-filter); Pick a day and From – to are always there too. */
@@ -69,7 +69,7 @@ export const reports: ReportDef[] = [
         ...sales.filter((s) => s.status === "saved" && inRange(s.billDate)).map((s) => ({ date: s.billDate, type: "Sale", ref: `Bill ${s.billNo}`, detail: s.partyName, in: 0, out: 0, billed: s.total })),
         ...receipts.filter((r) => inRange(r.date)).map((r) => ({ date: r.date, type: "Receipt", ref: `Receipt ${r.receiptNo}`, detail: `${r.partyName} · ${paymentModeLabels[r.mode]}`, in: r.amount, out: 0, billed: 0 })),
         ...payments.filter((p) => inRange(p.date)).map((p) => ({ date: p.date, type: "Payment", ref: `Payment ${p.paymentNo}`, detail: `${p.partyName} · ${paymentModeLabels[p.mode]}`, in: 0, out: p.amount, billed: 0 })),
-        ...expenses.filter((e) => inRange(e.date)).map((e) => ({ date: e.date, type: "Expense", ref: `Expense ${e.expenseNo}`, detail: `${expenseHeadLabels[e.head]} · ${e.description}`, in: 0, out: e.amount, billed: 0 })),
+        ...expenses.filter((e) => inRange(e.date)).map((e) => ({ date: e.date, type: "Expense", ref: `Expense ${e.expenseNo}`, detail: `${e.headLabel} · ${e.description}`, in: 0, out: e.amount, billed: 0 })),
         ...purchases.filter((p) => inRange(p.invoiceDate)).map((p) => ({ date: p.invoiceDate, type: "Purchase", ref: `Purchase ${p.purchaseNo}`, detail: `${p.companyName} · ${p.invoiceNo}`, in: 0, out: 0, billed: p.total })),
       ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
       return {
@@ -271,7 +271,7 @@ export const reports: ReportDef[] = [
     async run(dates, grouping = "head") {
       const inRange = (date: string) => inDateFilter(date, dates);
       const expenses = (await getExpenses()).filter((e) => inRange(e.date));
-      const keyOf = (e: (typeof expenses)[number]) => (grouping === "tag" ? (e.tag?.label ?? "General") : expenseHeadLabels[e.head]);
+      const keyOf = (e: (typeof expenses)[number]) => (grouping === "tag" ? (e.tag?.label ?? "General") : e.headLabel);
       const rows = groupRows(expenses, keyOf)
         .map(([name, es]) => ({ name, count: es.length, cash: sumBy(es.filter((e) => e.paidFrom === "cash"), (e) => e.amount), bank: sumBy(es.filter((e) => e.paidFrom !== "cash"), (e) => e.amount), amount: sumBy(es, (e) => e.amount) }))
         .sort((a, b) => b.amount - a.amount);

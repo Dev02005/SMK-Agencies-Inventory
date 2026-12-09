@@ -18,7 +18,7 @@ const masters: Item[] = [
   { href: "/settings/products", title: "Products", description: "Brands, types and units", icon: Package, live: true, tone: "teal" },
   { href: "/settings/lists", title: "Lists", description: "Party types, destinations and rent drivers: add or delete", icon: MapPin, live: true, tone: "green" },
   { href: "/settings/users", title: "Users & roles", description: "Who can log in and what they see", icon: UserCog, live: true, tone: "blue", ownerOnly: true },
-  { href: "/settings", title: "Expense heads", description: "Rent, driver payments, salaries… · editable once the database is connected", icon: ReceiptText, live: false, tone: "grey" },
+  { href: "/settings/expense-heads", title: "Expense heads", description: "Rent, driver payments, salaries…: add, rename or remove", icon: ReceiptText, live: true, tone: "purple" },
   { href: "/settings/whatsapp", title: "WhatsApp Bot & Reminders", description: "Automated payment receipts, balance reminders & 2-way Telugu bot", icon: MessageSquare, live: true, tone: "green" },
   { href: "/settings/reminders", title: "Reminder messages", description: "WhatsApp and SMS message rules and schedules", icon: BellRing, live: true, tone: "teal" },
   { href: "/settings/backups", title: "Backups", description: "Back up the database or download an existing backup", icon: DatabaseBackup, live: true, tone: "blue", ownerOnly: true },

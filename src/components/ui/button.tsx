@@ -67,6 +67,7 @@ export function ButtonLink({
   variant = "primary",
   size = "md",
   icon: Icon,
+  trailingIcon: TrailingIcon,
   className,
   children,
   ...props
@@ -74,12 +75,14 @@ export function ButtonLink({
   variant?: ButtonVariant;
   size?: ButtonSize;
   icon?: LucideIcon;
+  trailingIcon?: LucideIcon;
 }) {
   const iconSize = size === "sm" ? 14 : size === "lg" ? 18 : 16;
   return (
     <Link className={buttonClass(variant, size, className)} {...props}>
       {Icon && <Icon size={iconSize} strokeWidth={2} aria-hidden />}
       {children}
+      {TrailingIcon && <TrailingIcon size={iconSize} strokeWidth={2} aria-hidden />}
     </Link>
   );
 }

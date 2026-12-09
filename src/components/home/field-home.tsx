@@ -1,4 +1,4 @@
-import { ClipboardList, FileText, Route, Wallet } from "lucide-react";
+import { ChevronRight, ClipboardList, FileText, Route, Wallet } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { TargetBar } from "@/components/people/target-bar";
@@ -118,9 +118,9 @@ async function FieldDay({ profileId }: { profileId: string }) {
       <SectionCard
         title="My open orders"
         action={
-          <Link href="/orders" className="text-[15px] text-link hover:underline">
-            All ›
-          </Link>
+          <ButtonLink href="/orders" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+            All orders
+          </ButtonLink>
         }
       >
         {d.orders.length === 0 ? (

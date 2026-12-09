@@ -1,5 +1,5 @@
 import type { ChipTone } from "@/components/ui/chip";
-import type { ExpenseHead, OrderStatus, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
+import type { DefaultExpenseHead, OrderStatus, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
 import type { TransportMode } from "@/lib/sales";
 
 export const roleLabels: Record<Role, string> = {
@@ -35,8 +35,8 @@ export const saleStatus: Record<SaleStatus, { label: string; tone: ChipTone }> =
   cancelled: { label: "Cancelled", tone: "danger" },
 };
 
-/** Fixed expense heads from the client's list (rents, driver amounts, salaries…). */
-export const expenseHeadLabels: Record<ExpenseHead, string> = {
+/** Built-in expense heads (customizable in Settings › Expense heads). */
+export const expenseHeadLabels: Record<DefaultExpenseHead, string> & Record<string, string> = {
   rent: "Rent",
   salary: "Salary",
   driver: "Driver payment",
@@ -47,6 +47,9 @@ export const expenseHeadLabels: Record<ExpenseHead, string> = {
   office: "Office",
   other: "Other",
 };
+
+export const expenseHeadLabel = (head: string, labels: Record<string, string> = expenseHeadLabels): string =>
+  labels[head] ?? expenseHeadLabels[head] ?? head;
 
 export const orderStatus: Record<OrderStatus, { label: string; tone: ChipTone }> = {
   new: { label: "New", tone: "accent" },

@@ -1,11 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { ExternalLink, MapPin, Phone, Plus, ReceiptText, ShieldAlert, X } from "lucide-react";
 import { useId, useState } from "react";
 import { LorryProgress } from "@/components/lorries/lorry-progress";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
@@ -309,13 +308,15 @@ export function SoldInBills({
                           {partyKindLabel(party.kind)}
                         </Chip>
                       </div>
-                      <Link
+                      <ButtonLink
                         href={`/parties/${party.id}`}
                         target="_blank"
-                        className="inline-flex items-center gap-1 text-[12px] font-medium text-link hover:underline"
+                        variant="secondary"
+                        size="sm"
+                        trailingIcon={ExternalLink}
                       >
-                        Customer ledger <ExternalLink size={12} />
-                      </Link>
+                        Customer ledger
+                      </ButtonLink>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-secondary">

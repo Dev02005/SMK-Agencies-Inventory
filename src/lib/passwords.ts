@@ -36,6 +36,28 @@ export function checkPassword(person: Pick<Profile, "id">, code: string): boolea
   return code === DEFAULT_CODE;
 }
 
+/** User IDs that have set their own custom 6-digit login code instead of 000000. */
+export function customCodeUserIds(): string[] {
+  return Object.keys(savedHashes());
+}
+
+/** Removes a staff member's custom code hash so their code resets to 000000. */
+export async function resetEmployeeCode(userId: string): Promise<boolean> {
+  let existed = false;
+  await saving(() => {
+    const current = savedHashes();
+    if (!(userId in current)) return;
+    existed = true;
+    const next = { ...current };
+    delete next[userId];
+    writeRecord(FILE, {
+      about: "6-digit sign-in codes people set for themselves, as salted hashes (never the codes). Delete a line to put that person back on 000000.",
+      passwords: next,
+    });
+  });
+  return existed;
+}
+
 export async function setPassword(userId: string, password: string) {
   const hashed = hashSecret(password);
   await saving(() =>

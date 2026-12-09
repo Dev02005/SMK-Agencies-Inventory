@@ -1,14 +1,16 @@
 "use client";
 
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, ShieldCheck, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/login/actions";
+import { sysAdminSignOut } from "@/app/sysadmin/actions";
 import { Avatar } from "@/components/ui/avatar";
 import type { Profile, Role } from "@/lib/data/types";
 import { forgetSignedIn, roleLabels } from "@/lib/roles";
 
 export function ProfileMenu({ user, role }: { user: Profile; role: Role }) {
+  const isSysAdmin = user.id === "u-sysadmin";
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -46,26 +48,38 @@ export function ProfileMenu({ user, role }: { user: Profile; role: Role }) {
             <Avatar person={user} className="size-11 bg-accent-soft text-[15px] text-accent" />
             <div className="min-w-0">
               <p className="truncate text-[15px] font-semibold text-ink">{user.fullName}</p>
-              <p className="text-[13px] text-ink-secondary">{roleLabels[role]}</p>
+              <p className="text-[13px] text-ink-secondary">{isSysAdmin ? "System Admin" : roleLabels[role]}</p>
             </div>
           </div>
           <div className="mt-1 border-t border-hairline pt-1">
-            <Link
-              href="/settings/account"
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex items-center gap-2 rounded-xl px-3 py-2 text-[15px] text-ink-secondary hover:bg-card-subtle"
-            >
-              <UserRound size={16} strokeWidth={1.75} aria-hidden />
-              Edit profile &amp; account
-            </Link>
+            {isSysAdmin ? (
+              <Link
+                href="/sysadmin"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-medium text-accent hover:bg-card-subtle"
+              >
+                <ShieldCheck size={16} strokeWidth={1.75} aria-hidden />
+                Sys Admin console
+              </Link>
+            ) : (
+              <Link
+                href="/settings/account"
+                role="menuitem"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[15px] text-ink-secondary hover:bg-card-subtle"
+              >
+                <UserRound size={16} strokeWidth={1.75} aria-hidden />
+                Edit profile &amp; account
+              </Link>
+            )}
             <button
               type="button"
               role="menuitem"
               onClick={() => {
                 setOpen(false);
                 forgetSignedIn();
-                void signOut();
+                void (isSysAdmin ? sysAdminSignOut() : signOut());
               }}
               className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-[15px] text-ink-secondary hover:bg-card-subtle"
             >

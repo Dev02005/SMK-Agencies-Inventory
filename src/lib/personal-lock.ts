@@ -5,6 +5,7 @@ import { connection } from "next/server";
 import { readRecord, saving, syncRecords, writeRecord } from "@/lib/data/store";
 import { keyFor } from "@/lib/keys";
 import { hashMatches, hashSecret } from "@/lib/passwords";
+import { readSysAdminSession, SYSADMIN_COOKIE } from "@/lib/sysadmin-session";
 
 /**
  * The Personal PIN is checked here on the server, never in the browser. The owner chooses it the first time they
@@ -67,10 +68,12 @@ export function unlockCookie() {
 }
 
 export async function isPersonalUnlocked() {
-  const token = (await cookies()).get(PERSONAL_COOKIE)?.value;
-  if (!token) return false;
+  const store = await cookies();
   // The expiry check reads the clock, which must happen per request, never while prerendering.
   await connection();
+  if (readSysAdminSession(store.get(SYSADMIN_COOKIE)?.value)) return true;
+  const token = store.get(PERSONAL_COOKIE)?.value;
+  if (!token) return false;
   const [until, mac] = token.split(".");
   return Boolean(until && mac) && same(mac, sign(until)) && Number(until) > Date.now();
 }

@@ -1,7 +1,8 @@
+import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
@@ -87,13 +88,13 @@ async function Drivers() {
                   { label: "Trips in all", value: d.trips.length },
                 ]}
               />
-              <div className="mt-3 flex gap-4 text-[15px]">
-                <Link href={`/money/cash/${d.id}`} className="text-link hover:underline">
-                  Cash book ›
-                </Link>
-                <Link href={`/people/${d.id}`} className="text-link hover:underline">
-                  Profile ›
-                </Link>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <ButtonLink href={`/money/cash/${d.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                  Cash book
+                </ButtonLink>
+                <ButtonLink href={`/people/${d.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                  Profile
+                </ButtonLink>
               </div>
             </SectionCard>
             <div className="lg:col-span-2">
@@ -126,10 +127,15 @@ async function Drivers() {
             title={`${r.vehicle.number} · ${r.name}`}
             action={
               r.partyId ? (
-                <Link href={`/parties/${r.partyId}`} className="text-right text-[15px] tabular-nums text-ink hover:underline">
-                  {formatBalance(r.balance)}
-                  <span className="block text-[12px] text-ink-secondary">{r.balance < 0 ? "we owe" : "settled"} · account ›</span>
-                </Link>
+                <div className="flex items-center gap-3 text-right">
+                  <div className="text-[14px] font-medium tabular-nums text-ink">
+                    {formatBalance(r.balance)}
+                    <span className="block text-[11.5px] font-normal text-ink-secondary">{r.balance < 0 ? "we owe" : "settled"}</span>
+                  </div>
+                  <ButtonLink href={`/parties/${r.partyId}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                    Account
+                  </ButtonLink>
+                </div>
               ) : undefined
             }
           >

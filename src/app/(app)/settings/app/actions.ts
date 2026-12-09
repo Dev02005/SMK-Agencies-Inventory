@@ -11,7 +11,6 @@ import {
   type PublicCardCopy,
   type StaffAccessRole,
 } from "@/lib/app-name-defaults";
-import { resetCustomerPin } from "@/lib/customer-pins";
 import { getCurrentUser } from "@/lib/data";
 import { APP_NAME_TAG, writeAppNameFile } from "@/lib/data/app-name";
 import { saving } from "@/lib/data/store";
@@ -99,23 +98,5 @@ export async function saveAppName(input: AppNameSaved): Promise<AppNameResult> {
   revalidatePath("/portal/login");
   revalidatePath("/portal");
   revalidatePath("/settings/app");
-  return { ok: true };
-}
-
-/** Resets a customer's portal PIN back to their 10-digit mobile number. */
-export async function resetCustomerPinAction(partyId: string): Promise<AppNameResult> {
-  const user = await getCurrentUser();
-  if (user.role !== "owner" && user.role !== "office") {
-    return { ok: false, problem: "Only the owner and the office can reset a customer PIN." };
-  }
-  if (!partyId || typeof partyId !== "string") {
-    return { ok: false, problem: "Choose a customer first." };
-  }
-  const changed = await resetCustomerPin(partyId);
-  if (!changed) {
-    return { ok: false, problem: "That customer is already using their mobile number as their PIN." };
-  }
-  revalidatePath("/settings/app");
-  revalidatePath("/portal");
   return { ok: true };
 }

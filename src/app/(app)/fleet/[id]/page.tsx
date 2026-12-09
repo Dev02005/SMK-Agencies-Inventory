@@ -1,16 +1,17 @@
+import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { categoryLabel, DueChip, GpsChip } from "@/components/fleet/fleet-bits";
 import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { getProfiles, getVehicle, getVehicles } from "@/lib/data";
 import { VehicleEditor } from "./vehicle-editor";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
-import { expenseHeadLabels } from "@/lib/labels";
+import { expenseHeadLabel } from "@/lib/labels";
 import { OwnerPage } from "@/components/auth/owner-only";
 
 export const metadata: Metadata = { title: "Vehicle" };
@@ -94,9 +95,9 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
             ]}
           />
           {v.gps && (
-            <Link href="/fleet/map" className="mt-2 inline-block text-[15px] text-link hover:underline">
-              Show on map ›
-            </Link>
+            <ButtonLink href="/fleet/map" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
+              Show on map
+            </ButtonLink>
           )}
         </SectionCard>
         <SectionCard title="Running cost this month">
@@ -128,10 +129,10 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
               <DataTable
                 rows={[...v.expenses].reverse().slice(0, 15)}
                 rowKey={(e) => e.id}
-                mobile={(e) => ({ title: e.description, subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabels[e.head]}`, value: formatINR(e.amount) })}
+                mobile={(e) => ({ title: e.description, subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabel(e.head)}`, value: formatINR(e.amount) })}
                 columns={[
                   { key: "date", header: "Date", cell: (e) => formatDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
-                  { key: "head", header: "Head", cell: (e) => expenseHeadLabels[e.head] },
+                  { key: "head", header: "Head", cell: (e) => expenseHeadLabel(e.head) },
                   { key: "what", header: "Description", cell: (e) => e.description, className: "text-ink-secondary" },
                   { key: "amount", header: "Amount", align: "right", cell: (e) => formatINR(e.amount) },
                 ]}

@@ -1,10 +1,9 @@
 "use client";
 
 import { Plus, Settings2 } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
 import { Segmented } from "@/components/ui/segmented";
@@ -148,10 +147,9 @@ export function PartyForm({
             <div className="flex items-center justify-between gap-3">
               <p className="text-[14px] font-medium text-ink">Party type</p>
               {canAddTypes && (
-                <Link href="/settings/lists" className="inline-flex items-center gap-1 text-[13px] font-medium text-link hover:underline">
-                  <Settings2 size={14} aria-hidden />
+                <ButtonLink href="/settings/lists" variant="secondary" size="sm" icon={Settings2}>
                   Manage types
-                </Link>
+                </ButtonLink>
               )}
             </div>
             <FilterChips

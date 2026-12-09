@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getExpenses, getToday } from "@/lib/data";
+import { getExpenseHeads, getExpenses, getToday } from "@/lib/data";
 import { ExpensesList } from "./expenses-list";
 
 export const metadata: Metadata = { title: "Expenses" };
@@ -28,5 +28,6 @@ export default function ExpensesPage() {
 }
 
 async function ExpensesData() {
-  return <ExpensesList expenses={await getExpenses()} month={(await getToday()).slice(0, 7)} />;
+  const [expenses, heads, today] = await Promise.all([getExpenses(), getExpenseHeads(), getToday()]);
+  return <ExpensesList expenses={expenses} heads={heads} month={today.slice(0, 7)} />;
 }

@@ -8,11 +8,11 @@ import { forgetSignedIn, rememberSignedIn, signedInNow } from "@/lib/roles";
  * Signs an open app out at 12 AM India time (`until`, from the session). A timer covers an app left open;
  * the checks on focus and on coming back to the tab cover a phone or laptop that slept through midnight.
  */
-export function MidnightSignOut({ until }: { until: number }) {
+export function MidnightSignOut({ until, loginPath = "/login" }: { until: number; loginPath?: string }) {
   useEffect(() => {
     const leave = () => {
       forgetSignedIn();
-      window.location.replace("/login?reason=midnight");
+      window.location.replace(`${loginPath}?reason=midnight`);
     };
     const check = () => {
       if (Date.now() >= until) leave();
@@ -29,7 +29,7 @@ export function MidnightSignOut({ until }: { until: number }) {
       window.removeEventListener("focus", check);
       window.removeEventListener("pageshow", check);
     };
-  }, [until]);
+  }, [until, loginPath]);
   return null;
 }
 
