@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -2130,6 +2130,30 @@ export async function updateStaffDetails(
     saveLocalStaffFields(id, { mobile: change.mobile, designation: change.designation });
     rebuildPeopleAndFleet();
     return { ok: true as const };
+  });
+}
+
+/** Settings › Users & roles: adds a new staff member or admin (owner only). */
+export async function addUser(input: {
+  name: string;
+  role: Role;
+  designation: string;
+  mobile: string;
+  email?: string;
+}): Promise<{ ok: true; user: Profile } | { ok: false; problem: string }> {
+  if ((await getCurrentUser()).role !== "owner") return { ok: false, problem: "Only the owner can add users." };
+  const profiles = await getProfiles();
+  if (profiles.some((p) => p.mobile === input.mobile)) {
+    return { ok: false, problem: "Someone else already signs in with that mobile number." };
+  }
+  const email = input.email?.trim().toLowerCase();
+  if (email && profiles.some((p) => p.email?.toLowerCase() === email)) {
+    return { ok: false, problem: "Someone else already uses that email address." };
+  }
+  return saving(() => {
+    const user = addLocalUser(input);
+    rebuildPeopleAndFleet();
+    return { ok: true as const, user };
   });
 }
 

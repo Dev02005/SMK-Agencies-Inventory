@@ -113,18 +113,18 @@ export function SalesList({
     setDateOrder("newest");
     if (dates.kind !== salesPresets[0]) dateControl.go({ preset: salesPresets[0] });
   }
-  // One table per godown, A to Z (Z to A when sorted so), bills without a godown last; each opens and closes.
+  // One table per godown, A to Z (Z to A when sorted so), bills without a godown last; collapsed until tapped open.
   const groups = [...new Set(rows.map(godownOf))]
     .sort((a, b) => Number(a === "Godown not set") - Number(b === "Godown not set") || (godownSort === "desc" ? -1 : 1) * a.localeCompare(b))
     .map((name) => ({ name, rows: rows.filter((s) => godownOf(s) === name) }));
-  const [closed, setClosed] = useState<string[]>([]);
+  const [opened, setOpened] = useState<string[]>([]);
   // Each godown's tonnes out on one day: the day picked in the dates filter, or today. Every bill that isn't cancelled.
   const outDay = dates.from && dates.from === dates.to ? dates.from : dateControl.today;
   const tonnesOut = (name: string) => {
     const q = sumQuantities(sales.filter((s) => godownOf(s) === name && s.status !== "cancelled" && s.billDate.slice(0, 10) === outDay).flatMap((s) => s.lines), products);
     return Math.round((q.cementMT + q.steelMT) * 100) / 100;
   };
-  const toggle = (name: string) => setClosed((all) => (all.includes(name) ? all.filter((n) => n !== name) : [...all, name]));
+  const toggle = (name: string) => setOpened((all) => (all.includes(name) ? all.filter((n) => n !== name) : [...all, name]));
 
   const saved = rows.filter((s) => s.status === "saved");
   const qty = sumQuantities(saved.flatMap((s) => s.lines), products);
@@ -172,14 +172,14 @@ export function SalesList({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatCard label="Sales" value={formatINR(saved.reduce((s, x) => s + x.total, 0))} hint={`${saved.length} bills`} />
+        <StatCard label="Sales" value={formatINR(saved.reduce((s, x) => s + x.total, 0))} hint={`${saved.length} ${saved.length === 1 ? "bill" : "bills"}`} />
         <StatCard label="Cement" value={`${formatNumber(qty.bags)} bags`} hint={`${formatNumber(qty.cementMT)} MT`} />
         <StatCard label="Steel" value={`${formatNumber(qty.steelMT)} MT`} hint={`${formatNumber(qty.kg)} kg`} />
         <StatCard
           label="Waiting approval"
           value={inPeriod.filter((s) => s.status === "pending_approval").length}
           tone="warning"
-          hint="bills"
+          hint={inPeriod.filter((s) => s.status === "pending_approval").length === 1 ? "bill" : "bills"}
         />
       </div>
 
@@ -237,7 +237,7 @@ export function SalesList({
 
       {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No bills for these dates.</div>}
       {groups.map((g) => {
-        const open = !closed.includes(g.name);
+        const open = opened.includes(g.name);
         const waitingHere = g.rows.filter((s) => s.status === "pending_approval").length;
         const billed = g.rows.filter((s) => s.status === "saved");
         return (

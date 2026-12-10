@@ -7,6 +7,7 @@ import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDesignations, getProfiles } from "@/lib/data";
 import { roleLabels as roleNames } from "@/lib/labels";
+import { AddUserButton } from "./add-user-button";
 
 export const metadata: Metadata = { title: "Users & roles" };
 
@@ -26,7 +27,12 @@ async function UserSettings() {
         back={<BackLink href="/settings">Settings</BackLink>}
         title="Users & roles"
         subtitle="Each person signs in with their mobile number or email; their first password is their mobile number"
-        actions={<ExportMenu title={"Users and roles"} />}
+        actions={
+          <div className="flex items-center gap-2">
+            <ExportMenu title={"Users and roles"} />
+            <AddUserButton />
+          </div>
+        }
       />
       <DataTable
         rows={profiles}

@@ -51,7 +51,7 @@ function isPerson(p: unknown): p is LocalPerson {
 type OwnerEntry = { name?: unknown; designation?: unknown; mobile?: unknown; email?: unknown };
 
 /** More people who sign in as the owner does and see everything (staff.json's "admins"); they are not employees. */
-type LocalAdmin = { name: string; mobile: string; designation?: string; email?: string };
+type LocalAdmin = { name: string; mobile: string; designation?: string; email?: string; replaces?: string };
 
 function isAdmin(a: unknown): a is LocalAdmin {
   const x = a as Partial<LocalAdmin> | null;
@@ -67,7 +67,7 @@ let ownerEntry: OwnerEntry | undefined;
 export let ownerDesignation: string | undefined;
 
 const personId = (p: LocalPerson) => p.replaces ?? `u-staff-${slug(p.name)}`;
-const adminId = (a: LocalAdmin) => `u-admin-${slug(a.name)}`;
+const adminId = (a: LocalAdmin) => a.replaces ?? `u-admin-${slug(a.name)}`;
 
 function initialsOf(name: string) {
   const words = name.trim().split(/\s+/);
@@ -1000,6 +1000,47 @@ export function saveLocalStaffFields(id: string, change: { mobile?: string; desi
   writeRecord("staff.json", { ...file, staff: next });
   staff = next.filter(isPerson);
   return true;
+}
+
+/** Appends a new employee or admin to staff.json; call only inside saving(). */
+export function addLocalUser(input: { name: string; role: Role; designation: string; mobile: string; email?: string }): Profile {
+  const file = (readRecord("staff.json") as Record<string, unknown> | undefined) ?? {};
+  const existingAdmins = Array.isArray(file.admins) ? file.admins.filter(isAdmin) : [];
+  const existingStaff = Array.isArray(file.staff) ? file.staff.filter(isPerson) : [];
+  const usedIds = new Set<string>(["u-owner", ...existingAdmins.map(adminId), ...existingStaff.map(personId)]);
+  const name = input.name.trim();
+  const baseSlug = slug(name) || "user";
+
+  if (input.role === "owner") {
+    const candidate = `u-admin-${baseSlug}`;
+    const id = usedIds.has(candidate) ? `${candidate}-${Date.now().toString(36)}` : candidate;
+    const entry: LocalAdmin = {
+      name,
+      mobile: input.mobile,
+      designation: input.designation.trim() || "Admin",
+      ...(input.email ? { email: input.email.trim() } : {}),
+      ...(id !== candidate ? { replaces: id } : {}),
+    };
+    const nextAdmins = [...existingAdmins, entry];
+    writeRecord("staff.json", { ...file, admins: nextAdmins, staff: existingStaff });
+    admins = nextAdmins;
+    return withEdits({ id, fullName: name, initials: initialsOf(name), mobile: mobileOf(input.mobile), email: entry.email, role: "owner", active: true, original: true });
+  }
+
+  const candidate = `u-staff-${baseSlug}`;
+  const id = usedIds.has(candidate) ? `${candidate}-${Date.now().toString(36)}` : candidate;
+  const entry: LocalPerson = {
+    name,
+    designation: input.designation.trim(),
+    role: input.role,
+    mobile: input.mobile,
+    ...(input.email ? { email: input.email.trim() } : {}),
+    ...(id !== candidate ? { replaces: id } : {}),
+  };
+  const nextStaff = [...existingStaff, entry];
+  writeRecord("staff.json", { ...file, admins: existingAdmins, staff: nextStaff });
+  staff = nextStaff;
+  return withEdits({ id, fullName: name, initials: initialsOf(name), mobile: mobileOf(input.mobile), email: entry.email, role: input.role, active: true, original: true });
 }
 
 /**

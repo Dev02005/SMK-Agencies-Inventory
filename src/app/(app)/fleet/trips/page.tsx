@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Trips" };
 function TripsPageContent({ searchParams }: PageProps<"/fleet/trips">) {
   return (
     <>
-      <PageHeader title="Trips" subtitle="Our lorry's delivery runs: stops, km, freight charged and diesel spent" />
+      <PageHeader title="Trips" subtitle="Our lorry's delivery runs: stops, km and freight charged" />
       <Suspense fallback={<ListSkeleton />}>
         <TripList searchParams={searchParams} />
       </Suspense>
@@ -32,19 +32,17 @@ async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trip
   const done = trips.filter((t) => t.status === "completed");
   const km = done.reduce((s, t) => s + (t.km ?? 0), 0);
   const freight = trips.reduce((s, t) => s + t.freightCharged, 0);
-  const fuel = trips.reduce((s, t) => s + t.fuel, 0);
 
   return (
     <div className="space-y-4">
       <StatRow>
         <StatCard label="Trips" value={trips.length} hint={`${formatNumber(km)} km`} />
         <StatCard label="Freight charged" value={formatINR(freight)} tone="good" />
-        <StatCard label="Diesel on trip days" value={formatINR(fuel)} hint={freight ? `${Math.round((fuel / freight) * 100)}% of freight` : undefined} />
       </StatRow>
       <DataTools title="Trips" />
       {trips.length === 0 && <p className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No trips for these dates.</p>}
       <ExportTable
-        columns={["Date", "Vehicle", "Driver", "Stops", "Km", "Freight", "Diesel", "Status"]}
+        columns={["Date", "Vehicle", "Driver", "Stops", "Km", "Freight", "Status"]}
         rows={trips.map((t) => [
           formatDate(t.date),
           t.vehicleLabel,
@@ -52,7 +50,6 @@ async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trip
           t.stops.map((s) => `${s.partyName} (${s.destination})`).join(", "),
           t.km !== undefined ? formatNumber(t.km) : "",
           formatINR(t.freightCharged),
-          formatINR(t.fuel),
           t.status === "on_the_way" ? "On the way" : "Completed",
         ])}
       />
@@ -81,7 +78,7 @@ async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trip
             ))}
           </ol>
           <p className="mt-3 border-t border-hairline pt-3 text-[13px] text-ink-secondary">
-            Freight {formatINR(t.freightCharged)} · diesel {formatINR(t.fuel)}
+            Freight {formatINR(t.freightCharged)}
           </p>
         </section>
       ))}

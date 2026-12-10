@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 type Position = { top?: number; bottom?: number; left: number; width: number; maxHeight: number };
@@ -12,6 +12,7 @@ type Position = { top?: number; bottom?: number; left: number; width: number; ma
  * page from scrolling behind the sheet. Each picker handles its own focus and keys.
  */
 export function usePopover<T extends HTMLElement = HTMLButtonElement>({ width = 240, height = 340 }: { width?: number; height?: number } = {}) {
+  const id = useId();
   const triggerRef = useRef<T>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -51,7 +52,15 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>({ width = 
     if (!open) return;
     function onPointer(event: PointerEvent) {
       const target = event.target as Node;
-      if (!popupRef.current?.contains(target) && !triggerRef.current?.contains(target)) close(false);
+      if (popupRef.current?.contains(target) || triggerRef.current?.contains(target)) return;
+      // A picker opened from inside this one (a calendar in the Filter & sort panel) is its own portal: a tap on it,
+      // or on its dim background, must not close this panel. Any other open picker can only be such a nested one.
+      if (target instanceof Element) {
+        if (target.closest("[data-popover-panel]")) return;
+        const backdrop = target.closest("[data-popover-backdrop]");
+        if (backdrop && backdrop.getAttribute("data-popover-backdrop") !== id) return;
+      }
+      close(false);
     }
     window.addEventListener("pointerdown", onPointer);
     if (!sheet) {
@@ -67,23 +76,24 @@ export function usePopover<T extends HTMLElement = HTMLButtonElement>({ width = 
       window.removeEventListener("resize", place);
       body.overflow = overflow;
     };
-  }, [open, sheet, place, close]);
+  }, [open, sheet, place, close, id]);
 
-  return { triggerRef, popupRef, open, sheet, pos, root, show, close };
+  return { id, triggerRef, popupRef, open, sheet, pos, root, show, close };
 }
 
 export type PopoverState = ReturnType<typeof usePopover>;
 
 /** The open picker: a titled bottom sheet on phones, a floating panel elsewhere. */
 export function PopoverPanel({ popover, title, children }: { popover: PopoverState; title: string; children: ReactNode }) {
-  const { open, root, sheet, pos, popupRef, close } = popover;
+  const { id, open, root, sheet, pos, popupRef, close } = popover;
   if (!open || !root) return null;
   return createPortal(
     sheet ? (
       <div className="fixed inset-0 z-50 flex items-end">
-        <div className="absolute inset-0 bg-black/25" aria-hidden />
+        <div data-popover-backdrop={id} className="absolute inset-0 bg-black/25" aria-hidden />
         <div
           ref={popupRef}
+          data-popover-panel
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -102,6 +112,7 @@ export function PopoverPanel({ popover, title, children }: { popover: PopoverSta
       pos && (
         <div
           ref={popupRef}
+          data-popover-panel
           className="animate-pop-in fixed z-50 flex flex-col overflow-hidden rounded-2xl border border-hairline bg-card shadow-raised"
           style={{ top: pos.top, bottom: pos.bottom, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
         >
