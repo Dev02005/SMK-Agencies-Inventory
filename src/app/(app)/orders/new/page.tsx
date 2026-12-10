@@ -26,7 +26,9 @@ async function FormForToday() {
   const [parties, products, godowns] = await Promise.all([getParties(), getProducts(), getMyGodowns()]);
   return (
     <OrderForm
-      parties={parties.filter((p) => isBuyer(p.kind)).map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind }))}
+      parties={parties
+        .filter((p) => p.kind === "cash" || isBuyer(p.kind))
+        .map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind, creditLimit: p.creditLimit, outstanding: Math.max(p.balance, 0), mobile: p.mobile }))}
       products={products.filter((p) => p.active)}
       godowns={godowns.map((g) => ({ id: g.id, name: g.name, own: g.own, productIds: g.productIds, linkAllProducts: g.linkAllProducts }))}
       today={todayISO()}

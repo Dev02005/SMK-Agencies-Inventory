@@ -54,18 +54,20 @@ export function DataTable<T>({
           const m = mobile(row);
           const href = rowHref?.(row);
           const content = (
-            <div className="flex items-center gap-3 px-4 py-3">
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] text-ink">{m.title}</div>
-                {m.subtitle && <div className="truncate text-[13px] text-ink-secondary">{m.subtitle}</div>}
+            // Name and amount on top with the whole width; details under them, and the tags and buttons beside
+            // the details when they fit, else on a line of their own, so nothing squeezes the name.
+            <div className="px-4 py-3">
+              <div className="flex items-start gap-3">
+                <div className="min-w-0 flex-1 text-[15px] leading-snug text-ink [overflow-wrap:anywhere]">{m.title}</div>
+                {m.value && <div className="shrink-0 pt-px text-right text-[15px] font-medium tabular-nums text-ink">{m.value}</div>}
+                {href && <ChevronRight size={18} strokeWidth={1.75} className="mt-0.5 shrink-0 text-ink-tertiary" aria-hidden />}
               </div>
-              {(m.value || m.meta) && (
-                <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-                  {m.value && <div className="text-[15px] font-medium tabular-nums text-ink">{m.value}</div>}
-                  {m.meta}
+              {(m.subtitle || m.meta) && (
+                <div className="mt-0.5 flex flex-wrap items-end gap-x-3 gap-y-2">
+                  {m.subtitle && <div className="line-clamp-2 min-w-[58%] flex-1 text-[13px] leading-snug text-ink-secondary">{m.subtitle}</div>}
+                  {m.meta && <div className="-mb-1 ml-auto flex max-w-full shrink-0 items-center justify-end gap-2 [&>*]:flex-wrap">{m.meta}</div>}
                 </div>
               )}
-              {href && <ChevronRight size={18} strokeWidth={1.75} className="shrink-0 text-ink-tertiary" aria-hidden />}
             </div>
           );
           return (
@@ -83,7 +85,8 @@ export function DataTable<T>({
       </ul>
 
       {/* Rows without links leave nothing to tab to, so the wrapper itself takes focus for sideways scrolling. */}
-      <div className="surface hidden overflow-x-auto md:block" tabIndex={rowHref ? undefined : 0}>
+      {/* relative: the header's screen-reader labels are placed inside this box, so they can't widen the page. */}
+      <div className="surface relative hidden overflow-x-auto md:block" tabIndex={rowHref ? undefined : 0}>
         <table className={cn("w-full text-[15px]", fixedLayout && "min-w-[960px] table-fixed")}>
           <thead>
             <tr className="border-b border-hairline bg-[#f2f7fd]">

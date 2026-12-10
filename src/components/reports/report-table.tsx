@@ -69,7 +69,7 @@ export function ReportTable({ result }: { result: ReportResult }) {
         role="region"
         aria-label="Report table"
         tabIndex={0}
-        className="surface hidden overflow-x-auto md:block print:block print:overflow-visible print:rounded-none print:border-0 print:shadow-none"
+        className="surface relative hidden overflow-x-auto md:block print:block print:overflow-visible print:rounded-none print:border-0 print:shadow-none"
       >
         <table className="w-full text-[14px] print:text-[11px]">
           <thead>

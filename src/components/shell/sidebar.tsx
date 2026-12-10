@@ -14,13 +14,19 @@ export function Sidebar({
   role,
   firmName,
   collapsed = false,
+  overlay = false,
   onToggleCollapse,
+  onNavigate,
 }: {
   pathname: string;
   role: Role;
   firmName: string;
   collapsed?: boolean;
+  /** Tablet: the full sidebar is open over the page. */
+  overlay?: boolean;
   onToggleCollapse?: () => void;
+  /** Called when a page link is tapped (closes the tablet overlay). */
+  onNavigate?: () => void;
 }) {
   const groups = sidebarGroups
     .map((group) => ({ ...group, items: group.items.filter((s) => s.roles.includes(role)) }))
@@ -59,8 +65,9 @@ export function Sidebar({
     <aside
       aria-label="Sidebar"
       className={cn(
-        "fixed inset-y-0 left-[env(safe-area-inset-left)] z-20 hidden print:!hidden flex-col overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent] border-r border-hairline bg-sidebar py-4 transition-[width,padding] duration-200 ease-[var(--ease-out)] md:flex",
+        "fixed inset-y-0 left-[env(safe-area-inset-left)] hidden print:!hidden flex-col overflow-y-auto [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent] border-r border-hairline bg-sidebar py-4 transition-[width,padding] duration-200 ease-[var(--ease-out)] md:flex",
         collapsed ? "w-[72px] px-2.5" : "w-64 px-3",
+        overlay ? "z-40 shadow-[0_12px_40px_rgba(15,23,42,0.18)]" : "z-20",
       )}
     >
       {/* Brand: the SKA logo (no tile behind it) and the firm's name, with the collapse button */}
@@ -68,6 +75,7 @@ export function Sidebar({
         <Link
           href="/"
           aria-label={`${firmName}, home`}
+          onClick={onNavigate}
           className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed && "justify-center p-1")}
         >
           <Image src="/logo.png" alt="SKA" width={110} height={46} unoptimized className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
@@ -83,8 +91,9 @@ export function Sidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={overlay ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            title={overlay ? "Close menu" : collapsed ? "Expand sidebar" : "Collapse sidebar"}
             className={cn(
               "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-ink-secondary transition-colors hover:bg-black/[0.05] hover:text-ink",
               collapsed && "mt-1",
@@ -135,6 +144,7 @@ export function Sidebar({
                         href={section.href}
                         title={section.title}
                         aria-current={isActive ? "page" : undefined}
+                        onClick={onNavigate}
                         className={cn(
                           "relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] transition-colors duration-150",
                           collapsed && "justify-center px-0",

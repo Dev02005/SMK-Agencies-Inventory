@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Suspense, use, useEffect, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
 import type { Profile, Role } from "@/lib/data/types";
 import type { Notice } from "@/lib/notices";
@@ -13,9 +13,17 @@ import { Sidebar } from "./sidebar";
 import { TabBar } from "./tab-bar";
 import { TopBar } from "./top-bar";
 
+const WIDE = "(min-width: 1024px)";
+const watchWide = (onChange: () => void) => {
+  const mq = window.matchMedia(WIDE);
+  mq.addEventListener("change", onChange);
+  return () => mq.removeEventListener("change", onChange);
+};
+
 /**
  * Phone (< 768px): frosted top bar + bottom tab bar.
- * Tablet (768–1023px): icon-only sidebar. Desktop (≥ 1024px): full or collapsible sidebar.
+ * Tablet (768–1023px): icon-only sidebar; its button opens the full one over the page (tap outside, Escape or
+ * opening a page closes it). Desktop (≥ 1024px): full or collapsible sidebar that pushes the page.
  */
 export function AppShell({
   people,
@@ -33,6 +41,18 @@ export function AppShell({
   const [role] = useViewAs();
   const signedIn = useSignedIn();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Before hydration assume a computer; a tablet corrects itself on the first client render.
+  const wide = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
+  const [overlayOpen, setOverlayOpen] = useState(false);
+  const overlay = !wide && overlayOpen;
+  const collapsed = wide ? sidebarCollapsed : !overlayOpen;
+
+  useEffect(() => {
+    if (!overlay) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOverlayOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlay]);
 
   useEffect(() => {
     try {
@@ -46,6 +66,10 @@ export function AppShell({
   }, []);
 
   function toggleSidebar() {
+    if (!wide) {
+      setOverlayOpen((open) => !open);
+      return;
+    }
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -64,8 +88,23 @@ export function AppShell({
         Skip to content
       </a>
       {/* The URL is request data under Cache Components, so the active-item highlight streams in; the fallback is the same nav without it. */}
-      <Suspense fallback={<Sidebar pathname="" role={role} firmName={firmName} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />}>
-        <SidebarForPath role={role} firmName={firmName} collapsed={sidebarCollapsed} onToggleCollapse={toggleSidebar} />
+      {overlay && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setOverlayOpen(false)}
+          className="fixed inset-0 z-[35] hidden cursor-default bg-black/25 md:block lg:hidden print:!hidden"
+        />
+      )}
+      <Suspense fallback={<Sidebar pathname="" role={role} firmName={firmName} collapsed={collapsed} overlay={overlay} onToggleCollapse={toggleSidebar} />}>
+        <SidebarForPath
+          role={role}
+          firmName={firmName}
+          collapsed={collapsed}
+          overlay={overlay}
+          onToggleCollapse={toggleSidebar}
+          onNavigate={() => setOverlayOpen(false)}
+        />
       </Suspense>
       <div className={cn("transition-all duration-200 print:pl-0", sidebarCollapsed ? "md:pl-[72px]" : "md:pl-[72px] lg:pl-64")}>
         <Suspense fallback={<div className="frosted sticky top-0 z-30 h-14 border-b border-hairline pt-[env(safe-area-inset-top)] print:hidden" />}>
@@ -109,12 +148,16 @@ function SidebarForPath({
   role,
   firmName,
   collapsed,
+  overlay,
   onToggleCollapse,
+  onNavigate,
 }: {
   role: Role;
   firmName: string;
   collapsed: boolean;
+  overlay: boolean;
   onToggleCollapse: () => void;
+  onNavigate: () => void;
 }) {
   return (
     <Sidebar
@@ -122,7 +165,9 @@ function SidebarForPath({
       role={role}
       firmName={firmName}
       collapsed={collapsed}
+      overlay={overlay}
       onToggleCollapse={onToggleCollapse}
+      onNavigate={onNavigate}
     />
   );
 }

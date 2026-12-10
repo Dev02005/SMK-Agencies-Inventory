@@ -145,7 +145,7 @@ export function AgeingTable({ rows }: { rows: Row[] }) {
       </ul>
 
       {/* Tablet and desktop: the ageing grid */}
-      <div className="surface hidden overflow-x-auto md:block">
+      <div className="surface relative hidden overflow-x-auto md:block">
         <table className="w-full text-[15px]">
           <thead>
             <tr className="border-b border-hairline text-[12px] text-ink-secondary">

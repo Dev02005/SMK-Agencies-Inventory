@@ -42,7 +42,7 @@ export default function ReportsPage() {
   return (
     <RoleGuard roles={["owner", "office"]}>
       <div className="animate-fade-up">
-        <PageHeader title="Reports" subtitle="Pick a report, choose the period, then download Excel or save as PDF." />
+        <PageHeader title="Reports" subtitle="Daybook, sales, collections, stock, expenses, and vehicle summaries" />
         <div className="grid gap-4 md:grid-cols-2">
           <SectionCard title="Analytics" className="md:col-span-2">
             <ul className="-mb-2">

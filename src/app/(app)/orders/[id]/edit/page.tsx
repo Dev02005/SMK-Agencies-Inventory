@@ -29,7 +29,9 @@ async function Form({ params }: { params: PageProps<"/orders/[id]/edit">["params
     <>
       <PageHeader back={<BackLink href={`/orders/${id}`}>Order #{order.orderNo}</BackLink>} title={`Edit order #${order.orderNo}`} />
       <OrderForm
-        parties={parties.filter((p) => isBuyer(p.kind) || p.id === order.partyId).map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind }))}
+        parties={parties
+          .filter((p) => p.kind === "cash" || isBuyer(p.kind) || p.id === order.partyId)
+          .map((p) => ({ id: p.id, name: p.name, place: p.place, kind: p.kind, creditLimit: p.creditLimit, outstanding: Math.max(p.balance, 0), mobile: p.mobile }))}
         // Items since taken off the list stay, so the saved lines keep their item.
         products={products.filter((p) => p.active || order.lines.some((l) => l.productId === p.id))}
         godowns={godowns.map((g) => ({ id: g.id, name: g.name, own: g.own, productIds: g.productIds, linkAllProducts: g.linkAllProducts }))}

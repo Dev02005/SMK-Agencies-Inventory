@@ -256,8 +256,18 @@ export function SalesList({
                   {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"}
                   {billed.length > 0 && ` · ${formatINR(billed.reduce((sum, x) => sum + x.total, 0))}`}
                 </span>
+                {/* Phones: the waiting tag sits under the name so the godown's name keeps its width. */}
+                {waitingHere > 0 && (
+                  <span className="mt-1.5 block md:hidden">
+                    <Chip tone="warning">{waitingHere} waiting approval</Chip>
+                  </span>
+                )}
               </span>
-              {waitingHere > 0 && <Chip tone="warning">{waitingHere} waiting approval</Chip>}
+              {waitingHere > 0 && (
+                <span className="hidden md:block">
+                  <Chip tone="warning">{waitingHere} waiting approval</Chip>
+                </span>
+              )}
               <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
                 <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.name))} MT</span>
                 out {outDay === dateControl.today ? "today" : formatShortDate(outDay)}
@@ -328,21 +338,10 @@ export function SalesList({
                     className: "w-[140px]",
                   },
                   {
-                    // FOR (our lorry), EX (customer's vehicle) or Rent (hired vehicle); the full name shows on hover.
-                    key: "transport",
-                    header: "Transport",
-                    cell: (s) => (
-                      <span title={transportLabels[s.transportMode]} className="whitespace-nowrap text-ink">
-                        {s.transportMode === "RENT" ? "Rent" : s.transportMode}
-                      </span>
-                    ),
-                    className: "w-[96px]",
-                  },
-                  {
                     // The godown is the table's own heading, so the party stands alone.
                     key: "party",
                     header: "Party",
-                                        cell: (s) => (
+                    cell: (s) => (
                       <span className="flex flex-wrap items-center gap-2 py-0.5 text-ink">
                         {s.partyName}
                         {s.sample && <Chip tone="accent">Sample</Chip>}
@@ -352,7 +351,7 @@ export function SalesList({
                   {
                     key: "items",
                     header: "Cement / item",
-                                        cell: (s) => (
+                    cell: (s) => (
                       <ul className="space-y-0.5">
                         {s.lines.map((l, i) => (
                           <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
@@ -362,6 +361,17 @@ export function SalesList({
                         ))}
                       </ul>
                     ),
+                  },
+                  {
+                    // FOR (our lorry), EX (customer's vehicle) or Rent (hired vehicle); the full name shows on hover.
+                    key: "transport",
+                    header: "Transport",
+                    cell: (s) => (
+                      <span title={transportLabels[s.transportMode]} className="whitespace-nowrap text-ink">
+                        {s.transportMode === "RENT" ? "Rent" : s.transportMode}
+                      </span>
+                    ),
+                    className: "w-[96px]",
                   },
                   {
                     key: "total",
