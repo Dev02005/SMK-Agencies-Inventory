@@ -1,6 +1,6 @@
 import "server-only";
 import { guessParty, modeFromNarration, type BankLine } from "@/lib/bank-lines";
-import { getBankAccounts, getCurrentUser, getParties, getToday } from "./index";
+import { getBankAccounts, getCurrentUser, getFirms, getParties, getToday } from "./index";
 import { localPayments, localReceipts, saveLocalPayment, saveLocalReceipt } from "./local-data";
 import { readRecord, saving, writeRecord } from "./store";
 
@@ -29,6 +29,12 @@ const sameLine = (a: Pick<BankLine, "accountId" | "date" | "amount" | "direction
 
 export type BankLineView = BankLine & {
   accountName: string;
+  accountBank?: string;
+  accountNo?: string;
+  accountIfsc?: string;
+  accountBranch?: string;
+  firmId?: string;
+  firmName?: string;
   partyName?: string;
   collectedByName?: string;
   /** Who the narration seems to mean, when nobody has been chosen yet. */
@@ -44,7 +50,8 @@ export async function getBankLines(): Promise<BankLineView[]> {
   await getToday();
   const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office") return [];
-  const [accounts, parties] = await Promise.all([getBankAccounts("business"), getParties()]);
+  const [accounts, firms, parties] = await Promise.all([getBankAccounts("business"), getFirms(), getParties()]);
+  const firmById = new Map(firms.map((f) => [f.id, f.name]));
   const lines = readLines();
   const linked = new Set(lines.flatMap((l) => [l.receiptId, l.paymentId]).filter(Boolean));
   const nameOf = (id?: string) => parties.find((p) => p.id === id)?.name;
@@ -54,6 +61,7 @@ export async function getBankLines(): Promise<BankLineView[]> {
     .filter((l) => l.status === "open" || l.status === "assigned")
     .map((l) => {
       const account = accounts.find((a) => a.id === l.accountId);
+      const firmName = account?.firmId ? firmById.get(account.firmId) : undefined;
       const suggested = l.partyId ? undefined : guessParty(l.description, l.direction === "in" ? customers : suppliers);
       const partyId = l.partyId ?? suggested?.id;
       const pool = l.direction === "in" ? localReceipts() : localPayments();
@@ -62,7 +70,15 @@ export async function getBankLines(): Promise<BankLineView[]> {
       );
       return {
         ...l,
-        accountName: account ? `${account.name || account.bank} ·${account.accountNo.replace(/\D/g, "").slice(-4)}` : "Bank account",
+        accountName: account
+          ? [account.name || account.bank, account.accountNo, account.ifsc && `IFSC ${account.ifsc}`].filter(Boolean).join(" · ")
+          : "Bank account",
+        accountBank: account?.bank,
+        accountNo: account?.accountNo,
+        accountIfsc: account?.ifsc,
+        accountBranch: account?.branch,
+        firmId: account?.firmId,
+        firmName,
         partyName: nameOf(l.partyId),
         suggestedPartyId: suggested?.id,
         match: hit && {
@@ -140,7 +156,8 @@ export async function setBankLineIgnored(id: string, ignored: boolean) {
 export async function authoriseBankLine(id: string, matchId?: string) {
   const user = await getCurrentUser();
   if (user.role !== "owner") throw new Error("Only the owner can authorise bank lines.");
-  const accounts = await getBankAccounts("business");
+  const [accounts, firms] = await Promise.all([getBankAccounts("business"), getFirms()]);
+  const firmById = new Map(firms.map((f) => [f.id, f.name]));
   return saving(() => {
     const lines = readLines();
     const line = lines.find((l) => l.id === id);
@@ -148,7 +165,28 @@ export async function authoriseBankLine(id: string, matchId?: string) {
     if (line.status === "authorised") return line;
     if (!line.partyId) throw new Error("Choose who it is from first.");
     const account = accounts.find((a) => a.id === line.accountId);
-    const remarks = `From the ${account?.bank ?? "bank"} statement${account ? ` ·${account.accountNo.replace(/\D/g, "").slice(-4)}` : ""}`;
+    const firmName = account?.firmId ? firmById.get(account.firmId) : undefined;
+    const bankMeta = account
+      ? {
+          bankAccountId: account.id,
+          bankName: account.bank,
+          bankAccountNo: account.accountNo,
+          bankIfsc: account.ifsc,
+          bankBranch: account.branch,
+          firmId: account.firmId,
+          firmName,
+        }
+      : {};
+    const remarks = account
+      ? [
+          `Authorised via ${account.bank}`,
+          account.accountNo && `A/c ${account.accountNo}`,
+          account.ifsc && `IFSC ${account.ifsc}`,
+          firmName,
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "Authorised from bank statement";
     const reference = line.ref || undefined;
     const mode = modeFromNarration(line.description);
     const linked = new Set(lines.flatMap((l) => [l.receiptId, l.paymentId]).filter(Boolean));
@@ -156,19 +194,50 @@ export async function authoriseBankLine(id: string, matchId?: string) {
       if (matchId) {
         const r = localReceipts().find((x) => x.id === matchId);
         if (!r || linked.has(r.id)) throw new Error("That receipt can't be linked. Reload the page.");
+        saveLocalReceipt({
+          ...r,
+          ...bankMeta,
+          remarks: r.remarks || remarks,
+        });
         line.receiptId = r.id;
       } else {
         const receiptNo = localReceipts().reduce((max, r) => Math.max(max, r.receiptNo), 0) + 1;
-        const receipt = saveLocalReceipt({ id: `rec-${Date.now()}`, receiptNo, partyId: line.partyId, date: line.date, amount: line.amount, mode, reference, collectedBy: line.collectedBy, remarks });
+        const receipt = saveLocalReceipt({
+          id: `rec-${Date.now()}`,
+          receiptNo,
+          partyId: line.partyId,
+          date: line.date,
+          amount: line.amount,
+          mode,
+          reference,
+          collectedBy: line.collectedBy,
+          remarks,
+          ...bankMeta,
+        });
         line.receiptId = receipt.id;
       }
     } else if (matchId) {
       const p = localPayments().find((x) => x.id === matchId);
       if (!p || linked.has(p.id)) throw new Error("That payment can't be linked. Reload the page.");
+      saveLocalPayment({
+        ...p,
+        ...bankMeta,
+        remarks: p.remarks || remarks,
+      });
       line.paymentId = p.id;
     } else {
       const paymentNo = localPayments().reduce((max, p) => Math.max(max, p.paymentNo), 0) + 1;
-      const payment = saveLocalPayment({ id: `pay-${Date.now()}`, paymentNo, partyId: line.partyId, date: line.date, amount: line.amount, mode, reference, remarks });
+      const payment = saveLocalPayment({
+        id: `pay-${Date.now()}`,
+        paymentNo,
+        partyId: line.partyId,
+        date: line.date,
+        amount: line.amount,
+        mode,
+        reference,
+        remarks,
+        ...bankMeta,
+      });
       line.paymentId = payment.id;
     }
     line.status = "authorised";

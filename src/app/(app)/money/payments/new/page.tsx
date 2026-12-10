@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getFirm, getParties } from "@/lib/data";
+import { getBusinessBankOptions, getFirm, getParties } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { PaymentForm } from "../../payment-form";
 
@@ -22,7 +22,7 @@ export default function NewPaymentPage() {
 
 async function FormForToday() {
   await connection();
-  const [parties, firm] = await Promise.all([getParties(), getFirm()]);
+  const [parties, firm, banks] = await Promise.all([getParties(), getFirm(), getBusinessBankOptions()]);
   return (
     <PaymentForm
       kind="payment"
@@ -30,6 +30,7 @@ async function FormForToday() {
         .filter((p) => p.kind === "company" || p.kind === "lorry_owner")
         .map((p) => ({ id: p.id, name: p.name, place: p.place, balance: p.balance }))}
       staff={[]}
+      banks={banks}
       today={todayISO()}
       firm={{ name: firm.name, phone: firm.phone, address: firm.address }}
     />

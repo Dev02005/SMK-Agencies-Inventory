@@ -16,15 +16,17 @@ import { createPaymentAction, createReceiptAction, updatePaymentAction, updateRe
 import { SendReceiptModal } from "@/components/whatsapp/send-receipt-modal";
 
 type PartyOption = { id: string; name: string; place?: string; balance: number; mobile?: string };
+export type BankOption = { id: string; bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; firmName?: string };
 
 /**
  * Receipt (money in from a customer) or payment (money out to a company or lorry owner).
- * Same layout for both; the receipt also records who collected it and the paper memo number.
+ * Same layout for both; records the bank account + IFSC when non-cash, collector, and paper memo number.
  */
 export function PaymentForm({
   kind,
   parties,
   staff,
+  banks = [],
   today,
   firm,
   initial,
@@ -32,6 +34,7 @@ export function PaymentForm({
   kind: "receipt" | "payment";
   parties: PartyOption[];
   staff: { id: string; name: string }[];
+  banks?: BankOption[];
   today: string;
   /** For the receipt message sent on WhatsApp. */
   firm: { name: string; phone: string; address?: string };
@@ -43,12 +46,14 @@ export function PaymentForm({
   const [partyId, setPartyId] = useState(initial?.partyId ?? "");
   const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
   const [mode, setMode] = useState<PaymentMode>(initial?.mode ?? "cash");
+  const [bankAccountId, setBankAccountId] = useState(initial?.bankAccountId ?? "");
   const [reference, setReference] = useState(initial?.reference ?? "");
   const [date, setDate] = useState(initial?.date ?? today);
   const [collectedBy, setCollectedBy] = useState((initial && "collectedBy" in initial ? initial.collectedBy : undefined) ?? "");
   const [memo, setMemo] = useState(initial?.remarks ?? "");
   const [remarks, setRemarks] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
+  const selectedBank = banks.find((b) => b.id === bankAccountId);
 
   const party = parties.find((p) => p.id === partyId);
   const value = parseFloat(amount) || 0;
@@ -79,8 +84,17 @@ export function PaymentForm({
   async function save() {
     if (missing || saving) return;
     setSaving(true);
+    const selectedBankId = mode !== "cash" ? bankAccountId || undefined : undefined;
     if (initial) {
-      const common = { partyId, date, amount: value, mode, reference: reference.trim() || undefined, remarks: memo.trim() || undefined };
+      const common = {
+        partyId,
+        date,
+        amount: value,
+        mode,
+        bankAccountId: selectedBankId,
+        reference: reference.trim() || undefined,
+        remarks: memo.trim() || undefined,
+      };
       const result = isReceipt
         ? await updateReceiptAction(initial.id, { ...common, collectedBy: collectedBy || undefined })
         : await updatePaymentAction(initial.id, common);
@@ -100,6 +114,7 @@ export function PaymentForm({
         date,
         amount: value,
         mode,
+        bankAccountId: selectedBankId,
         reference: reference.trim() || undefined,
         collectedBy: collectedBy || undefined,
         remarks: memo.trim() || undefined,
@@ -127,6 +142,7 @@ export function PaymentForm({
         date,
         amount: value,
         mode,
+        bankAccountId: selectedBankId,
         reference: reference.trim() || undefined,
         remarks: memo.trim() || undefined,
       });
@@ -195,9 +211,43 @@ export function PaymentForm({
           ]}
         />
         {mode !== "cash" && (
-          <Field label={mode === "cheque" ? "Cheque number" : "UTR / reference"} htmlFor={`${id}-ref`}>
-            <input id={`${id}-ref`} className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} />
-          </Field>
+          <>
+            {banks.length > 0 && (
+              <Field label={isReceipt ? "Bank account received into" : "Bank account paid from"} htmlFor={`${id}-bank`}>
+                <Select
+                  id={`${id}-bank`}
+                  label={isReceipt ? "Bank account received into" : "Bank account paid from"}
+                  placeholder="Choose bank account (optional)"
+                  value={bankAccountId}
+                  onChange={setBankAccountId}
+                  options={[
+                    { value: "", label: "Not specified" },
+                    ...banks.map((b) => ({
+                      value: b.id,
+                      label: [b.bank, b.accountNo, b.ifsc && `IFSC ${b.ifsc}`].filter(Boolean).join(" · "),
+                      hint: [b.firmName, b.branch].filter(Boolean).join(" · "),
+                      keywords: `${b.ifsc ?? ""} ${b.accountNo} ${b.firmName ?? ""} ${b.name}`,
+                    })),
+                  ]}
+                  searchable
+                />
+              </Field>
+            )}
+            {selectedBank && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-hairline bg-card-subtle px-4 py-2.5 text-[12.5px]">
+                <span className="font-medium text-ink">
+                  {selectedBank.bank} · A/c <span className="tabular-nums">{selectedBank.accountNo}</span>
+                  {selectedBank.ifsc ? ` · IFSC ${selectedBank.ifsc}` : ""}
+                </span>
+                <span className="text-ink-secondary">
+                  {[selectedBank.firmName, selectedBank.branch].filter(Boolean).join(" · ")}
+                </span>
+              </div>
+            )}
+            <Field label={mode === "cheque" ? "Cheque number" : "UTR / reference"} htmlFor={`${id}-ref`}>
+              <input id={`${id}-ref`} className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} />
+            </Field>
+          </>
         )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Date" htmlFor={`${id}-date`}>

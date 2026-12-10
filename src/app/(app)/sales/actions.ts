@@ -6,15 +6,22 @@ import { addSale, approveSale, deleteSale, getCurrentUser, getGodowns, getPartie
 /** Only the owner prices, approves or rejects a staff sale. */
 const notOwner = async () => (await getCurrentUser()).role !== "owner";
 
+function revalidateSalePaths(saleId?: string) {
+  revalidatePath("/");
+  revalidatePath("/dashboard");
+  revalidatePath("/sales", "layout");
+  if (saleId) revalidatePath(`/sales/${saleId}`);
+  revalidatePath("/stock");
+  revalidatePath("/parties", "layout");
+  revalidatePath("/fleet", "layout");
+  revalidatePath("/people", "layout");
+  revalidatePath("/reports");
+}
+
 export async function createSaleAction(input: AddSaleInput) {
   try {
     const sale = await addSale(input);
-    revalidatePath("/sales");
-    revalidatePath("/sales/new");
-    revalidatePath("/sales/suspense");
-    revalidatePath("/sales", "layout");
-    revalidatePath("/stock");
-    revalidatePath("/dashboard");
+    revalidateSalePaths(sale.id);
     return { ok: true as const, sale };
   } catch (err) {
     return {
@@ -28,12 +35,7 @@ export async function approveSaleAction(input: ApproveSaleInput) {
   if (await notOwner()) return { ok: false as const, error: "Only the owner can approve sales." };
   try {
     const sale = await approveSale(input);
-    revalidatePath("/sales");
-    revalidatePath(`/sales/${input.saleId}`);
-    revalidatePath("/sales/new");
-    revalidatePath("/sales", "layout");
-    revalidatePath("/stock");
-    revalidatePath("/dashboard");
+    revalidateSalePaths(input.saleId);
     return { ok: true as const, sale };
   } catch (err) {
     return {
@@ -47,12 +49,7 @@ export async function rejectSaleAction(saleId: string, reason?: string) {
   if (await notOwner()) return { ok: false as const, error: "Only the owner can reject sales." };
   try {
     const sale = await rejectSale(saleId, reason);
-    revalidatePath("/sales");
-    revalidatePath(`/sales/${saleId}`);
-    revalidatePath("/sales/new");
-    revalidatePath("/sales", "layout");
-    revalidatePath("/stock");
-    revalidatePath("/dashboard");
+    revalidateSalePaths(saleId);
     return { ok: true as const, sale };
   } catch (err) {
     return {
@@ -68,13 +65,7 @@ export async function deleteSaleAction(saleId: string) {
     if (!success) {
       return { ok: false as const, error: "Sale not found" };
     }
-    revalidatePath("/sales");
-    revalidatePath(`/sales/${saleId}`);
-    revalidatePath("/sales/new");
-    revalidatePath("/sales", "layout");
-    revalidatePath("/stock");
-    revalidatePath("/reports");
-    revalidatePath("/dashboard");
+    revalidateSalePaths(saleId);
     return { ok: true as const };
   } catch (err) {
     return {
@@ -167,10 +158,7 @@ export async function updateSaleAction(saleId: string, input: UpdateSaleInput) {
     if (old.status === "saved" && change.lines.some((l) => !(l.rate > 0))) return { ok: false as const, error: "Enter the rate for every item." };
 
     const sale = await updateSale(saleId, change);
-    revalidatePath("/sales", "layout");
-    revalidatePath("/stock");
-    revalidatePath("/reports");
-    revalidatePath("/parties", "layout");
+    revalidateSalePaths(saleId);
     return { ok: true as const, sale };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };

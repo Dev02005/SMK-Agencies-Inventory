@@ -26,7 +26,7 @@ type SearchParams = PageProps<"/reports/[report]">["searchParams"];
 
 export default function ReportPage({ params, searchParams }: PageProps<"/reports/[report]">) {
   return (
-    <RoleGuard roles={["owner", "office"]}>
+    <RoleGuard roles={["owner", "office"]} path="/reports">
       <div className="print:hidden">
         <BackLink href="/reports">Reports</BackLink>
         <Suspense fallback={<div className="mb-5 h-[66px] md:mb-7" />}>

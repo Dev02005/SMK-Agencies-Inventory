@@ -24,12 +24,32 @@ const orderLabels: Record<Order, string> = { newest: "Newest first", oldest: "Ol
 const byOrder = (order: Order) => (a: { date: string; amount: number }, b: { date: string; amount: number }) =>
   order === "amount" ? b.amount - a.amount : (order === "oldest" ? 1 : -1) * a.date.localeCompare(b.date);
 
+type BankOption = { id: string; bank: string; name: string; accountNo: string; ifsc?: string; firmName?: string };
+
+function bankCell(r: { bankName?: string; bankAccountNo?: string; bankIfsc?: string; firmName?: string }) {
+  if (!r.bankName && !r.bankIfsc) return "–";
+  return (
+    <span className="block max-w-[260px]">
+      <span className="block truncate text-[13px] font-medium text-ink">
+        {[r.bankName, r.bankAccountNo].filter(Boolean).join(" · ")}
+      </span>
+      <span className="block truncate text-[12px] text-ink-secondary tabular-nums">
+        {[r.bankIfsc && `IFSC ${r.bankIfsc}`, r.firmName].filter(Boolean).join(" · ")}
+      </span>
+    </span>
+  );
+}
+
+const bankText = (r: { bankName?: string; bankAccountNo?: string; bankIfsc?: string; firmName?: string }) =>
+  [r.bankName, r.bankAccountNo, r.bankIfsc && `IFSC ${r.bankIfsc}`, r.firmName].filter(Boolean).join(" · ");
+
 export function MoneyLists({
   receipts,
   payments,
   staff,
   fieldStaff,
   month,
+  banks = [],
 }: {
   receipts: Named<Receipt>[];
   payments: Named<Payment>[];
@@ -37,9 +57,11 @@ export function MoneyLists({
   /** Ids of sales & collection staff, whose cash collections are tracked separately. */
   fieldStaff: string[];
   month: string;
+  banks?: BankOption[];
 }) {
   const [tab, setTab] = useState<"receipts" | "payments">("receipts");
   const [mode, setMode] = useState<PaymentMode | "all">("all");
+  const [bankId, setBankId] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("newest");
   const dates = useDateFilter();
@@ -48,10 +70,31 @@ export function MoneyLists({
   const canEdit = role === "owner" || role === "office";
 
   const q = query.trim().toLowerCase();
-  const filter = <T extends { date: string; amount: number; mode: PaymentMode; partyName: string; reference?: string }>(rows: T[]) =>
-    rows.filter(
-      (r) => inDateFilter(r.date, dates) && (mode === "all" || r.mode === mode) && (!q || `${r.partyName} ${r.reference ?? ""}`.toLowerCase().includes(q)),
-    ).sort(byOrder(order));
+  const filter = <
+    T extends {
+      date: string;
+      amount: number;
+      mode: PaymentMode;
+      partyName: string;
+      reference?: string;
+      bankAccountId?: string;
+      bankName?: string;
+      bankAccountNo?: string;
+      bankIfsc?: string;
+      firmName?: string;
+    },
+  >(
+    rows: T[],
+  ) =>
+    rows
+      .filter(
+        (r) =>
+          inDateFilter(r.date, dates) &&
+          (mode === "all" || r.mode === mode) &&
+          (bankId === "all" || r.bankAccountId === bankId) &&
+          (!q || `${r.partyName} ${r.reference ?? ""} ${r.bankName ?? ""} ${r.bankAccountNo ?? ""} ${r.bankIfsc ?? ""} ${r.firmName ?? ""}`.toLowerCase().includes(q)),
+      )
+      .sort(byOrder(order));
 
   const monthTotal = (rows: { date: string; amount: number }[]) => rows.filter((r) => r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0);
   const cashWithStaff = receipts.filter((r) => r.mode === "cash" && r.collectedBy && fieldStaff.includes(r.collectedBy));
@@ -80,9 +123,10 @@ export function MoneyLists({
         filters={
           <ListFilterSort
             presets={defaultPresets}
-            active={(mode !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
+            active={(mode !== "all" ? 1 : 0) + (bankId !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
             onClear={() => {
               setMode("all");
+              setBankId("all");
               setOrder("newest");
             }}
           >
@@ -97,10 +141,30 @@ export function MoneyLists({
                 options={[{ value: "all", label: "All modes" }, ...(Object.keys(paymentModeLabels) as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
               />
             </FilterSection>
+            {banks.length > 0 && (
+              <FilterSection
+                title="Bank & IFSC"
+                summary={bankId === "all" ? "All banks" : (banks.find((b) => b.id === bankId)?.name ?? "Selected bank")}
+                changed={bankId !== "all"}
+              >
+                <Choices<string>
+                  label="Bank & IFSC"
+                  value={bankId}
+                  onChange={setBankId}
+                  options={[
+                    { value: "all", label: "All banks" },
+                    ...banks.map((b) => ({
+                      value: b.id,
+                      label: [b.firmName, b.name || b.bank, b.ifsc].filter(Boolean).join(" · "),
+                    })),
+                  ]}
+                />
+              </FilterSection>
+            )}
           </ListFilterSort>
         }
       >
-        <SearchInput value={query} onChange={setQuery} placeholder="Search party or reference" className="min-w-0 flex-1 md:w-72 md:flex-none" />
+        <SearchInput value={query} onChange={setQuery} placeholder="Search party, reference, bank or IFSC" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </DataTools>
 
       {tab === "receipts" ? (
@@ -111,7 +175,7 @@ export function MoneyLists({
           empty="No receipts match."
           mobile={(r) => ({
             title: r.partyName,
-            subtitle: `Receipt ${r.receiptNo} · ${formatShortDate(r.date)}${r.collectedBy ? ` · ${staff[r.collectedBy]}` : ""}`,
+            subtitle: [`Receipt ${r.receiptNo}`, formatShortDate(r.date), bankText(r), r.collectedBy ? staff[r.collectedBy] : undefined].filter(Boolean).join(" · "),
             value: formatINR(r.amount),
             meta: (
               <span className="flex items-center gap-1">
@@ -125,6 +189,7 @@ export function MoneyLists({
             { key: "no", header: "Receipt", cell: (r) => `#${r.receiptNo}`, className: "text-ink-secondary" },
             { key: "date", header: "Date", cell: (r) => formatDate(r.date), className: "whitespace-nowrap text-ink-secondary" },
             { key: "mode", header: "Mode", cell: (r) => <Chip>{paymentModeLabels[r.mode]}</Chip> },
+            { key: "bank", header: "Bank & IFSC", cell: (r) => bankCell(r), className: "hidden lg:table-cell" },
             { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (r) => formatINR(r.amount) },
@@ -139,7 +204,7 @@ export function MoneyLists({
           empty="No payments match."
           mobile={(p) => ({
             title: p.partyName,
-            subtitle: `Payment ${p.paymentNo} · ${formatShortDate(p.date)}`,
+            subtitle: [`Payment ${p.paymentNo}`, formatShortDate(p.date), bankText(p)].filter(Boolean).join(" · "),
             value: formatINR(p.amount),
             meta: (
               <span className="flex items-center gap-1">
@@ -153,6 +218,7 @@ export function MoneyLists({
             { key: "no", header: "Payment", cell: (p) => `#${p.paymentNo}`, className: "text-ink-secondary" },
             { key: "date", header: "Date", cell: (p) => formatDate(p.date), className: "whitespace-nowrap text-ink-secondary" },
             { key: "mode", header: "Mode", cell: (p) => <Chip>{paymentModeLabels[p.mode]}</Chip> },
+            { key: "bank", header: "Bank & IFSC", cell: (p) => bankCell(p), className: "hidden lg:table-cell" },
             { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
             ...(canEdit ? [{ key: "edit", header: "", cell: (p: (typeof payments)[number]) => <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />, className: "w-10" }] : []),

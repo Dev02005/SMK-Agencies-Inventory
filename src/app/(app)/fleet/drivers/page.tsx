@@ -66,7 +66,7 @@ function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boolean; e
 const signed = (n: number) => (n >= 0 ? `+ ${formatINR(n)}` : `− ${formatINR(-n)}`);
 
 async function Drivers() {
-  const { own, rented } = await getDrivers();
+  const { own, rented, unassignedRentDrivers } = await getDrivers();
   const thisMonth = todayISO().slice(0, 7);
   return (
     <div className="space-y-6">
@@ -147,6 +147,27 @@ async function Drivers() {
           </SectionCard>
         );
       })}
+      {unassignedRentDrivers.length > 0 && (
+        <SectionCard
+          title={`Saved rent drivers (${unassignedRentDrivers.length})`}
+          action={
+            <ButtonLink href="/settings/lists" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              Manage list
+            </ButtonLink>
+          }
+        >
+          <p className="mb-3 text-[13px] text-ink-secondary">
+            These rent drivers are saved in Settings › Lists and available to assign to any rented vehicle in Fleet:
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {unassignedRentDrivers.map((name) => (
+              <span key={name} className="rounded-full border border-hairline bg-card-subtle px-3 py-1 text-[13px] text-ink">
+                {name}
+              </span>
+            ))}
+          </div>
+        </SectionCard>
+      )}
     </div>
   );
 }

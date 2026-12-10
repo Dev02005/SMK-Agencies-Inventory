@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, getFirm, getParties, getPayments } from "@/lib/data";
+import { getBusinessBankOptions, getCurrentUser, getFirm, getParties, getPayments } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { PaymentForm } from "../../../payment-form";
 
@@ -33,7 +33,7 @@ async function Form({ params }: { params: PageProps<"/money/payments/[id]/edit">
       </>
     );
   }
-  const [parties, firm] = await Promise.all([getParties(), getFirm()]);
+  const [parties, firm, banks] = await Promise.all([getParties(), getFirm(), getBusinessBankOptions()]);
   const { partyName: _name, ...saved } = payment;
   void _name;
   return (
@@ -43,6 +43,7 @@ async function Form({ params }: { params: PageProps<"/money/payments/[id]/edit">
         kind="payment"
         parties={parties.filter((p) => p.kind === "company" || p.kind === "lorry_owner" || p.id === payment.partyId).map((p) => ({ id: p.id, name: p.name, place: p.place, balance: p.balance }))}
         staff={[]}
+        banks={banks}
         today={todayISO()}
         firm={{ name: firm.name, phone: firm.phone, address: firm.address }}
         initial={saved}

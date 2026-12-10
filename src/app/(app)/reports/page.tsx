@@ -40,7 +40,7 @@ function ReportLink({ href, title, description }: { href: string; title: string;
 
 export default function ReportsPage() {
   return (
-    <RoleGuard roles={["owner", "office"]}>
+    <RoleGuard roles={["owner", "office"]} path="/reports">
       <div className="animate-fade-up">
         <PageHeader title="Reports" subtitle="Daybook, sales, collections, stock, expenses, and vehicle summaries" />
         <div className="grid gap-4 md:grid-cols-2">

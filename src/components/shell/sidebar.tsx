@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useEffect, useState } from "react";
+import { canUserOpen } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { activeHref, sidebarGroups } from "@/lib/sections";
@@ -12,6 +13,7 @@ import { SidebarFlyout } from "./sidebar-flyout";
 export function Sidebar({
   pathname,
   role,
+  accessPaths,
   firmName,
   collapsed = false,
   overlay = false,
@@ -20,6 +22,7 @@ export function Sidebar({
 }: {
   pathname: string;
   role: Role;
+  accessPaths?: string[];
   firmName: string;
   collapsed?: boolean;
   /** Tablet: the full sidebar is open over the page. */
@@ -29,7 +32,7 @@ export function Sidebar({
   onNavigate?: () => void;
 }) {
   const groups = sidebarGroups
-    .map((group) => ({ ...group, items: group.items.filter((s) => s.roles.includes(role)) }))
+    .map((group) => ({ ...group, items: group.items.filter((s) => canUserOpen(role, s.href, accessPaths)) }))
     .filter((group) => group.items.length > 0);
 
   const active = activeHref(

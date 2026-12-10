@@ -55,16 +55,18 @@ export default function SettingsPage() {
           <InstallRow />
         </li>
       </ul>
-      <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+      <RoleGuard roles={["owner", "office"]} paths={masters.map((m) => m.href)} fallback={<></>}>
         <h2 className="mb-2 mt-6 px-1 text-[13px] font-medium text-ink-secondary">Masters</h2>
         <ul className="surface divide-y divide-hairline overflow-hidden">
           {masters.map((item) =>
             item.ownerOnly ? (
-              <RoleGuard key={item.title} roles={["owner"]} fallback={<></>}>
+              <RoleGuard key={item.title} roles={["owner"]} path={item.href} fallback={<></>}>
                 <ItemRow item={item} />
               </RoleGuard>
             ) : (
-              <ItemRow key={item.title} item={item} />
+              <RoleGuard key={item.title} roles={["owner", "office"]} path={item.href} fallback={<></>}>
+                <ItemRow item={item} />
+              </RoleGuard>
             ),
           )}
         </ul>

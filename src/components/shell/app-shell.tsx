@@ -5,7 +5,7 @@ import { Suspense, use, useEffect, useState, useSyncExternalStore, type ReactNod
 import { cn } from "@/lib/cn";
 import type { Profile, Role } from "@/lib/data/types";
 import type { Notice } from "@/lib/notices";
-import { useSignedIn, useViewAs } from "@/lib/roles";
+import { useSignedIn, useUserAccess } from "@/lib/roles";
 import { InstallPrompt } from "./install-prompt";
 import { NotesBall } from "./notes-ball";
 import { OfflineBanner } from "./offline-banner";
@@ -38,7 +38,7 @@ export function AppShell({
   notices: Promise<Notice[]>;
   children: ReactNode;
 }) {
-  const [role] = useViewAs();
+  const { role, accessPaths } = useUserAccess();
   const signedIn = useSignedIn();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   // Before hydration assume a computer; a tablet corrects itself on the first client render.
@@ -96,9 +96,10 @@ export function AppShell({
           className="fixed inset-0 z-[35] hidden cursor-default bg-black/25 md:block lg:hidden print:!hidden"
         />
       )}
-      <Suspense fallback={<Sidebar pathname="" role={role} firmName={firmName} collapsed={collapsed} overlay={overlay} onToggleCollapse={toggleSidebar} />}>
+      <Suspense fallback={<Sidebar pathname="" role={role} accessPaths={accessPaths} firmName={firmName} collapsed={collapsed} overlay={overlay} onToggleCollapse={toggleSidebar} />}>
         <SidebarForPath
           role={role}
+          accessPaths={accessPaths}
           firmName={firmName}
           collapsed={collapsed}
           overlay={overlay}
@@ -111,6 +112,7 @@ export function AppShell({
           <TopBarFor
             people={people}
             role={role}
+            accessPaths={accessPaths}
             signedInId={signedIn?.id}
             notices={notices}
           />
@@ -118,8 +120,8 @@ export function AppShell({
         <OfflineBanner />
         <main id="main" data-firm={firmName} tabIndex={-1} className="mx-auto w-full max-w-[1200px] focus:outline-none px-4 pb-32 pt-3 md:px-8 md:pb-16 md:pt-6 print:max-w-none print:p-0">{children}</main>
       </div>
-      <Suspense fallback={<TabBar pathname="" role={role} />}>
-        <TabBarForPath role={role} />
+      <Suspense fallback={<TabBar pathname="" role={role} accessPaths={accessPaths} />}>
+        <TabBarForPath role={role} accessPaths={accessPaths} />
       </Suspense>
       <NotesBall role={role} />
       <InstallPrompt />
@@ -131,21 +133,24 @@ export function AppShell({
 function TopBarFor({
   people,
   role,
+  accessPaths,
   signedInId,
   ...rest
 }: {
   people: Promise<Profile[]>;
   role: Role;
+  accessPaths?: string[];
   signedInId?: string;
   notices: Promise<Notice[]>;
 }) {
   const profiles = use(people);
   const user = profiles.find((p) => p.id === signedInId && p.role === role) ?? profiles.find((p) => p.role === role) ?? profiles[0];
-  return <TopBar user={user} role={role} {...rest} />;
+  return <TopBar user={user} role={role} accessPaths={accessPaths} {...rest} />;
 }
 
 function SidebarForPath({
   role,
+  accessPaths,
   firmName,
   collapsed,
   overlay,
@@ -153,6 +158,7 @@ function SidebarForPath({
   onNavigate,
 }: {
   role: Role;
+  accessPaths?: string[];
   firmName: string;
   collapsed: boolean;
   overlay: boolean;
@@ -163,6 +169,7 @@ function SidebarForPath({
     <Sidebar
       pathname={usePathname()}
       role={role}
+      accessPaths={accessPaths}
       firmName={firmName}
       collapsed={collapsed}
       overlay={overlay}
@@ -172,6 +179,6 @@ function SidebarForPath({
   );
 }
 
-function TabBarForPath({ role }: { role: Role }) {
-  return <TabBar pathname={usePathname()} role={role} />;
+function TabBarForPath({ role, accessPaths }: { role: Role; accessPaths?: string[] }) {
+  return <TabBar pathname={usePathname()} role={role} accessPaths={accessPaths} />;
 }

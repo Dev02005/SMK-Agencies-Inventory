@@ -42,6 +42,8 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
     // The owner's suspense loads (empty for everyone else).
     getVehicleLoads({ samples: true }),
   ]);
+  // Our own drivers, for FOR deliveries.
+  const ownDrivers = profiles.filter((p) => p.role === "driver" && p.active).map((p) => ({ id: p.id, name: p.fullName }));
   const loads = allLoads
     .filter((l) => !l.assigned && !l.cancelled)
     .map((l) => ({
@@ -50,6 +52,9 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
       godownId: l.godownId,
       rented: l.rented,
       vehicleId: l.vehicleId,
+      driverId: !l.rented && l.driver?.name
+        ? ownDrivers.find((d) => d.name.trim().toLowerCase() === l.driver!.name.trim().toLowerCase())?.id
+        : undefined,
       lines: l.lines,
     }));
   const fromLoad = typeof loadParam === "string" ? loads.find((l) => l.id === loadParam) : undefined;
@@ -68,8 +73,6 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
   const ownVehicles = delivery
     .filter((v) => v.category !== "rented")
     .map((v) => ({ id: v.id, label: v.label, hint: [v.model, v.driverName].filter(Boolean).join(" · "), driverId: v.driverId }));
-  // Our own drivers, for FOR deliveries.
-  const ownDrivers = profiles.filter((p) => p.role === "driver" && p.active).map((p) => ({ id: p.id, name: p.fullName }));
   // Rented vehicles, each with its own driver.
   const rentedVehicles = delivery.filter((v) => v.category === "rented").map((v) => ({
     id: v.id,

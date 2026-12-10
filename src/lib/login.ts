@@ -49,8 +49,8 @@ export async function findPerson(loginId: string): Promise<{ name: string; initi
  * Sign-in step 2: who is signing in, or null. Everyone, the owner too, signs in with their mobile number or email and
  * a 6-digit code: 000000 to start with; once they set their own (Settings › Account) only that works.
  */
-export async function findLogin(loginId: string, password: string): Promise<{ id: string; role: string } | null> {
+export async function findLogin(loginId: string, password: string): Promise<{ id: string; role: string; accessPaths?: string[] } | null> {
   if (!isCode(password)) return null;
   const person = await personFor(loginId);
-  return person && checkPassword(person, password) ? { id: person.id, role: person.role } : null;
+  return person && checkPassword(person, password) ? { id: person.id, role: person.role, accessPaths: person.accessPaths } : null;
 }

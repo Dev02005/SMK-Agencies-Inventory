@@ -15,7 +15,7 @@ const VIEW_AS = "ska-view-as";
 const SIGNED_IN = "ska-signed-in";
 const listeners = new Set<() => void>();
 
-export type SignedIn = { id: string; role: Role };
+export type SignedIn = { id: string; role: Role; accessPaths?: string[] };
 
 function subscribe(callback: () => void) {
   listeners.add(callback);
@@ -76,6 +76,12 @@ export function signedInNow() {
 export function useSignedIn(): SignedIn | null {
   const raw = useSyncExternalStore(subscribe, () => read(SIGNED_IN), () => null);
   return useMemo(() => parse(raw), [raw]);
+}
+
+/** The role and optional custom access overrides of the currently signed-in user. */
+export function useUserAccess(): { role: Role; accessPaths?: string[] } {
+  const signedIn = useSignedIn();
+  return { role: signedIn?.role ?? "owner", accessPaths: signedIn?.accessPaths };
 }
 
 /** The role whose screens are shown: the signed-in person's own (the owner's until the device knows who it is). */

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBankAccounts, getCashSummary, getCurrentUser, getExpenseHeads, getExpenses, getMyGodowns, getProfiles, getVehicleNames } from "@/lib/data";
+import { getBusinessBankOptions, getCashSummary, getCurrentUser, getExpenseHeads, getExpenses, getMyGodowns, getProfiles, getVehicleNames } from "@/lib/data";
 import { formatINR, todayISO } from "@/lib/format";
 import { ExpenseForm } from "../../new/expense-form";
 
@@ -35,7 +35,7 @@ async function Form({ params }: { params: PageProps<"/money/expenses/[id]/edit">
   }
   const [holders, banks, godowns, profiles, vehicles, heads] = await Promise.all([
     getCashSummary(),
-    getBankAccounts(),
+    getBusinessBankOptions(),
     getMyGodowns(),
     getProfiles(),
     getVehicleNames(),
@@ -52,7 +52,10 @@ async function Form({ params }: { params: PageProps<"/money/expenses/[id]/edit">
         heads={heads}
         paidFrom={[
           ...holders.map((h) => ({ value: `cash:${h.holder}`, label: `Cash · ${h.name} (has ${formatINR(h.closing)})` })),
-          ...banks.map((b) => ({ value: b.id, label: b.name })),
+          ...banks.map((b) => ({
+            value: b.id,
+            label: [b.name, b.accountNo, b.ifsc && `IFSC ${b.ifsc}`, b.firmName].filter(Boolean).join(" · "),
+          })),
         ]}
         tags={{
           vehicle: vehicles,

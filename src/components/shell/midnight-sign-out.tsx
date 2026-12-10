@@ -37,10 +37,14 @@ export function MidnightSignOut({ until, loginPath = "/login" }: { until: number
  * Keeps this device's idea of who is signed in (and so which screens show) in step with the server's session.
  * Checked when a page loads, not on every change, so signing out isn't undone on the way to the sign-in page.
  */
-export function SignedInSync({ id, role }: { id: string; role: Role }) {
+export function SignedInSync({ id, role, accessPaths }: { id: string; role: Role; accessPaths?: string[] }) {
+  const serialized = accessPaths ? JSON.stringify(accessPaths) : "";
   useEffect(() => {
     const stored = signedInNow();
-    if (stored?.id !== id || stored?.role !== role) rememberSignedIn({ id, role });
-  }, [id, role]);
+    const prevSerialized = stored?.accessPaths ? JSON.stringify(stored.accessPaths) : "";
+    if (stored?.id !== id || stored?.role !== role || prevSerialized !== serialized) {
+      rememberSignedIn({ id, role, ...(accessPaths ? { accessPaths } : {}) });
+    }
+  }, [id, role, accessPaths, serialized]);
   return null;
 }

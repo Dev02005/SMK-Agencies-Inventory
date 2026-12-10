@@ -1,4 +1,5 @@
 import "server-only";
+import { cleanAccessPaths } from "@/lib/access";
 import { mobileOf } from "@/lib/mobile";
 import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
@@ -39,6 +40,8 @@ type LocalPerson = {
   replaces?: string;
   /** Ids of the godowns they look after. */
   godowns?: string[];
+  /** Explicit permitted screen paths; omitted = role default. */
+  accessPaths?: string[];
 };
 
 const staffRoles: StaffRole[] = ["office", "field", "godown", "driver"];
@@ -51,7 +54,7 @@ function isPerson(p: unknown): p is LocalPerson {
 type OwnerEntry = { name?: unknown; designation?: unknown; mobile?: unknown; email?: unknown };
 
 /** More people who sign in as the owner does and see everything (staff.json's "admins"); they are not employees. */
-type LocalAdmin = { name: string; mobile: string; designation?: string; email?: string; replaces?: string };
+type LocalAdmin = { name: string; mobile: string; designation?: string; email?: string; replaces?: string; accessPaths?: string[] };
 
 function isAdmin(a: unknown): a is LocalAdmin {
   const x = a as Partial<LocalAdmin> | null;
@@ -152,8 +155,28 @@ function listedProfiles(ownerBase: Profile): Profile[] {
           }
         : p,
     );
-  const others = admins.map((a) => ({ id: adminId(a), fullName: a.name.trim(), initials: initialsOf(a.name), mobile: mobileOf(a.mobile), email: a.email?.trim(), role: "owner" as const, active: true, original: true }));
-  const people = staff.map((p) => ({ id: personId(p), fullName: p.name.trim(), initials: initialsOf(p.name), mobile: mobileOf(p.mobile), email: p.email, role: p.role, active: true, original: true }));
+  const others = admins.map((a) => ({
+    id: adminId(a),
+    fullName: a.name.trim(),
+    initials: initialsOf(a.name),
+    mobile: mobileOf(a.mobile),
+    email: a.email?.trim(),
+    role: "owner" as const,
+    ...(cleanAccessPaths(a.accessPaths) ? { accessPaths: cleanAccessPaths(a.accessPaths) } : {}),
+    active: true,
+    original: true,
+  }));
+  const people = staff.map((p) => ({
+    id: personId(p),
+    fullName: p.name.trim(),
+    initials: initialsOf(p.name),
+    mobile: mobileOf(p.mobile),
+    email: p.email,
+    role: p.role,
+    ...(cleanAccessPaths(p.accessPaths) ? { accessPaths: cleanAccessPaths(p.accessPaths) } : {}),
+    active: true,
+    original: true,
+  }));
   return [...owner, ...others, ...people];
 }
 
@@ -388,11 +411,65 @@ export function addLocalPersonalBank(account: Omit<BankAccount, "id" | "scope" |
   const next = [...list, saved];
   writeRecord("banks.json", {
     ...file,
-    about: "The firms' business bank accounts (Money > Banks) and the owner's personal ones (scope personal; Personal > Banks). Account numbers are private. openingBalance is the balance on the day the books start.",
+    about: "The firms' business bank accounts (Money > Banks) and the owner's personal ones (scope personal; Personal > Banks). openingBalance is the balance on the day the books start.",
     accounts: next,
   });
   accounts = next.filter(isAccount);
   return { ...saved, original: true };
+}
+
+/** Adds one of the firms' business bank accounts to banks.json (Money › Banks › Add bank); call only inside saving(). */
+export function addLocalBusinessBank(account: Omit<BankAccount, "id" | "scope" | "original">): BankAccount {
+  const file = (readRecord("banks.json") as Record<string, unknown> | undefined) ?? {};
+  const list = Array.isArray(file.accounts) ? (file.accounts as BankAccount[]) : [];
+  const saved: BankAccount = {
+    ...account,
+    id: `acc-${slug(account.firmId || "biz")}-${slug(account.bank).slice(0, 6) || "bank"}-${Date.now().toString(36).slice(-4)}`,
+    scope: "business",
+  };
+  const next = [...list, saved];
+  writeRecord("banks.json", {
+    ...file,
+    about: "The firms' business bank accounts (Money > Banks) and the owner's personal ones (scope personal; Personal > Banks). openingBalance is the balance on the day the books start.",
+    accounts: next,
+  });
+  accounts = next.filter(isAccount);
+  return { ...saved, original: true };
+}
+
+/** Updates a bank account's bank, firm, number, IFSC, branch, display name, or opening balance in banks.json; call only inside saving(). */
+export function updateLocalBankAccount(
+  id: string,
+  change: Partial<Pick<BankAccount, "bank" | "name" | "accountNo" | "ifsc" | "branch" | "firmId" | "openingBalance">>,
+): BankAccount | null {
+  const file = (readRecord("banks.json") as Record<string, unknown> | undefined) ?? {};
+  const list = Array.isArray(file.accounts) ? (file.accounts as BankAccount[]) : [];
+  const at = list.findIndex((a) => a.id === id);
+  if (at < 0) return null;
+  const updated: BankAccount = { ...list[at], ...change, id };
+  const next = list.map((a, i) => (i === at ? updated : a));
+  writeRecord("banks.json", {
+    ...file,
+    about: "The firms' business bank accounts (Money > Banks) and the owner's personal ones (scope personal; Personal > Banks). openingBalance is the balance on the day the books start.",
+    accounts: next,
+  });
+  accounts = next.filter(isAccount);
+  return { ...updated, original: true };
+}
+
+/** Removes a bank account from banks.json; call only inside saving(). */
+export function removeLocalBankAccount(id: string): boolean {
+  const file = (readRecord("banks.json") as Record<string, unknown> | undefined) ?? {};
+  const list = Array.isArray(file.accounts) ? (file.accounts as BankAccount[]) : [];
+  const next = list.filter((a) => a.id !== id);
+  if (next.length === list.length) return false;
+  writeRecord("banks.json", {
+    ...file,
+    about: "The firms' business bank accounts (Money > Banks) and the owner's personal ones (scope personal; Personal > Banks). openingBalance is the balance on the day the books start.",
+    accounts: next,
+  });
+  accounts = next.filter(isAccount);
+  return true;
 }
 
 // ── Parties added in the app (Parties › New party, New sale › New customer): local-data/customers.json ────────────
@@ -882,6 +959,14 @@ export function addLocalRentDriver(name: string) {
   writeRentDrivers();
 }
 
+/** Ensures a rented vehicle driver's name is also saved in rent-drivers.json so lists stay synced. */
+export function syncLocalRentDriver(name: string) {
+  const clean = name.trim().replace(/\s+/g, " ");
+  if (!clean || rentDrivers.some((d) => d.toLowerCase() === clean.toLowerCase())) return;
+  rentDrivers.push(clean);
+  writeRentDrivers();
+}
+
 export function removeLocalRentDriver(name: string): boolean {
   if (!removeFrom(rentDrivers, (d) => d === name)) return false;
   writeRentDrivers();
@@ -985,31 +1070,46 @@ export function withLocalFleet(): FleetEntry[] {
 
 // ── The owner's edits to a driver: their mobile number (staff.json) and the vehicle they drive (vehicles.json) ──────
 
-/** Whether this id is one of the staff in staff.json. */
-export function isLocalStaff(id: string) {
-  return staff.some((p) => personId(p) === id);
+/** Updates godowns.json inCharge arrays so a user's assigned godowns stay synced across Settings and People. */
+function syncLocalGodownInCharge(userId: string, godownIds: string[]) {
+  const allowed = new Set(godownIds);
+  const file = (readRecord("godowns.json") as Record<string, unknown> | undefined) ?? {};
+  const list = Array.isArray(file.godowns) ? file.godowns.filter(isGodown) : godowns;
+  const next = list.map((g) => {
+    const current = Array.isArray(g.inCharge) ? g.inCharge.filter((id) => id !== userId) : [];
+    const inCharge = allowed.has(g.id) ? [...current, userId] : current;
+    return { ...stored(g), inCharge };
+  });
+  godowns = next;
+  writeRecord("godowns.json", {
+    about: "Stock godowns (our own and the cement companies' godowns) and their in-charges.",
+    godowns: next,
+  });
 }
 
-/** Changes a staff member's mobile number and/or designation in staff.json; call it only inside saving(). False when they aren't there. */
-export function saveLocalStaffFields(id: string, change: { mobile?: string; designation?: string }): boolean {
-  const file = (readRecord("staff.json") as Record<string, unknown> | undefined) ?? {};
-  const list = Array.isArray(file.staff) ? (file.staff as LocalPerson[]) : [];
-  const at = list.findIndex((p) => isPerson(p) && personId(p) === id);
-  if (at < 0) return false;
-  const next = list.map((p, i) => (i === at ? { ...p, ...(change.mobile !== undefined ? { mobile: change.mobile } : {}), ...(change.designation !== undefined ? { designation: change.designation } : {}) } : p));
-  writeRecord("staff.json", { ...file, staff: next });
-  staff = next.filter(isPerson);
-  return true;
+/** Whether this id is a staff or secondary admin in staff.json (editable by the owner). */
+export function isEditableUser(id: string) {
+  return staff.some((p) => personId(p) === id) || admins.some((a) => adminId(a) === id);
 }
 
-/** Appends a new employee or admin to staff.json; call only inside saving(). */
-export function addLocalUser(input: { name: string; role: Role; designation: string; mobile: string; email?: string }): Profile {
+/** Appends a new employee or admin (with optional role access overrides and godowns) to staff.json; call only inside saving(). */
+export function addLocalUser(input: {
+  name: string;
+  role: Role;
+  designation: string;
+  mobile: string;
+  email?: string;
+  godownIds?: string[];
+  accessPaths?: string[];
+}): Profile {
   const file = (readRecord("staff.json") as Record<string, unknown> | undefined) ?? {};
   const existingAdmins = Array.isArray(file.admins) ? file.admins.filter(isAdmin) : [];
   const existingStaff = Array.isArray(file.staff) ? file.staff.filter(isPerson) : [];
   const usedIds = new Set<string>(["u-owner", ...existingAdmins.map(adminId), ...existingStaff.map(personId)]);
   const name = input.name.trim();
   const baseSlug = slug(name) || "user";
+  const accessPaths = cleanAccessPaths(input.accessPaths);
+  const godownsList = input.godownIds?.filter(isText);
 
   if (input.role === "owner") {
     const candidate = `u-admin-${baseSlug}`;
@@ -1019,12 +1119,24 @@ export function addLocalUser(input: { name: string; role: Role; designation: str
       mobile: input.mobile,
       designation: input.designation.trim() || "Admin",
       ...(input.email ? { email: input.email.trim() } : {}),
+      ...(accessPaths ? { accessPaths } : {}),
       ...(id !== candidate ? { replaces: id } : {}),
     };
     const nextAdmins = [...existingAdmins, entry];
     writeRecord("staff.json", { ...file, admins: nextAdmins, staff: existingStaff });
     admins = nextAdmins;
-    return withEdits({ id, fullName: name, initials: initialsOf(name), mobile: mobileOf(input.mobile), email: entry.email, role: "owner", active: true, original: true });
+    if (godownsList?.length) syncLocalGodownInCharge(id, godownsList);
+    return withEdits({
+      id,
+      fullName: name,
+      initials: initialsOf(name),
+      mobile: mobileOf(input.mobile),
+      email: entry.email,
+      role: "owner",
+      ...(accessPaths ? { accessPaths } : {}),
+      active: true,
+      original: true,
+    });
   }
 
   const candidate = `u-staff-${baseSlug}`;
@@ -1035,12 +1147,99 @@ export function addLocalUser(input: { name: string; role: Role; designation: str
     role: input.role,
     mobile: input.mobile,
     ...(input.email ? { email: input.email.trim() } : {}),
+    ...(godownsList?.length ? { godowns: godownsList } : {}),
+    ...(accessPaths ? { accessPaths } : {}),
     ...(id !== candidate ? { replaces: id } : {}),
   };
   const nextStaff = [...existingStaff, entry];
   writeRecord("staff.json", { ...file, admins: existingAdmins, staff: nextStaff });
   staff = nextStaff;
-  return withEdits({ id, fullName: name, initials: initialsOf(name), mobile: mobileOf(input.mobile), email: entry.email, role: input.role, active: true, original: true });
+  if (godownsList?.length) syncLocalGodownInCharge(id, godownsList);
+  return withEdits({
+    id,
+    fullName: name,
+    initials: initialsOf(name),
+    mobile: mobileOf(input.mobile),
+    email: entry.email,
+    role: input.role,
+    ...(accessPaths ? { accessPaths } : {}),
+    active: true,
+    original: true,
+  });
+}
+
+/** Updates a user's details, role, godown assignments, and custom screen access in staff.json (call inside saving()). */
+export function saveLocalUserDetails(
+  id: string,
+  change: {
+    name?: string;
+    role?: Role;
+    mobile?: string;
+    email?: string | null;
+    designation?: string;
+    godownIds?: string[];
+    accessPaths?: string[] | null;
+  },
+): boolean {
+  const file = (readRecord("staff.json") as Record<string, unknown> | undefined) ?? {};
+  const existingAdmins = Array.isArray(file.admins) ? file.admins.filter(isAdmin) : [];
+  const existingStaff = Array.isArray(file.staff) ? file.staff.filter(isPerson) : [];
+
+  const staffAt = existingStaff.findIndex((p) => personId(p) === id);
+  const adminAt = existingAdmins.findIndex((a) => adminId(a) === id);
+  if (staffAt < 0 && adminAt < 0) return false;
+
+  const prev = staffAt >= 0 ? existingStaff[staffAt] : existingAdmins[adminAt];
+  const prevRole: Role = staffAt >= 0 ? existingStaff[staffAt].role : "owner";
+  const nextRole: Role = change.role ?? prevRole;
+  const name = change.name !== undefined ? change.name.trim() : prev.name.trim();
+  const mobile = change.mobile !== undefined ? change.mobile : prev.mobile;
+  const email = change.email === null ? undefined : change.email !== undefined ? (change.email.trim() || undefined) : prev.email;
+  const designation = change.designation !== undefined ? change.designation.trim() : (prev.designation?.trim() || "Admin");
+  const accessPaths =
+    change.accessPaths === null
+      ? undefined
+      : change.accessPaths !== undefined
+        ? cleanAccessPaths(change.accessPaths)
+        : prev.accessPaths;
+  const prevGodowns = staffAt >= 0 ? existingStaff[staffAt].godowns : undefined;
+  const godownsAssigned = change.godownIds !== undefined ? change.godownIds.filter(isText) : prevGodowns;
+
+  const nextAdmins = existingAdmins.filter((_, i) => i !== adminAt);
+  const nextStaff = existingStaff.filter((_, i) => i !== staffAt);
+
+  if (nextRole === "owner") {
+    const entry: LocalAdmin = {
+      name,
+      mobile,
+      designation: designation || "Admin",
+      ...(email ? { email } : {}),
+      ...(accessPaths ? { accessPaths } : {}),
+      replaces: id,
+    };
+    if (adminAt >= 0) nextAdmins.splice(adminAt, 0, entry);
+    else nextAdmins.push(entry);
+  } else {
+    const entry: LocalPerson = {
+      name,
+      designation,
+      role: nextRole,
+      mobile,
+      ...(email ? { email } : {}),
+      ...(godownsAssigned?.length ? { godowns: godownsAssigned } : {}),
+      ...(accessPaths ? { accessPaths } : {}),
+      replaces: id,
+    };
+    if (staffAt >= 0) nextStaff.splice(staffAt, 0, entry);
+    else nextStaff.push(entry);
+  }
+
+  writeRecord("staff.json", { ...file, admins: nextAdmins, staff: nextStaff });
+  admins = nextAdmins;
+  staff = nextStaff;
+  if (change.godownIds !== undefined) syncLocalGodownInCharge(id, change.godownIds);
+  if (prevRole === "driver" && nextRole !== "driver") saveLocalDriverVehicle(id, "");
+  return true;
 }
 
 /**
@@ -1112,6 +1311,9 @@ export function saveLocalVehicle(id: string, change: VehicleChange): string | nu
   });
   writeRecord("vehicles.json", { ...file, vehicles: next });
   vehicles = next.filter(isVehicle);
+  if (change.category === "rented" && change.driverName?.trim()) {
+    syncLocalRentDriver(change.driverName);
+  }
   return newId;
 }
 

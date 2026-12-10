@@ -62,6 +62,7 @@ export type LoadChoice = {
   godownId: string;
   rented: boolean;
   vehicleId?: string;
+  driverId?: string;
   lines: { productId: string; qty: number }[];
 };
 
@@ -199,9 +200,11 @@ export function NewSaleForm({
   const [transportMode, setTransportMode] = useState<TransportMode>(fromLoad?.rented ? "RENT" : "FOR");
   const [ownVehicleId, setOwnVehicleId] = useState(fromLoad && !fromLoad.rented ? (fromLoad.vehicleId ?? "") : "");
   const [rentedVehicleId, setRentedVehicleId] = useState(fromLoad?.rented ? (fromLoad.vehicleId ?? "") : "");
-  // FOR: one of our drivers (the vehicle's usual driver to start with). RENT: the rented vehicle's own driver, which
+  // FOR: one of our drivers (the load's or vehicle's usual driver to start with). RENT: the rented vehicle's own driver, which
   // comes with the vehicle and isn't chosen separately.
-  const [ownDriverId, setOwnDriverId] = useState("");
+  const [ownDriverId, setOwnDriverId] = useState(
+    () => (!fromLoad?.rented ? (fromLoad?.driverId ?? ownVehicles.find((v) => v.id === fromLoad?.vehicleId)?.driverId ?? "") : ""),
+  );
   const rentDriver = rentedVehicles.find((v) => v.id === rentedVehicleId)?.driver;
   const [customerVehicle, setCustomerVehicle] = useState("");
   // The vehicle's other costs, each with a name ("Toll", "Hamali"…): kept with the sale, never added to the bill.
@@ -259,7 +262,12 @@ export function NewSaleForm({
     },
     { cement: { qty: 0, mt: 0 }, steel: { qty: 0, mt: 0 } } as Record<string, { qty: number; mt: number }>,
   );
-  const freight = transportMode === "RENT" ? num(freightPerBag) * quantities.cement.qty : 0;
+  const bagsCount = lines.reduce((sum, l) => {
+    const pid = l.productId || (products[0] ?? allProducts[0])?.id;
+    const product = pid ? productById(pid) : null;
+    return product?.unit === "bag" ? sum + num(l.qty) : sum;
+  }, 0);
+  const freight = transportMode === "RENT" ? Math.round(num(freightPerBag) * bagsCount * 100) / 100 : 0;
 
   const isOwner = role === "owner";
   const billNumber = Number(billNo);
@@ -792,8 +800,8 @@ export function NewSaleForm({
               label="Freight per bag"
               htmlFor={`${id}-freight`}
               hint={
-                num(freightPerBag) > 0 && quantities.cement.qty > 0
-                  ? `${formatNumber(quantities.cement.qty)} bags × ${formatINR(num(freightPerBag))} = ${formatINR(freight)} to the driver · not on the bill`
+                num(freightPerBag) > 0 && bagsCount > 0
+                  ? `${formatNumber(bagsCount)} bags × ${formatINR(num(freightPerBag))} = ${formatINR(freight)} to the driver · not on the bill`
                   : "What the rented vehicle's driver is paid for each bag · not on the bill"
               }
             >

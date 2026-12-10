@@ -29,5 +29,5 @@ export default function BanksPage() {
 
 async function Accounts() {
   const [accounts, firms] = await Promise.all([getBankAccounts("business"), getFirms()]);
-  return <BankList accounts={accounts} firmNames={Object.fromEntries(firms.map((f) => [f.id, f.name]))} />;
+  return <BankList accounts={accounts} firms={firms.map((f) => ({ id: f.id, name: f.name }))} />;
 }

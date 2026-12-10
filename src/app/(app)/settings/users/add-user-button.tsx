@@ -3,6 +3,7 @@
 import { Plus, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { UserAccessFields } from "@/components/people/user-access-fields";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
@@ -21,8 +22,14 @@ const roleChoices: { value: Role; label: string; defaultDesignation: string }[] 
 
 const defaultDesignationFor = (role: Role) => roleChoices.find((r) => r.value === role)?.defaultDesignation ?? "Staff";
 
-/** Settings › Users & roles › Add user button + modal dialog. */
-export function AddUserButton() {
+/** Shared Add user / Add person button + modal dialog for Settings › Users & roles and Records › People. */
+export function AddUserButton({
+  label = "Add user",
+  godowns = [],
+}: {
+  label?: string;
+  godowns?: { id: string; name: string }[];
+}) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
@@ -34,6 +41,8 @@ export function AddUserButton() {
   const [customDesignation, setCustomDesignation] = useState(false);
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
+  const [godownIds, setGodownIds] = useState<string[]>([]);
+  const [accessPaths, setAccessPaths] = useState<string[] | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -51,6 +60,8 @@ export function AddUserButton() {
     setCustomDesignation(false);
     setMobile("");
     setEmail("");
+    setGodownIds([]);
+    setAccessPaths(null);
     setProblem(null);
   }
 
@@ -64,6 +75,7 @@ export function AddUserButton() {
     if (!customDesignation) {
       setDesignation(defaultDesignationFor(next));
     }
+    if (next !== "godown") setGodownIds([]);
   }
 
   function submit(e: React.FormEvent) {
@@ -71,7 +83,7 @@ export function AddUserButton() {
     if (pending) return;
     setProblem(null);
     startTransition(async () => {
-      const res = await createUserAction({ name, role, designation, mobile, email });
+      const res = await createUserAction({ name, role, designation, mobile, email, godownIds, accessPaths });
       if (!res.ok) {
         setProblem(res.problem);
         return;
@@ -85,7 +97,7 @@ export function AddUserButton() {
   return (
     <>
       <Button type="button" icon={Plus} onClick={() => setOpen(true)}>
-        Add user
+        {label}
       </Button>
 
       <dialog
@@ -98,7 +110,7 @@ export function AddUserButton() {
           if (e.target === dialogRef.current) close();
         }}
         aria-labelledby={`${id}-title`}
-        className="m-auto w-[calc(100%-2rem)] max-w-[480px] rounded-2xl border border-hairline bg-card p-0 text-ink shadow-xl backdrop:bg-black/40"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-[580px] overflow-y-auto rounded-2xl border border-hairline bg-card p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
         <form onSubmit={submit} className="space-y-4 p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
@@ -108,7 +120,7 @@ export function AddUserButton() {
               </span>
               <div>
                 <h2 id={`${id}-title`} className="text-[18px] font-semibold tracking-[-0.3px] text-ink">
-                  Add user
+                  {label}
                 </h2>
                 <p className="text-[13px] text-ink-secondary">Starts with default sign-in code 000000</p>
               </div>
@@ -183,6 +195,15 @@ export function AddUserButton() {
             />
           </Field>
 
+          <UserAccessFields
+            role={role}
+            accessPaths={accessPaths}
+            onChangeAccess={setAccessPaths}
+            godowns={godowns}
+            assignedGodownIds={godownIds}
+            onChangeGodowns={setGodownIds}
+          />
+
           {problem && (
             <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
               {problem}
@@ -194,7 +215,7 @@ export function AddUserButton() {
               Cancel
             </Button>
             <Button type="submit" disabled={pending || name.trim().length < 2 || mobile.length !== 10}>
-              {pending ? "Adding…" : "Add user"}
+              {pending ? "Adding…" : label}
             </Button>
           </div>
         </form>

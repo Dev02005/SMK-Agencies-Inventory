@@ -22,11 +22,13 @@ export function BankCards({ accounts, hrefBase, firmNames = {} }: { accounts: (B
               <span className="block truncate text-[17px] font-semibold tracking-[-0.3px] text-ink">
                 {a.name}
               </span>
-              <span className="block text-[13px] text-ink-secondary">
-                {a.bank} · {maskAccountNo(a.accountNo)}
+              <span className="block text-[13px] font-medium text-ink">
+                {a.bank} · <span className="tabular-nums">{a.ifsc ? a.accountNo : maskAccountNo(a.accountNo)}</span>
               </span>
               {(a.ifsc || a.branch) && (
-                <span className="block text-[12px] text-ink-secondary">{[a.ifsc && `IFSC ${a.ifsc}`, a.branch && `${a.branch} branch`].filter(Boolean).join(" · ")}</span>
+                <span className="block text-[12px] text-ink-secondary tabular-nums">
+                  {[a.ifsc && `IFSC ${a.ifsc}`, a.branch && `${a.branch} branch`].filter(Boolean).join(" · ")}
+                </span>
               )}
               {a.firmId && firmNames[a.firmId] && <span className="mt-1 block truncate text-[12px] font-medium text-accent">{firmNames[a.firmId]}</span>}
             </span>

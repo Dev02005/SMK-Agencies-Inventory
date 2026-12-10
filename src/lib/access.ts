@@ -39,16 +39,77 @@ const access: [path: string, roles: Role[]][] = [
   ["/settings/lists", ["owner", "office"]],
 ];
 
+export type AccessModule = { path: string; label: string; group: "Sales" | "Money" | "Records" | "Insights & Private" | "Settings"; hint: string };
+
+/** Assignable app screens/modules for per-user access control (always-open Home/Account/Notifications excluded). */
+export const ACCESS_MODULES: AccessModule[] = [
+  { path: "/sales", label: "Godown sales", group: "Sales", hint: "View & bill godown sales" },
+  { path: "/sales/lorries", label: "Lorry sales", group: "Sales", hint: "Direct lorry dispatches & updates" },
+  { path: "/sales/suspense", label: "Suspense loads", group: "Sales", hint: "Unassigned truck loads" },
+  { path: "/orders", label: "Orders", group: "Sales", hint: "Customer orders & dispatch status" },
+  { path: "/quotations", label: "Quotations", group: "Sales", hint: "Create & share quotations" },
+  { path: "/purchases", label: "Purchases", group: "Sales", hint: "Godown inward purchases" },
+  { path: "/purchases/lorries", label: "Lorry purchases", group: "Sales", hint: "Company lorry purchases" },
+  { path: "/money", label: "Receipts & payments", group: "Money", hint: "Receipts & party ledger" },
+  { path: "/money/payments", label: "Payments", group: "Money", hint: "Outgoing supplier payments" },
+  { path: "/money/cash", label: "Staff cash", group: "Money", hint: "Daily cash books & balances" },
+  { path: "/money/expenses", label: "Expenses", group: "Money", hint: "Record & view expenses" },
+  { path: "/money/ageing", label: "Ageing & reminders", group: "Money", hint: "Overdue receivables & reminders" },
+  { path: "/money/banks", label: "Banks", group: "Money", hint: "Bank accounts & statements" },
+  { path: "/parties", label: "Parties", group: "Records", hint: "Customers, sub-dealers & suppliers" },
+  { path: "/stock", label: "Stock", group: "Records", hint: "Godown stock & movements" },
+  { path: "/stock/lorries", label: "Lorry stock", group: "Records", hint: "Unsold stock on lorries" },
+  { path: "/people", label: "People", group: "Records", hint: "Staff, roles, access & activity" },
+  { path: "/fleet", label: "Vehicles & trips", group: "Records", hint: "Fleet, drivers, trips & GPS" },
+  { path: "/analytics", label: "Analytics", group: "Insights & Private", hint: "ERP charts & KPI insights" },
+  { path: "/reports", label: "Reports", group: "Insights & Private", hint: "Daybook, sales, ageing & exports" },
+  { path: "/personal", label: "Personal", group: "Insights & Private", hint: "Chits, rents, personal banks" },
+  { path: "/settings/firm", label: "Settings › Firm", group: "Settings", hint: "Firm names, GSTIN & addresses" },
+  { path: "/settings/godowns", label: "Settings › Godowns", group: "Settings", hint: "Godowns & linked items" },
+  { path: "/settings/products", label: "Settings › Products", group: "Settings", hint: "Catalog items, categories & units" },
+  { path: "/settings/reminders", label: "Settings › Reminders", group: "Settings", hint: "Reminder templates & schedules" },
+  { path: "/settings/expense-heads", label: "Settings › Expense heads", group: "Settings", hint: "Manage expense categories" },
+  { path: "/settings/lists", label: "Settings › Lists", group: "Settings", hint: "Party types, regions, rent drivers" },
+  { path: "/settings/users", label: "Settings › Users & roles", group: "Settings", hint: "Add & manage login users" },
+  { path: "/settings/backups", label: "Settings › Backups", group: "Settings", hint: "Database snapshots & downloads" },
+];
+
+const ALL_MODULE_PATHS = new Set(ACCESS_MODULES.map((m) => m.path));
+
 const matches = (pathname: string, path: string) => pathname === path || pathname.startsWith(`${path}/`);
+
+function matchedAccessEntry(pathname: string): [string, Role[]] | undefined {
+  let best: [string, Role[]] | undefined;
+  for (const entry of access) if (matches(pathname, entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
+  return best;
+}
+
+/** Filters an untrusted/saved list down to valid module paths. */
+export function cleanAccessPaths(paths: unknown): string[] | undefined {
+  if (!Array.isArray(paths)) return undefined;
+  return [...new Set(paths.filter((p): p is string => typeof p === "string" && ALL_MODULE_PATHS.has(p)))];
+}
+
+/** The default assignable module paths for a given role. */
+export function defaultPathsForRole(role: Role): string[] {
+  return ACCESS_MODULES.filter((m) => canOpen(role, m.path)).map((m) => m.path);
+}
 
 /** The roles that may open this path. */
 export function rolesFor(pathname: string): Role[] {
-  let best: [string, Role[]] | undefined;
-  for (const entry of access) if (matches(pathname, entry[0]) && (!best || entry[0].length > best[0].length)) best = entry;
-  return best?.[1] ?? allRoles;
+  return matchedAccessEntry(pathname)?.[1] ?? allRoles;
 }
 
 /** Whether someone with this role may open the path. The owner may open everything (and previews the rest with View as). */
 export function canOpen(role: Role, pathname: string): boolean {
   return role === "owner" || rolesFor(pathname).includes(role);
+}
+
+/** Checks per-user custom `accessPaths` first when defined, otherwise falls back to role defaults (`canOpen`). */
+export function canUserOpen(role: Role, pathname: string, accessPaths?: string[]): boolean {
+  if (!accessPaths) return canOpen(role, pathname);
+  const entry = matchedAccessEntry(pathname);
+  if (!entry) return true;
+  const matchedPath = entry[0] === "/api/settings/backups" ? "/settings/backups" : entry[0];
+  return accessPaths.includes(matchedPath);
 }

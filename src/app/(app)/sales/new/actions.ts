@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { addCustomer, addDestination, addRentDriver, getCurrentUser, getParties, getPartyTypes } from "@/lib/data";
 import type { SaleParty } from "./new-sale-form";
 import { isBuyer, type BuyerKind } from "@/lib/party-kinds";
@@ -43,7 +44,11 @@ export async function createRentDriver(input: string): Promise<AddResult> {
   await getCurrentUser();
   const name = cleanName(input);
   if (!name) return { ok: false, problem: "Enter the driver's name (letters only)." };
-  return { ok: true, ...(await addRentDriver(name)) };
+  const res = await addRentDriver(name);
+  revalidatePath("/fleet", "layout");
+  revalidatePath("/people");
+  revalidatePath("/settings/lists");
+  return { ok: true, ...res };
 }
 
 /** New sale › New customer: saves the customer (or sub-dealer) so the bill can be made for them straight away. */

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Analytics" };
 /** Insights › Analytics: live ERP insights, financial trends, stock health, and ageing risk. */
 export default function AnalyticsPage() {
   return (
-    <RoleGuard roles={["owner", "office"]}>
+    <RoleGuard roles={["owner", "office"]} path="/analytics">
       <div className="animate-fade-up space-y-5">
         <PageHeader
           title="Analytics"

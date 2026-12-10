@@ -2,25 +2,23 @@
 
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
+import { createBusinessBankAction } from "@/app/(app)/money/bank-actions";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { DatePicker } from "@/components/ui/date-picker";
-import { addBankAccount, type LocalBankAccount } from "@/lib/bank-book";
-import { todayISO } from "@/lib/format";
-import { BANK_NAMES, bankFromIfsc } from "@/lib/statement-parser";
+import { type LocalBankAccount } from "@/lib/bank-book";
+import { BANK_CHOICES, detectBankByIfsc, IFSC_CODE_RE, OTHER_BANK_CHOICE } from "@/lib/bank-lines";
 
-const OTHER = "Other bank";
 const typeLabels: Record<LocalBankAccount["type"], string> = { current: "current", savings: "savings", od: "OD / CC" };
-const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
-/** A new bank account. The IFSC fills in the bank's name; the account name defaults to "<bank> current". */
-export function AddBankForm({ holder }: { holder: string }) {
+/** A new business bank account saved to the database with firm, account no., IFSC, branch, and opening balance. */
+export function AddBankForm({ firms }: { firms: { id: string; name: string }[] }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
+  const [firmId, setFirmId] = useState(firms[0]?.id ?? "");
   const [bank, setBank] = useState("");
   const [otherBank, setOtherBank] = useState("");
   const [type, setType] = useState<LocalBankAccount["type"]>("current");
@@ -28,49 +26,54 @@ export function AddBankForm({ holder }: { holder: string }) {
   const [accountNo, setAccountNo] = useState("");
   const [ifsc, setIfsc] = useState("");
   const [branch, setBranch] = useState("");
-  const [accountHolder, setAccountHolder] = useState(holder);
   const [opening, setOpening] = useState("");
-  const [openingDate, setOpeningDate] = useState(todayISO());
+  const [saving, setSaving] = useState(false);
 
-  const bankName = bank === OTHER ? otherBank.trim() : bank;
-  const defaultName = bankName ? `${bankName.replace(/ (Bank|of India)$/i, "")} ${typeLabels[type]}` : "";
+  const bankName = bank === OTHER_BANK_CHOICE ? otherBank.trim() : bank;
+  const defaultName = bankName
+    ? [bankName.replace(/ (Bank|of India)$/i, ""), branch.trim() || typeLabels[type]].filter(Boolean).join(" · ")
+    : "";
   const digits = accountNo.replace(/\s/g, "");
-  const missing = !bankName
-    ? "Choose the bank."
-    : !/^\d{6,20}$/.test(digits)
-      ? "Enter the account number (6 to 20 digits)."
-      : ifsc && !IFSC.test(ifsc)
-        ? "The IFSC should look like SBIN0001234 (11 characters)."
-        : opening && Number.isNaN(Number(opening))
-          ? "Enter the opening balance as a number."
-          : null;
+  const missing = !firmId
+    ? "Choose the firm."
+    : !bankName
+      ? "Choose the bank."
+      : !/^\d{6,20}$/.test(digits)
+        ? "Enter the account number (6 to 20 digits)."
+        : !IFSC_CODE_RE.test(ifsc)
+          ? "Enter a valid 11-character IFSC (like HDFC0001012)."
+          : opening && Number.isNaN(Number(opening))
+            ? "Enter the opening balance as a number."
+            : null;
 
   function chooseIfsc(value: string) {
     const code = value.toUpperCase().replace(/\s/g, "");
     setIfsc(code);
-    const detected = IFSC.test(code) ? bankFromIfsc(code) : undefined;
-    if (detected && !bank) setBank(detected);
+    if (bank) return;
+    const detected = detectBankByIfsc(code);
+    if (detected) setBank(detected);
   }
 
-  function save() {
-    if (missing) return;
-    try {
-      const saved = addBankAccount({
-        bank: bankName,
-        name: name.trim() || defaultName,
-        accountNo: digits,
-        ifsc: ifsc || undefined,
-        branch: branch.trim() || undefined,
-        holder: accountHolder.trim() || undefined,
-        type,
-        openingBalance: Number(opening) || 0,
-        openingDate,
-      });
-      toast(`${saved.name} added. Saved on this device until the database is connected.`);
-      router.push(`/money/banks/${saved.id}`);
-    } catch (error) {
-      toast((error as Error).message);
+  async function save() {
+    if (missing || saving) return;
+    setSaving(true);
+    const result = await createBusinessBankAction({
+      firmId,
+      bank: bankName,
+      name: name.trim() || defaultName,
+      accountNo: digits,
+      ifsc,
+      branch: branch.trim() || undefined,
+      openingBalance: Number(opening) || 0,
+    });
+    setSaving(false);
+    if (!result.ok) {
+      toast(result.error, "error");
+      return;
     }
+    toast(`${result.name} added`);
+    router.push(`/money/banks/${result.id}`);
+    router.refresh();
   }
 
   return (
@@ -78,17 +81,27 @@ export function AddBankForm({ holder }: { holder: string }) {
       className="surface space-y-4 p-5 md:p-6"
       onSubmit={(e) => {
         e.preventDefault();
-        save();
+        void save();
       }}
     >
+      <Field label="Firm" htmlFor={`${id}-firm`}>
+        <Select
+          id={`${id}-firm`}
+          label="Firm"
+          value={firmId}
+          onChange={setFirmId}
+          options={firms.map((f) => ({ value: f.id, label: f.name }))}
+        />
+      </Field>
+
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="IFSC" htmlFor={`${id}-ifsc`} hint="Fills in the bank for you">
-          <input id={`${id}-ifsc`} className={inputClass} placeholder="SBIN0001234" maxLength={11} autoCapitalize="characters" value={ifsc} onChange={(e) => chooseIfsc(e.target.value)} />
+        <Field label="IFSC code" htmlFor={`${id}-ifsc`} hint="Fills in the bank for you">
+          <input id={`${id}-ifsc`} className={inputClass} placeholder="HDFC0001012" maxLength={11} autoCapitalize="characters" value={ifsc} onChange={(e) => chooseIfsc(e.target.value)} />
         </Field>
         <Field label="Bank" htmlFor={`${id}-bank`}>
-          <Select id={`${id}-bank`} label="Bank" placeholder="Choose the bank" value={bank} onChange={setBank} options={[...BANK_NAMES, OTHER].map((b) => ({ value: b, label: b }))} />
+          <Select id={`${id}-bank`} label="Bank" placeholder="Choose the bank" value={bank} onChange={setBank} options={BANK_CHOICES.map((b) => ({ value: b, label: b }))} searchable />
         </Field>
-        {bank === OTHER && (
+        {bank === OTHER_BANK_CHOICE && (
           <Field label="Bank name" htmlFor={`${id}-other`} className="sm:col-span-2">
             <input id={`${id}-other`} className={inputClass} value={otherBank} onChange={(e) => setOtherBank(e.target.value)} />
           </Field>
@@ -97,7 +110,7 @@ export function AddBankForm({ holder }: { holder: string }) {
           <input id={`${id}-no`} className={inputClass} inputMode="numeric" autoComplete="off" value={accountNo} onChange={(e) => setAccountNo(e.target.value.replace(/[^\d\s]/g, ""))} />
         </Field>
         <Field label="Branch" htmlFor={`${id}-branch`}>
-          <input id={`${id}-branch`} className={inputClass} placeholder="Branch name" value={branch} onChange={(e) => setBranch(e.target.value)} />
+          <input id={`${id}-branch`} className={inputClass} placeholder="Srikakulam / Polaki" value={branch} onChange={(e) => setBranch(e.target.value)} />
         </Field>
       </div>
 
@@ -119,23 +132,17 @@ export function AddBankForm({ holder }: { holder: string }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Name in the app" htmlFor={`${id}-name`} hint="What staff see in lists">
-          <input id={`${id}-name`} className={inputClass} placeholder={defaultName || "SBI current"} value={name} onChange={(e) => setName(e.target.value)} />
+          <input id={`${id}-name`} className={inputClass} placeholder={defaultName || "HDFC · Srikakulam"} value={name} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <Field label="Account holder" htmlFor={`${id}-holder`}>
-          <input id={`${id}-holder`} className={inputClass} value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} />
-        </Field>
-        <Field label="Opening balance" htmlFor={`${id}-opening`} hint={type === "od" ? "Use a minus sign for money drawn (e.g. −64,85,460)" : "Leave empty for a new account"}>
+        <Field label="Opening balance" htmlFor={`${id}-opening`} hint={type === "od" ? "Use a minus sign for money drawn (e.g. −64,85,460)" : "Leave empty for zero"}>
           <AffixInput id={`${id}-opening`} prefix="₹" inputMode="decimal" value={opening} onChange={(e) => setOpening(e.target.value.replace(/[^\d.-]/g, ""))} />
-        </Field>
-        <Field label="Balance as on" htmlFor={`${id}-date`}>
-          <DatePicker id={`${id}-date`} label="Opening date" value={openingDate} onChange={setOpeningDate} />
         </Field>
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-3 border-t border-hairline pt-4">
         {missing && <p className="mr-auto text-[13px] text-ink-secondary">{missing}</p>}
-        <Button type="submit" disabled={Boolean(missing)}>
-          Add bank
+        <Button type="submit" disabled={Boolean(missing) || saving}>
+          {saving ? "Saving…" : "Add bank"}
         </Button>
       </div>
     </form>

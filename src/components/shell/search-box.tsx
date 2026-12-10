@@ -8,7 +8,7 @@ import type { Role } from "@/lib/data/types";
 import { home, visibleSections } from "@/lib/sections";
 
 /** Finds screens for now; parties and bills join the results once the database is connected. */
-export function SearchBox({ role, className }: { role: Role; className?: string }) {
+export function SearchBox({ role, accessPaths, className }: { role: Role; accessPaths?: string[]; className?: string }) {
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -34,7 +34,7 @@ export function SearchBox({ role, className }: { role: Role; className?: string 
     return title.startsWith(q) ? 0 : title.includes(q) ? 1 : s.description.toLowerCase().includes(q) ? 2 : 3;
   };
   const matches = q
-    ? [home, ...visibleSections(role)]
+    ? [home, ...visibleSections(role, accessPaths)]
         .map((s) => ({ s, r: rank(s) }))
         .filter((m) => m.r < 3)
         .sort((a, b) => a.r - b.r)

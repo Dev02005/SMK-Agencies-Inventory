@@ -6,8 +6,9 @@ import { addExpense, addPayment, addReceipt, getCurrentUser, updateExpense, upda
 export async function createExpenseAction(input: Omit<Expense, "id" | "expenseNo">) {
   try {
     const expense = await addExpense(input);
-    revalidatePath("/money");
-    revalidatePath("/money/expenses");
+    revalidatePath("/money", "layout");
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/people", "layout");
     revalidatePath("/dashboard");
     return { ok: true as const, expense };
   } catch (err) {
@@ -18,8 +19,8 @@ export async function createExpenseAction(input: Omit<Expense, "id" | "expenseNo
 export async function createReceiptAction(input: Omit<Receipt, "id" | "receiptNo">) {
   try {
     const receipt = await addReceipt(input);
-    revalidatePath("/money");
-    revalidatePath("/parties");
+    revalidatePath("/money", "layout");
+    revalidatePath("/parties", "layout");
     revalidatePath("/dashboard");
     return { ok: true as const, receipt };
   } catch (err) {
@@ -30,8 +31,9 @@ export async function createReceiptAction(input: Omit<Receipt, "id" | "receiptNo
 export async function createPaymentAction(input: Omit<Payment, "id" | "paymentNo">) {
   try {
     const payment = await addPayment(input);
-    revalidatePath("/money");
-    revalidatePath("/parties");
+    revalidatePath("/money", "layout");
+    revalidatePath("/parties", "layout");
+    revalidatePath("/fleet/drivers");
     revalidatePath("/dashboard");
     return { ok: true as const, payment };
   } catch (err) {
@@ -70,6 +72,7 @@ export async function updatePaymentAction(id: string, input: Omit<Payment, "id" 
     const payment = await updatePayment(id, input);
     revalidatePath("/money", "layout");
     revalidatePath("/parties", "layout");
+    revalidatePath("/fleet/drivers");
     return { ok: true as const, payment };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
@@ -83,6 +86,8 @@ export async function updateExpenseAction(id: string, input: Omit<Expense, "id" 
   try {
     const expense = await updateExpense(id, input);
     revalidatePath("/money", "layout");
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/people", "layout");
     return { ok: true as const, expense };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };

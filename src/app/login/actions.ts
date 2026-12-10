@@ -45,7 +45,7 @@ export async function lookUpLogin(loginId: string): Promise<LookUpResult> {
   return { ok: true, ...person };
 }
 
-export type SignInResult = { ok: false } | { ok: true; user: { id: string; role: Role }; next: string };
+export type SignInResult = { ok: false } | { ok: true; user: { id: string; role: Role; accessPaths?: string[] }; next: string };
 
 /** Mobile number or email, and password. The browser then opens `next` with the person's own screens. */
 export async function signIn(loginId: string, password: string, next?: string): Promise<SignInResult> {
@@ -56,7 +56,7 @@ export async function signIn(loginId: string, password: string, next?: string): 
     return { ok: false };
   }
   await startSession(user.id, user.role as Role);
-  return { ok: true, user: { id: user.id, role: user.role as Role }, next: safeNext(next) };
+  return { ok: true, user: { id: user.id, role: user.role as Role, ...(user.accessPaths ? { accessPaths: user.accessPaths } : {}) }, next: safeNext(next) };
 }
 
 /** Signs out (also re-locks Personal). "midnight" tells the sign-in page why. */

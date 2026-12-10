@@ -3,53 +3,105 @@
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { UserAccessFields } from "@/components/people/user-access-fields";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
+import { FilterChips } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { defaultPathsForRole } from "@/lib/access";
+import type { Role } from "@/lib/data/types";
+import { roleLabels } from "@/lib/labels";
 import { updateStaff } from "./actions";
 
 export type VehicleOption = { id: string; label: string; hint?: string };
+export type GodownOption = { id: string; name: string };
+
+const roleOptions: { value: Role; label: string }[] = [
+  { value: "office", label: roleLabels.office },
+  { value: "field", label: roleLabels.field },
+  { value: "godown", label: roleLabels.godown },
+  { value: "driver", label: roleLabels.driver },
+  { value: "owner", label: "Admin (full access)" },
+];
 
 /**
- * The owner's card on a staff member's page: name, mobile number, designation and, for a driver, the vehicle they
- * drive (the one sales fill them in for). "Edit" opens the fields; saving shows the change everywhere.
+ * The owner's card on a person's profile: view & edit name, role, mobile, email, designation,
+ * vehicle (drivers), assigned godowns, and per-user screen access overrides.
  */
 export function StaffEditor({
   person,
   vehicles,
+  godowns = [],
 }: {
-  person: { id: string; name: string; mobile: string; designation: string; isDriver: boolean; vehicleId?: string; vehicleLabel?: string };
+  person: {
+    id: string;
+    name: string;
+    role: Role;
+    mobile: string;
+    email?: string;
+    designation: string;
+    vehicleId?: string;
+    vehicleLabel?: string;
+    godownIds?: string[];
+    accessPaths?: string[];
+    editable?: boolean;
+  };
   /** Our own lorries and vans, with who drives each now (drivers only). */
   vehicles: VehicleOption[];
+  godowns?: GodownOption[];
 }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(person.name);
+  const [role, setRole] = useState<Role>(person.role);
   const [mobile, setMobile] = useState(person.mobile);
+  const [email, setEmail] = useState(person.email ?? "");
   const [designation, setDesignation] = useState(person.designation);
   const [vehicleId, setVehicleId] = useState(person.vehicleId ?? "");
+  const [godownIds, setGodownIds] = useState<string[]>(person.godownIds ?? []);
+  const [accessPaths, setAccessPaths] = useState<string[] | null>(person.accessPaths ?? null);
   const [problem, setProblem] = useState<string>();
   const [pending, startTransition] = useTransition();
 
   const missing =
-    name.trim().length < 2 ? "Enter the name." : mobile.length !== 10 ? "Enter the 10-digit mobile number." : designation.trim().length < 2 ? "Enter the designation." : undefined;
+    name.trim().length < 2
+      ? "Enter the name."
+      : mobile.length !== 10
+        ? "Enter the 10-digit mobile number."
+        : designation.trim().length < 2
+          ? "Enter the designation."
+          : undefined;
 
   function reset() {
     setName(person.name);
+    setRole(person.role);
     setMobile(person.mobile);
+    setEmail(person.email ?? "");
     setDesignation(person.designation);
     setVehicleId(person.vehicleId ?? "");
+    setGodownIds(person.godownIds ?? []);
+    setAccessPaths(person.accessPaths ?? null);
     setProblem(undefined);
   }
 
   function save() {
     if (missing || pending) return;
     startTransition(async () => {
-      const result = await updateStaff(person.id, { name, mobile, designation, vehicleId: person.isDriver ? vehicleId : undefined });
+      const result = await updateStaff(person.id, {
+        name,
+        role,
+        mobile,
+        email,
+        designation,
+        vehicleId: role === "driver" ? vehicleId : undefined,
+        godownIds,
+        accessPaths,
+      });
       if (!result.ok) {
         setProblem(result.problem);
         return;
@@ -60,53 +112,91 @@ export function StaffEditor({
     });
   }
 
+  const assignedGodownNames = godowns
+    .filter((g) => (person.godownIds ?? []).includes(g.id))
+    .map((g) => g.name)
+    .join(", ");
+
+  const accessSummary = person.accessPaths
+    ? `Custom (${person.accessPaths.length} screens)`
+    : `Role default (${defaultPathsForRole(person.role).length} screens)`;
+
   if (!editing) {
     return (
       <SectionCard
-        title="Details"
+        title="Details, role & access"
         action={
-          <Button variant="secondary" onClick={() => (reset(), setEditing(true))} className="gap-1.5">
-            <Pencil size={16} strokeWidth={1.9} aria-hidden />
-            Edit
-          </Button>
+          person.editable !== false ? (
+            <Button variant="secondary" onClick={() => (reset(), setEditing(true))} className="gap-1.5">
+              <Pencil size={16} strokeWidth={1.9} aria-hidden />
+              Edit role &amp; access
+            </Button>
+          ) : undefined
         }
       >
-        <dl className="space-y-2 text-[15px]">
+        <dl className="grid gap-x-8 gap-y-2.5 text-[15px] sm:grid-cols-2">
           <Row label="Name" value={person.name} />
+          <Row label="Role" value={roleLabels[person.role]} />
           <Row label="Mobile" value={person.mobile ? `+91 ${person.mobile}` : "Not set"} warn={person.mobile.length !== 10} />
+          <Row label="Email" value={person.email || "Not set"} />
           <Row label="Designation" value={person.designation} />
-          {person.isDriver && <Row label="Vehicle" value={person.vehicleLabel ?? "Not assigned"} warn={!person.vehicleLabel} />}
+          <div className="flex items-center justify-between gap-4">
+            <dt className="text-ink-secondary">Screen access</dt>
+            <dd>
+              <Chip tone={person.accessPaths ? "accent" : "neutral"}>{accessSummary}</Chip>
+            </dd>
+          </div>
+          {person.role === "driver" && <Row label="Vehicle" value={person.vehicleLabel ?? "Not assigned"} warn={!person.vehicleLabel} />}
+          {(person.role === "godown" || (person.godownIds?.length ?? 0) > 0) && (
+            <Row label="Godowns" value={assignedGodownNames || "All godowns"} />
+          )}
         </dl>
       </SectionCard>
     );
   }
 
   return (
-    <SectionCard title="Edit details">
+    <SectionCard title="Edit details, role & access">
       <form
-        className="grid gap-4 sm:grid-cols-2"
+        className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
-        <Field label="Name" htmlFor={`${id}-name`}>
-          <input id={`${id}-name`} className={inputClass} maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setProblem(undefined))} autoFocus />
-        </Field>
-        <Field label="Mobile number" htmlFor={`${id}-mobile`} hint="Also what they sign in with">
-          <AffixInput
-            id={`${id}-mobile`}
-            prefix="+91"
-            inputMode="numeric"
-            autoComplete="off"
-            value={mobile}
-            onChange={(e) => (setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)), setProblem(undefined))}
-          />
-        </Field>
-        <Field label="Designation" htmlFor={`${id}-designation`}>
-          <input id={`${id}-designation`} className={inputClass} maxLength={40} value={designation} onChange={(e) => (setDesignation(e.target.value), setProblem(undefined))} />
-        </Field>
-        {person.isDriver && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" htmlFor={`${id}-name`}>
+            <input id={`${id}-name`} className={inputClass} maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setProblem(undefined))} autoFocus />
+          </Field>
+          <Field label="Mobile number" htmlFor={`${id}-mobile`} hint="Also what they sign in with">
+            <AffixInput
+              id={`${id}-mobile`}
+              prefix="+91"
+              inputMode="numeric"
+              autoComplete="off"
+              value={mobile}
+              onChange={(e) => (setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)), setProblem(undefined))}
+            />
+          </Field>
+          <Field label="Designation" htmlFor={`${id}-designation`}>
+            <input id={`${id}-designation`} className={inputClass} maxLength={40} value={designation} onChange={(e) => (setDesignation(e.target.value), setProblem(undefined))} />
+          </Field>
+          <Field label="Email (optional)" htmlFor={`${id}-email`}>
+            <input id={`${id}-email`} type="email" className={inputClass} maxLength={100} value={email} onChange={(e) => (setEmail(e.target.value), setProblem(undefined))} />
+          </Field>
+        </div>
+
+        <FilterChips<Role>
+          label="Role"
+          value={role}
+          onChange={(next) => {
+            setRole(next);
+            setProblem(undefined);
+          }}
+          options={roleOptions}
+        />
+
+        {role === "driver" && (
           <Field label="Vehicle" htmlFor={`${id}-vehicle`} hint="Sales fill in this driver when this vehicle is chosen">
             <Select
               id={`${id}-vehicle`}
@@ -118,10 +208,26 @@ export function StaffEditor({
             />
           </Field>
         )}
-        {(problem || missing) && <p className="text-[13px] text-danger sm:col-span-2">{problem ?? missing}</p>}
-        <div className="flex items-center gap-4 sm:col-span-2">
+
+        <UserAccessFields
+          role={role}
+          accessPaths={accessPaths}
+          onChangeAccess={(next) => {
+            setAccessPaths(next);
+            setProblem(undefined);
+          }}
+          godowns={godowns}
+          assignedGodownIds={godownIds}
+          onChangeGodowns={(ids) => {
+            setGodownIds(ids);
+            setProblem(undefined);
+          }}
+        />
+
+        {(problem || missing) && <p className="text-[13px] text-danger">{problem ?? missing}</p>}
+        <div className="flex items-center gap-4">
           <Button type="submit" disabled={Boolean(missing) || pending}>
-            {pending ? "Saving…" : "Save"}
+            {pending ? "Saving…" : "Save changes"}
           </Button>
           <Button variant="plain" disabled={pending} onClick={() => (reset(), setEditing(false))}>
             Cancel

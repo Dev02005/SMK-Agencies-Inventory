@@ -60,6 +60,8 @@ export type Profile = {
   /** Optional; they can sign in with this instead of their mobile number. */
   email?: string;
   role: Role;
+  /** Optional explicit screen path overrides (when unset, the role's defaults apply). */
+  accessPaths?: string[];
   active: boolean;
   /** Set when they have a profile photo (Settings › Account); changes with each new photo, served at /profile-photo/{id}. */
   photoVersion?: string;
@@ -152,6 +154,13 @@ export type Receipt = {
   reference?: string;
   collectedBy?: string;
   remarks?: string;
+  bankAccountId?: string;
+  bankName?: string;
+  bankAccountNo?: string;
+  bankIfsc?: string;
+  bankBranch?: string;
+  firmId?: string;
+  firmName?: string;
 };
 
 /** Money we pay out to a supplier company or lorry owner. */
@@ -164,6 +173,13 @@ export type Payment = {
   mode: PaymentMode;
   reference?: string;
   remarks?: string;
+  bankAccountId?: string;
+  bankName?: string;
+  bankAccountNo?: string;
+  bankIfsc?: string;
+  bankBranch?: string;
+  firmId?: string;
+  firmName?: string;
 };
 
 export type Purchase = {

@@ -27,6 +27,8 @@ export function ConfirmRequest({
   transportMode,
   nextBillNo,
   charges = [],
+  initialFreightPerBag,
+  initialVehicleCosts = [],
 }: {
   saleId: string;
   lines: RequestLine[];
@@ -36,6 +38,10 @@ export function ConfirmRequest({
   nextBillNo: number;
   /** Charges already on the sale (Hamali, Loading…): shown and counted in the total, as approving keeps them. */
   charges?: { name: string; amount: number }[];
+  /** Rent freight per bag already entered on the request, if any. */
+  initialFreightPerBag?: number;
+  /** Vehicle costs already entered on the request, if any. */
+  initialVehicleCosts?: { name: string; amount: number }[];
 }) {
   const id = useId();
   const router = useRouter();
@@ -43,10 +49,15 @@ export function ConfirmRequest({
   const [billNo, setBillNo] = useState(String(nextBillNo));
   const [rates, setRates] = useState(lines.map((l) => (l.initialRate ? String(l.initialRate) : "")));
   const [discount, setDiscount] = useState("");
-  const [vehicleCosts, setVehicleCosts] = useState<OtherCharge[]>([]);
+  const [freightPerBag, setFreightPerBag] = useState(initialFreightPerBag ? String(initialFreightPerBag) : "");
+  const [vehicleCosts, setVehicleCosts] = useState<OtherCharge[]>(() =>
+    initialVehicleCosts.map((c, i) => ({ key: i + 1, name: c.name, amount: String(c.amount) })),
+  );
   const [saving, setSaving] = useState(false);
   const [asking, setAsking] = useState(false);
   const charged = transportMode !== "EX";
+  const bags = lines.filter((l) => l.unit === "bag").reduce((s, l) => s + l.qty, 0);
+  const rentFreight = transportMode === "RENT" ? Math.round(num(freightPerBag) * bags * 100) / 100 : 0;
 
   const totals = computeTotals({
     lines: lines.map((l, i) => ({ qty: l.qty, rate: num(rates[i]) })),
@@ -74,6 +85,7 @@ export function ConfirmRequest({
       billNo: bill,
       rates: lines.map((l, i) => ({ productId: l.productId, rate: num(rates[i]) })),
       discountAmount: num(discount),
+      ...(transportMode === "RENT" ? { freightPerBag: num(freightPerBag) || 0 } : {}),
       vehicleCosts: charged ? filledCharges(vehicleCosts) : undefined,
     });
     setSaving(false);
@@ -141,6 +153,16 @@ export function ConfirmRequest({
         <Field label="Discount" htmlFor={`${id}-discount`}>
           <AffixInput id={`${id}-discount`} prefix="₹" inputMode="decimal" placeholder="0" value={discount} onChange={(e) => setDiscount(e.target.value)} />
         </Field>
+        {transportMode === "RENT" && (
+          <Field
+            label="Freight per bag"
+            htmlFor={`${id}-freight`}
+            hint={rentFreight > 0 ? `${formatNumber(bags)} bags × ${formatINR(num(freightPerBag))} = ${formatINR(rentFreight)}` : "Not on the bill"}
+            className="sm:col-span-2"
+          >
+            <AffixInput id={`${id}-freight`} prefix="₹" suffix="/ bag" inputMode="decimal" placeholder="0" value={freightPerBag} onChange={(e) => setFreightPerBag(e.target.value)} />
+          </Field>
+        )}
       </div>
       {charged && (
         <div className="mt-4 border-t border-hairline pt-4">

@@ -1,28 +1,33 @@
+import { headers } from "next/headers";
 import { Suspense, type ReactNode } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { RoleGuard } from "@/components/ui/sub-nav";
+import { canUserOpen } from "@/lib/access";
 import { getCurrentUser } from "@/lib/data";
 
 /**
- * Shows its children only to the owner. Checked on the server against the signed-in person, so nobody else gets
- * the data at all; only the owner's own screens show it.
+ * Shows its children only to the owner, or to users explicitly granted access to `path` via per-user access rules.
  */
-export async function OwnerOnly({ what, children }: { what: string; children: ReactNode }) {
+export async function OwnerOnly({ what, path, children }: { what: string; path?: string; children: ReactNode }) {
   const denied = <div className="surface px-6 py-12 text-center text-[15px] text-ink-secondary">Only the owner can see {what}.</div>;
-  const user = await getCurrentUser();
-  if (user.role !== "owner") return denied;
+  const [user, headerStore] = await Promise.all([getCurrentUser(), headers()]);
+  const currentPath = path ?? headerStore.get("x-ska-path") ?? undefined;
+  const allowed = currentPath && user.accessPaths ? canUserOpen(user.role, currentPath, user.accessPaths) : user.role === "owner";
+  if (!allowed) return denied;
   return (
-    <RoleGuard roles={["owner"]} fallback={denied}>
+    <RoleGuard roles={["owner"]} path={currentPath} fallback={denied}>
       {children}
     </RoleGuard>
   );
 }
 
-/** A whole page for the owner only: for anyone else nothing of the page is rendered or sent, only the notice. */
-export function OwnerPage({ what, children }: { what: string; children: ReactNode }) {
+/** A whole page for the owner (or explicitly authorized user): for anyone else nothing of the page is rendered or sent. */
+export function OwnerPage({ what, path, children }: { what: string; path?: string; children: ReactNode }) {
   return (
     <Suspense fallback={<ListSkeleton />}>
-      <OwnerOnly what={what}>{children}</OwnerOnly>
+      <OwnerOnly what={what} path={path}>
+        {children}
+      </OwnerOnly>
     </Suspense>
   );
 }

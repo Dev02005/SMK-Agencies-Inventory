@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
-import { activeHref, moreTab, roleTabs } from "@/lib/sections";
+import { activeHref, moreTab, tabsForUser } from "@/lib/sections";
 
 /** iPhone-style bottom tab bar, phone widths only. "More" is active for any screen not in the role's four tabs. */
-export function TabBar({ pathname, role }: { pathname: string; role: Role }) {
-  const tabs = roleTabs[role];
+export function TabBar({ pathname, role, accessPaths }: { pathname: string; role: Role; accessPaths?: string[] }) {
+  const tabs = tabsForUser(role, accessPaths);
   const active = activeHref(pathname, tabs.map((t) => t.href)) ?? moreTab.href;
 
   return (

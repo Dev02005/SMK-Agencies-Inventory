@@ -1,4 +1,16 @@
 import type { PaymentMode } from "@/lib/data/types";
+import { BANK_NAMES, bankFromIfsc } from "@/lib/statement-parser";
+
+export const IFSC_CODE_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
+export const OTHER_BANK_CHOICE = "Other bank";
+export const BANK_CHOICES = ["APGB", ...BANK_NAMES, OTHER_BANK_CHOICE];
+
+/** Detects the display bank name from an 11-character IFSC code (treating `UBIN0CG...` as APGB). */
+export function detectBankByIfsc(ifsc: string): string | undefined {
+  const code = ifsc.toUpperCase().replace(/\s/g, "");
+  if (!IFSC_CODE_RE.test(code)) return undefined;
+  return code.startsWith("UBIN0CG") ? "APGB" : bankFromIfsc(code);
+}
 
 /**
  * A line from a bank statement waiting to become a receipt (money in) or a payment (money out). The owner or the
@@ -92,8 +104,8 @@ export function guessParty<P extends { id: string; name: string; mobile?: string
   return best?.party;
 }
 
-/** "HDFC Bank ·0447" for a bank account. */
-export function accountLabel(a: { bank: string; name?: string; accountNo: string }) {
-  const last = a.accountNo.replace(/\D/g, "").slice(-4);
-  return `${a.name || a.bank}${last ? ` ·${last}` : ""}`;
+/** Identifies a bank account with bank/name, account number, IFSC, and optional firm. */
+export function accountLabel(a: { bank: string; name?: string; accountNo: string; ifsc?: string; firmName?: string }) {
+  const parts = [a.name || a.bank, a.accountNo, a.ifsc && `IFSC ${a.ifsc}`, a.firmName].filter(Boolean);
+  return parts.join(" · ");
 }

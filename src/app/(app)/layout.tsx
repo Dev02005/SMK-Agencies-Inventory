@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { MidnightSignOut, SignedInSync } from "@/components/shell/midnight-sign-out";
 import { UnsavedGuard } from "@/components/shell/unsaved-guard";
 import { PartyTypesProvider } from "@/components/party-types";
+import { canUserOpen } from "@/lib/access";
 import { requireSession } from "@/lib/auth";
 import { getAppName, getCurrentUser, getPartyTypes, getShellProfiles } from "@/lib/data";
 import { getMyNotifications } from "@/lib/notifications";
@@ -41,11 +44,16 @@ async function WithPartyTypes({ children }: { children: ReactNode }) {
 }
 
 async function SessionCheck() {
-  const [{ until, isSysAdmin }, user] = await Promise.all([requireSession(), getCurrentUser()]);
+  const [{ until, isSysAdmin }, user, headerStore] = await Promise.all([requireSession(), getCurrentUser(), headers()]);
+  const currentPath = headerStore.get("x-ska-path");
+  if (!isSysAdmin) {
+    if (user.role === "driver" && !(user.accessPaths?.length)) redirect("/login");
+    if (currentPath && !canUserOpen(user.role, currentPath, user.accessPaths)) redirect("/");
+  }
   return (
     <>
       <MidnightSignOut until={until} loginPath={isSysAdmin ? "/sysadmin/login" : "/login"} />
-      <SignedInSync id={user.id} role={user.role} />
+      <SignedInSync id={user.id} role={user.role} accessPaths={user.accessPaths} />
     </>
   );
 }

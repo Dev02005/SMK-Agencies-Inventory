@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cleanAccessPaths } from "@/lib/access";
 import { addUser, getCurrentUser } from "@/lib/data";
 import type { Profile, Role } from "@/lib/data/types";
 import { allRoles, roleLabels } from "@/lib/labels";
@@ -12,6 +13,8 @@ export type CreateUserInput = {
   designation: string;
   mobile: string;
   email?: string;
+  godownIds?: string[];
+  accessPaths?: string[] | null;
 };
 
 export type CreateUserResult = { ok: true; user: Profile } | { ok: false; problem: string };
@@ -50,11 +53,15 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
     return { ok: false, problem: "Enter a valid email address, or leave it blank." };
   }
 
-  const res = await addUser({ name, role, designation, mobile, email: email || undefined });
+  const godownIds = Array.isArray(input?.godownIds) ? input.godownIds.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : undefined;
+  const accessPaths = input?.accessPaths === null ? undefined : cleanAccessPaths(input?.accessPaths);
+
+  const res = await addUser({ name, role, designation, mobile, email: email || undefined, godownIds, accessPaths });
   if (!res.ok) return res;
 
   revalidatePath("/settings/users");
   revalidatePath("/people");
+  revalidatePath(`/people/${res.user.id}`);
   revalidatePath("/people/mapping");
   revalidatePath("/settings/godowns");
   revalidatePath("/sysadmin");

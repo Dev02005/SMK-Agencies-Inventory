@@ -23,7 +23,7 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
-import { rolesFor } from "@/lib/access";
+import { canUserOpen, rolesFor } from "@/lib/access";
 import { allRoles } from "@/lib/labels";
 import type { Role } from "@/lib/data/types";
 
@@ -258,8 +258,24 @@ export const quickAddItems: { label: string; href: string; icon: LucideIcon; ton
   { label: "Order", href: "/orders/new", icon: ClipboardList, tone: "blue", roles: ["owner", "office", "field"] },
 ];
 
-export function visibleSections(role: Role): Section[] {
-  return sections.filter((s) => s.roles.includes(role));
+export function visibleSections(role: Role, accessPaths?: string[]): Section[] {
+  return sections.filter((s) => canUserOpen(role, s.href, accessPaths));
+}
+
+/** Bottom bar tabs for mobile widths, filtered to screens the user can access. */
+export function tabsForUser(role: Role, accessPaths?: string[]): Tab[] {
+  if (!accessPaths) return roleTabs[role];
+  const baseTabs = roleTabs[role].filter((t) => canUserOpen(role, t.href, accessPaths));
+  if (baseTabs.length >= 4) return baseTabs.slice(0, 4);
+  const picked = new Set(baseTabs.map((t) => t.href));
+  for (const s of visibleSections(role, accessPaths)) {
+    if (baseTabs.length >= 4) break;
+    if (!picked.has(s.href)) {
+      baseTabs.push({ href: s.href, title: s.title, icon: s.icon });
+      picked.add(s.href);
+    }
+  }
+  return baseTabs;
 }
 
 /** The most specific nav href that matches the current path ("/money/cash" beats "/money"). */

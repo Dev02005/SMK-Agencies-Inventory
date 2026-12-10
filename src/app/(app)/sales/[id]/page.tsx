@@ -161,6 +161,8 @@ async function SaleDetail({ params }: { params: PageProps<"/sales/[id]">["params
               transportMode={sale.transportMode}
               nextBillNo={sale.billNo ?? nextBillNo}
               charges={billChargeLines(sale)}
+              initialFreightPerBag={sale.freightPerBag}
+              initialVehicleCosts={sale.vehicleCosts}
             />
           </RoleGuard>
         ) : (

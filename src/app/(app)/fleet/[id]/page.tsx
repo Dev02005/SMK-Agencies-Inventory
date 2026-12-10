@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
-import { getProfiles, getVehicle, getVehicles } from "@/lib/data";
+import { getProfiles, getRentDrivers, getVehicle, getVehicles } from "@/lib/data";
 import { VehicleEditor } from "./vehicle-editor";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { expenseHeadLabel } from "@/lib/labels";
@@ -32,7 +32,7 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
   const { id } = await params;
   const v = await getVehicle(id);
   if (!v) notFound();
-  const [profiles, vehicles] = await Promise.all([getProfiles(), getVehicles()]);
+  const [profiles, vehicles, rentDrivers] = await Promise.all([getProfiles(), getVehicles(), getRentDrivers()]);
   // Our drivers, each with the vehicle they drive now, for the editor's Driver list.
   const drivers = profiles
     .filter((p) => p.role === "driver" && p.active)
@@ -62,6 +62,7 @@ async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["par
               driverMobile: v.rentDriver?.mobile,
             }}
             drivers={drivers}
+            rentDrivers={rentDrivers}
           />
         </div>
       )}

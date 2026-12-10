@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AddBankForm } from "@/components/money/add-bank-form";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getFirm } from "@/lib/data";
+import { getFirms } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Add bank" };
 
@@ -14,7 +14,7 @@ export default function AddBankPage() {
       <PageHeader
         back={<BackLink href="/money/banks">Banks</BackLink>}
         title="Add bank"
-        subtitle="A business bank account. You can then add entries to it or import its statement."
+        subtitle="A business bank account linked to its firm, account number, and IFSC."
       />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <AddBankData />
@@ -24,8 +24,7 @@ export default function AddBankPage() {
 }
 
 async function AddBankData() {
-  // The form starts on today's date, so it is made per visit rather than built ahead.
   await connection();
-  const firm = await getFirm();
-  return <AddBankForm holder={firm.name} />;
+  const firms = await getFirms();
+  return <AddBankForm firms={firms.map((f) => ({ id: f.id, name: f.name }))} />;
 }

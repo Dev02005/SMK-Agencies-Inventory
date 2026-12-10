@@ -9,10 +9,12 @@ import { SearchBox } from "./search-box";
 export function TopBar({
   user,
   role,
+  accessPaths,
   notices,
 }: {
   user: Profile;
   role: Role;
+  accessPaths?: string[];
   notices: Promise<Notice[]>;
 }) {
   return (
@@ -22,7 +24,7 @@ export function TopBar({
           <Image src="/logo.png" alt="Sri Kameswari Agencies" width={110} height={46} priority className="h-7 w-auto object-contain" />
         </Link>
 
-        <SearchBox role={role} className="hidden md:block" />
+        <SearchBox role={role} accessPaths={accessPaths} className="hidden md:block" />
 
         <div className="ml-auto flex items-center gap-2.5">
           <NotificationBell notices={notices} role={role} profileId={user.id} />

@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -258,7 +258,18 @@ export async function addDestination(name: string): Promise<{ name: string; adde
 /** Drivers of rented vehicles, A to Z (New sale › Rent › Driver). */
 export async function getRentDrivers(): Promise<string[]> {
   await live();
-  return [...localRentDrivers()].sort((a, b) => a.localeCompare(b));
+  const seen = new Map<string, string>();
+  for (const name of localRentDrivers()) {
+    const clean = name.trim();
+    if (clean) seen.set(clean.toLowerCase(), clean);
+  }
+  for (const v of base.vehicles) {
+    if (v.category === "rented" && v.rentDriver?.name) {
+      const clean = v.rentDriver.name.trim();
+      if (clean && !seen.has(clean.toLowerCase())) seen.set(clean.toLowerCase(), clean);
+    }
+  }
+  return [...seen.values()].sort((a, b) => a.localeCompare(b));
 }
 
 export async function deleteRentDriver(name: string): Promise<boolean> {
@@ -514,7 +525,13 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         date: r.date,
         kind: "receipt",
         ref: `Receipt ${r.receiptNo}`,
-        narration: `Received by ${r.mode.toUpperCase()}${r.reference ? ` · ${r.reference}` : ""}`,
+        narration: [
+          `Received by ${r.mode.toUpperCase()}`,
+          r.bankName ? `${r.bankName}${r.bankIfsc ? ` (IFSC ${r.bankIfsc})` : ""}` : undefined,
+          r.reference,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         debit: 0,
         credit: r.amount,
       }),
@@ -539,7 +556,13 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         date: p.date,
         kind: "payment",
         ref: `Payment ${p.paymentNo}`,
-        narration: `Paid by ${p.mode.toUpperCase()}${p.reference ? ` · ${p.reference}` : ""}`,
+        narration: [
+          `Paid by ${p.mode.toUpperCase()}`,
+          p.bankName ? `${p.bankName}${p.bankIfsc ? ` (IFSC ${p.bankIfsc})` : ""}` : undefined,
+          p.reference,
+        ]
+          .filter(Boolean)
+          .join(" · "),
         debit: p.amount,
         credit: 0,
       }),
@@ -549,7 +572,10 @@ function ledgerFor(partyId: string): LedgerEntry[] {
   const theirVehicles = new Set(base.vehicles.filter((v) => v.category === "rented" && v.ownerPartyId === partyId).map((v) => v.id));
   if (theirVehicles.size)
     localSales()
-      .filter((s) => s.vehicleId && theirVehicles.has(s.vehicleId) && (s.freight ?? 0) > 0 && s.status !== "cancelled" && !s.sample)
+      .filter((s) => {
+        const vid = resolveTripVehicle(s)?.id;
+        return vid && theirVehicles.has(vid) && (s.freight ?? 0) > 0 && s.status !== "cancelled" && !s.sample;
+      })
       .forEach((s) =>
         rows.push({
           date: s.billDate,
@@ -832,6 +858,18 @@ export type TripInput = {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
+const normPlate = (v?: string) => v?.replace(/[\s-]+/g, "").toUpperCase() ?? "";
+
+/** Resolves the fleet vehicle for a sale by `vehicleId`, or falls back to matching `vehicleNo` by plate. */
+function resolveTripVehicle(s: Pick<Sale, "vehicleId" | "vehicleNo">) {
+  if (s.vehicleId) {
+    const byId = base.vehicles.find((v) => v.id === s.vehicleId);
+    if (byId) return byId;
+  }
+  const plate = normPlate(s.vehicleNo);
+  return plate ? base.vehicles.find((v) => normPlate(v.number) === plate) : undefined;
+}
+
 /**
  * Cleans a sale's trip details: EX (the customer's vehicle) has none. FOR keeps our vehicle and driver; RENT keeps the
  * rented vehicle, its own driver and the freight (rate × bags of the bag items). Vehicle costs are kept for FOR and RENT.
@@ -860,6 +898,7 @@ export type ApproveSaleInput = {
   billNo: number;
   rates: { productId: string; rate: number }[];
   discountAmount?: number;
+  freightPerBag?: number;
   vehicleCosts?: { name: string; amount: number }[];
 };
 
@@ -885,13 +924,22 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
     // Named charges: kept clean, and the bill's other charges and total follow them.
     const charges = input.charges === undefined ? undefined : cleanCharges(input.charges);
     const otherCharge = charges ? Math.round(charges.reduce((s, c) => s + c.amount, 0) * 100) / 100 : input.otherCharge;
+    const loadDriverId =
+      !load?.rented && !input.driverId && load?.driver?.name
+        ? base.profiles.find((p) => p.role === "driver" && p.fullName.trim().toLowerCase() === load.driver!.name.trim().toLowerCase())?.id
+        : undefined;
     const sale: Sale = {
       ...input,
       charges: charges?.length ? charges : undefined,
       otherCharge,
       total: Math.max(0, Math.round((input.total - (input.otherCharge || 0) + otherCharge) * 100) / 100),
       id,
-      ...tripOf({ ...input, vehicleId: input.vehicleId ?? load?.vehicleId, vehicleNo: input.vehicleNo ?? load?.vehicleNo }),
+      ...tripOf({
+        ...input,
+        vehicleId: input.vehicleId ?? load?.vehicleId,
+        driverId: input.driverId ?? loadDriverId,
+        vehicleNo: input.vehicleNo ?? load?.vehicleNo,
+      }),
       billNo: input.status === "saved" ? (billNo ?? nextBillNumberNow()) : undefined,
       createdBy: user?.id ?? "u-office",
     };
@@ -1005,7 +1053,11 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
       unloadingCharge: old.unloadingCharge ?? 0,
       // Vehicle, driver, freight and vehicle costs: as sent, or the old ones when the form didn't send them.
       ...("vehicleId" in input
-        ? tripOf({ ...input, vehicleNo: old.vehicleNo, vehicleCosts: input.vehicleCosts ?? old.vehicleCosts })
+        ? tripOf({
+            ...input,
+            vehicleNo: input.transportMode === "EX" ? undefined : input.vehicleId ? old.vehicleNo : undefined,
+            vehicleCosts: input.vehicleCosts ?? old.vehicleCosts,
+          })
         : tripOf({ ...old, transportMode: input.transportMode, lines: input.lines })),
     };
     saveLocalSale(sale);
@@ -1053,6 +1105,20 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
     const subtotal = updatedLines.reduce((acc, l) => acc + l.qty * l.rate, 0);
     const discountAmount = input.discountAmount ?? sale.discountAmount ?? 0;
     const total = Math.max(0, subtotal - discountAmount + (sale.transportCharge ?? 0) + (sale.otherCharge ?? 0));
+    const hasCosts = input.vehicleCosts !== undefined;
+    const hasRate = input.freightPerBag !== undefined;
+    const approvedTrip =
+      hasRate || hasCosts
+        ? tripOf({
+            transportMode: sale.transportMode,
+            lines: updatedLines,
+            vehicleId: sale.vehicleId,
+            driverId: sale.driverId,
+            vehicleNo: sale.vehicleNo,
+            freightPerBag: hasRate ? input.freightPerBag : sale.freightPerBag,
+            vehicleCosts: hasCosts ? input.vehicleCosts : sale.vehicleCosts,
+          })
+        : undefined;
 
     const updatedSale: Sale = {
       ...sale,
@@ -1062,6 +1128,12 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
       discountAmount,
       total,
       status: "saved",
+      ...(approvedTrip
+        ? {
+            ...approvedTrip,
+            rentDriver: approvedTrip.rentDriver ?? sale.rentDriver,
+          }
+        : {}),
     };
 
     saveLocalSale(updatedSale);
@@ -1491,12 +1563,46 @@ export async function getReceipts(): Promise<(Receipt & { partyName: string })[]
     .sort((a, b) => b.date.localeCompare(a.date) || b.receiptNo - a.receiptNo);
 }
 
+const EMPTY_BANK_META = {
+  bankAccountId: undefined,
+  bankName: undefined,
+  bankAccountNo: undefined,
+  bankIfsc: undefined,
+  bankBranch: undefined,
+  firmId: undefined,
+  firmName: undefined,
+} as const;
+
+/** Resolves denormalized bank, IFSC, account number, and firm identification from a business bank account id. */
+function bankMetaOf(mode: string, bankAccountId: string | undefined, firms: { id: string; name: string }[]) {
+  if (mode === "cash" || !bankAccountId) return EMPTY_BANK_META;
+  const account = base.bankAccounts.find((a) => a.id === bankAccountId);
+  if (!account) return EMPTY_BANK_META;
+  const firm = account.firmId ? firms.find((f) => f.id === account.firmId) : undefined;
+  return {
+    bankAccountId: account.id,
+    bankName: account.bank,
+    bankAccountNo: account.accountNo,
+    bankIfsc: account.ifsc,
+    bankBranch: account.branch,
+    firmId: account.firmId,
+    firmName: firm?.name,
+  };
+}
+
 export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Promise<Receipt> {
+  const firms = await loadFirms();
   return saving(() => {
     const existing = localReceipts();
     const receiptNo = existing.reduce((max, r) => Math.max(max, r.receiptNo), 0) + 1;
     const id = `rec-${Date.now()}`;
-    const receipt: Receipt = { ...input, id, receiptNo };
+    const meta = bankMetaOf(input.mode, input.bankAccountId, firms);
+    const receipt: Receipt = {
+      ...input,
+      ...(meta.bankAccountId || input.mode === "cash" ? meta : {}),
+      id,
+      receiptNo,
+    };
     saveLocalReceipt(receipt);
     return receipt;
   });
@@ -1504,21 +1610,46 @@ export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Prom
 
 /** Changes a receipt; it keeps its id and receipt no. */
 export async function updateReceipt(id: string, input: Omit<Receipt, "id" | "receiptNo">): Promise<Receipt> {
+  const firms = await loadFirms();
   return saving(() => {
     const old = localReceipts().find((r) => r.id === id);
     if (!old) throw new Error("This receipt is no longer there. Reload the page.");
-    const { partyId, date, amount, mode, reference, collectedBy, remarks } = input;
-    return saveLocalReceipt({ id, receiptNo: old.receiptNo, partyId, date, amount, mode, reference, collectedBy, remarks });
+    const { partyId, date, amount, mode, reference, collectedBy, remarks, bankAccountId } = input;
+    const meta = bankMetaOf(mode, bankAccountId, firms);
+    return saveLocalReceipt({
+      id,
+      receiptNo: old.receiptNo,
+      partyId,
+      date,
+      amount,
+      mode,
+      reference,
+      collectedBy,
+      remarks,
+      ...meta,
+    });
   });
 }
 
 /** Changes a payment; it keeps its id and payment no. */
 export async function updatePayment(id: string, input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
+  const firms = await loadFirms();
   return saving(() => {
     const old = localPayments().find((p) => p.id === id);
     if (!old) throw new Error("This payment is no longer there. Reload the page.");
-    const { partyId, date, amount, mode, reference, remarks } = input;
-    return saveLocalPayment({ id, paymentNo: old.paymentNo, partyId, date, amount, mode, reference, remarks });
+    const { partyId, date, amount, mode, reference, remarks, bankAccountId } = input;
+    const meta = bankMetaOf(mode, bankAccountId, firms);
+    return saveLocalPayment({
+      id,
+      paymentNo: old.paymentNo,
+      partyId,
+      date,
+      amount,
+      mode,
+      reference,
+      remarks,
+      ...meta,
+    });
   });
 }
 
@@ -1531,11 +1662,18 @@ export async function getPayments(): Promise<(Payment & { partyName: string })[]
 }
 
 export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
+  const firms = await loadFirms();
   return saving(() => {
     const existing = localPayments();
     const paymentNo = existing.reduce((max, p) => Math.max(max, p.paymentNo), 0) + 1;
     const id = `pay-${Date.now()}`;
-    const payment: Payment = { ...input, id, paymentNo };
+    const meta = bankMetaOf(input.mode, input.bankAccountId, firms);
+    const payment: Payment = {
+      ...input,
+      ...(meta.bankAccountId || input.mode === "cash" ? meta : {}),
+      id,
+      paymentNo,
+    };
     saveLocalPayment(payment);
     return payment;
   });
@@ -1891,6 +2029,32 @@ export async function getReminders() {
 /** An account's book: expenses paid from it and cash deposited into it. Receipts and payments don't name an account yet. */
 function bankEntries(accountId: string): (BankEntry & { balance: number })[] {
   const entries: BankEntry[] = [];
+  localReceipts()
+    .filter((r) => r.mode !== "cash" && r.bankAccountId === accountId)
+    .forEach((r) =>
+      entries.push({
+        id: r.id,
+        accountId,
+        date: r.date,
+        amount: r.amount,
+        description: `Receipt #${r.receiptNo} · ${partyName(r.partyId)} (${r.mode.toUpperCase()})${r.bankIfsc ? ` · IFSC ${r.bankIfsc}` : ""}`,
+        ref: r.reference,
+        href: `/money/receipts/${r.id}/edit`,
+      }),
+    );
+  localPayments()
+    .filter((p) => p.mode !== "cash" && p.bankAccountId === accountId)
+    .forEach((p) =>
+      entries.push({
+        id: p.id,
+        accountId,
+        date: p.date,
+        amount: -p.amount,
+        description: `Payment #${p.paymentNo} · ${partyName(p.partyId)} (${p.mode.toUpperCase()})${p.bankIfsc ? ` · IFSC ${p.bankIfsc}` : ""}`,
+        ref: p.reference,
+        href: `/money/payments/${p.id}/edit`,
+      }),
+    );
   localExpenses()
     .filter((e) => e.paidFrom === accountId)
     .forEach((e) => entries.push({ id: e.id, accountId, date: e.date, amount: -e.amount, description: e.description, href: "/money/expenses" }));
@@ -1911,12 +2075,71 @@ export async function getBankAccounts(scope: "business" | "personal" = "business
     .map((a) => ({ ...a, balance: bankEntries(a.id).at(-1)?.balance ?? a.openingBalance }));
 }
 
+/** Business bank accounts formatted for pickers and filters, with firm name, account number, IFSC, and branch. */
+export async function getBusinessBankOptions() {
+  const [accounts, firms] = await Promise.all([getBankAccounts("business"), loadFirms()]);
+  const firmById = new Map(firms.map((f) => [f.id, f.name]));
+  return accounts.map((a) => ({
+    id: a.id,
+    bank: a.bank,
+    name: a.name,
+    accountNo: a.accountNo,
+    ifsc: a.ifsc,
+    branch: a.branch,
+    firmName: a.firmId ? firmById.get(a.firmId) : undefined,
+  }));
+}
+
 /** Adds one of the owner's personal bank accounts (Personal › Banks › Add bank), saved in the records. */
 export async function addPersonalBankAccount(account: { bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; openingBalance: number }) {
   return saving(() => {
     const saved = addLocalPersonalBank(account);
     base.loadBanks();
     return saved;
+  });
+}
+
+/** Adds a business bank account (Money › Banks › Add bank) linked to a firm, saved in banks.json. */
+export async function addBusinessBankAccount(account: {
+  firmId: string;
+  bank: string;
+  name: string;
+  accountNo: string;
+  ifsc?: string;
+  branch?: string;
+  openingBalance: number;
+}) {
+  return saving(() => {
+    const saved = addLocalBusinessBank(account);
+    base.loadBanks();
+    return saved;
+  });
+}
+
+/** Updates a business or personal bank account in banks.json. */
+export async function updateBusinessBankAccount(
+  id: string,
+  change: Partial<{ firmId: string; bank: string; name: string; accountNo: string; ifsc: string; branch: string; openingBalance: number }>,
+) {
+  return saving(() => {
+    const updated = updateLocalBankAccount(id, change);
+    if (!updated) return null;
+    base.loadBanks();
+    return updated;
+  });
+}
+
+/** Removes a bank account from banks.json (when no receipts, payments, or expenses point to it). */
+export async function deleteBusinessBankAccount(id: string) {
+  return saving(() => {
+    const inUse =
+      localReceipts().some((r) => r.bankAccountId === id) ||
+      localPayments().some((p) => p.bankAccountId === id) ||
+      localExpenses().some((e) => e.paidFrom === id);
+    if (inUse) throw new Error("This bank account is linked to existing transactions and cannot be deleted.");
+    const ok = removeLocalBankAccount(id);
+    if (ok) base.loadBanks();
+    return ok;
   });
 }
 
@@ -2062,12 +2285,12 @@ function designationsNow(): Record<string, string> {
   };
 }
 
-/** Everyone who can sign in, with their designation, from one fetch of the records (the sign-in screen). Drivers don't sign in. */
+/** Everyone who can sign in, with their designation, from one fetch of the records. Drivers sign in only if granted access. */
 export async function getSignInPeople(): Promise<(Profile & { designation: string })[]> {
   const [, app] = await Promise.all([live(), loadAppName()]);
   const designations = designationsNow();
   return base.profiles
-    .filter((p) => p.active && p.role !== "driver" && isEmployeeSignInAllowed(p, app.employee.access))
+    .filter((p) => p.active && (p.role !== "driver" || (p.accessPaths?.length ?? 0) > 0) && isEmployeeSignInAllowed(p, app.employee.access))
     .map((p) => ({ ...p, designation: designations[p.id] ?? "" }));
 }
 
@@ -2077,11 +2300,13 @@ export async function getEmployees() {
     const profile = base.profiles.find((p) => p.id === e.profileId)!;
     // The vehicle they drive: the one the owner set them on (Vehicles and New sale read the same).
     const drives = base.vehicles.find((v) => v.driverId === e.profileId);
+    const godownsCount = base.godowns.filter((g) => g.inCharge?.includes(e.profileId)).length;
     return {
       ...profile,
       ...e,
       vehicle: drives ? base.vehicleLabel(drives) : e.vehicle,
       vehicleId: drives?.id,
+      godownsCount,
       partiesCount: base.parties.filter((p) => p.assignedTo === e.profileId).length,
       loanBalance: notStoredYet.loans.filter((l) => l.profileId === e.profileId).reduce((s, l) => s + loanBalance(l), 0),
     };
@@ -2090,16 +2315,162 @@ export async function getEmployees() {
 
 export async function getEmployee(id: string) {
   await live();
-  const employee = (await getEmployees()).find((e) => e.id === id);
-  if (!employee) return undefined;
-  const parties = (await getParties()).filter((p) => p.assignedTo === id);
+  const profile = base.profiles.find((p) => p.id === id);
+  if (!profile) return undefined;
+  const existingEmp = (await getEmployees()).find((e) => e.id === id);
+  const designations = designationsNow();
+  const drives = base.vehicles.find((v) => v.driverId === id);
+
+  const baseRecord = existingEmp ?? {
+    ...profile,
+    profileId: profile.id,
+    designation: designations[profile.id] ?? "Admin",
+    joinedOn: "",
+    monthlySalary: 0,
+    areas: [],
+    vehicle: drives ? base.vehicleLabel(drives) : undefined,
+    vehicleId: drives?.id,
+    godownsCount: base.godowns.filter((g) => g.inCharge?.includes(profile.id)).length,
+    partiesCount: base.parties.filter((p) => p.assignedTo === profile.id).length,
+    loanBalance: 0,
+  };
+
+  const [allParties, cashSummary, allSales, allPurchases, allOrders, allReceipts, allExpenses, allProducts] = await Promise.all([
+    getParties(),
+    getCashSummary(),
+    getSales(),
+    getPurchases(),
+    getOrders(),
+    getReceipts(),
+    getExpenses(),
+    getProducts(),
+  ]);
+
+  const parties = allParties.filter((p) => p.assignedTo === id);
+  const partyIds = new Set(parties.map((p) => p.id));
+  const assignedGodowns = base.godowns.filter((g) => g.inCharge?.includes(id));
+  const assignedGodownIds = new Set(assignedGodowns.map((g) => g.id));
+  const godownName = (gid?: string) => base.godowns.find((g) => g.id === gid)?.name ?? "";
+  const qtyTotal = (lines: SaleLine[]) =>
+    lines.reduce((s, l) => s + (allProducts.find((p) => p.id === l.productId)?.unit === "bag" ? l.qty : 0), 0);
+
+  // Driver trips: matched by explicit driverId on the sale, or (when unset) the assigned driver on the vehicle.
+  const driverTrips = allSales
+    .filter((s) => !s.sample && s.status !== "cancelled" && s.transportMode === "FOR" && (s.driverId ? s.driverId === id : resolveTripVehicle(s)?.driverId === id))
+    .map((s) => ({
+      saleId: s.id,
+      billNo: s.billNo,
+      date: s.billDate,
+      partyName: s.partyName,
+      destination: s.destination,
+      vehicleNo: s.vehicleNo ?? resolveTripVehicle(s)?.number,
+      bags: qtyTotal(s.lines),
+      freight: s.transportCharge,
+    }));
+
+  // Godown sales & purchases at their assigned godowns (plus bills they entered).
+  const godownSales = allSales
+    .filter((s) => s.status !== "cancelled" && (assignedGodownIds.has(s.godownId ?? "") || (profile.role === "godown" && s.createdBy === id)))
+    .map((s) => ({
+      id: s.id,
+      billNo: s.billNo,
+      date: s.billDate,
+      partyName: s.partyName,
+      godownName: godownName(s.godownId),
+      status: s.status,
+      total: s.total,
+      bags: qtyTotal(s.lines),
+    }));
+
+  const godownPurchases = allPurchases
+    .filter((p) => assignedGodownIds.has(p.godownId ?? ""))
+    .map((p) => ({
+      id: p.id,
+      purchaseNo: p.purchaseNo,
+      date: p.invoiceDate,
+      companyName: p.companyName,
+      godownName: godownName(p.godownId),
+      total: p.total,
+    }));
+
+  // Staff sales (created by them or for their assigned parties).
+  const staffSales = allSales
+    .filter((s) => s.status !== "cancelled" && (s.createdBy === id || partyIds.has(s.partyId)))
+    .map((s) => ({
+      id: s.id,
+      billNo: s.billNo,
+      date: s.billDate,
+      partyName: s.partyName,
+      status: s.status,
+      total: s.total,
+      createdByMe: s.createdBy === id,
+    }));
+
+  const staffReceipts = allReceipts
+    .filter((r) => r.collectedBy === id)
+    .map((r) => ({
+      id: r.id,
+      receiptNo: r.receiptNo,
+      date: r.date,
+      partyId: r.partyId,
+      partyName: r.partyName,
+      mode: r.mode,
+      amount: r.amount,
+    }));
+
+  const staffOrders = allOrders
+    .filter((o) => o.takenBy === id || (o.godownId && assignedGodownIds.has(o.godownId)))
+    .map((o) => ({
+      id: o.id,
+      orderNo: o.orderNo,
+      date: o.date,
+      partyName: o.partyName,
+      status: o.status,
+      godownName: godownName(o.godownId),
+    }));
+
+  const staffExpenses = allExpenses
+    .filter((e) => e.paidBy === id)
+    .map((e) => ({
+      id: e.id,
+      expenseNo: e.expenseNo,
+      date: e.date,
+      headLabel: e.headLabel,
+      description: e.description,
+      amount: e.amount,
+    }));
+
+  const cashEntriesList = cashEntries(id);
+  const month = today.slice(0, 7);
+  const inMonthCash = cashEntriesList.filter((c) => c.date.startsWith(month));
+  const cashClosing = cashSummary.find((c) => c.holder === id)?.closing ?? 0;
+
   return {
-    ...employee,
+    ...baseRecord,
+    editable: isEditableUser(id),
+    assignedGodownIds: assignedGodowns.map((g) => g.id),
     parties,
     target: (await getTargets()).find((t) => t.profileId === id),
     visits: (await getVisits()).filter((v) => v.profileId === id),
     loans: (await getLoans()).filter((l) => l.profileId === id),
     slips: notStoredYet.salarySlips.filter((s) => s.profileId === id),
+    activity: {
+      trips: driverTrips,
+      cash: {
+        closing: cashClosing,
+        advances: inMonthCash.filter((c) => c.kind === "handover_in").reduce((s, c) => s + c.amount, 0),
+        spent: -inMonthCash.filter((c) => c.kind === "expense").reduce((s, c) => s + c.amount, 0),
+        returned: -inMonthCash.filter((c) => c.kind === "handover_out").reduce((s, c) => s + c.amount, 0),
+        entries: [...cashEntriesList].reverse().slice(0, 12),
+      },
+      godowns: assignedGodowns,
+      godownSales,
+      godownPurchases,
+      sales: staffSales,
+      receipts: staffReceipts,
+      orders: staffOrders,
+      expenses: staffExpenses,
+    },
   };
 }
 
@@ -2111,35 +2482,62 @@ function rebuildPeopleAndFleet() {
 }
 
 /**
- * The owner's changes to a staff member: name (shown everywhere; their records stay theirs), mobile number,
- * designation and, for a driver, the vehicle they drive.
+ * The owner's changes to a user: name (shown everywhere; their records stay theirs), role, mobile number,
+ * email, designation, vehicle (for drivers), godown assignments, and custom screen access.
  */
 export async function updateStaffDetails(
   id: string,
-  change: { name: string; mobile: string; designation: string; vehicleId?: string },
+  change: {
+    name: string;
+    role?: Role;
+    mobile: string;
+    email?: string;
+    designation: string;
+    vehicleId?: string;
+    godownIds?: string[];
+    accessPaths?: string[] | null;
+  },
 ): Promise<{ ok: true } | { ok: false; problem: string }> {
   const person = (await getProfiles()).find((p) => p.id === id);
-  if (!person || person.role === "owner") return { ok: false, problem: "That person is no longer on the staff list." };
-  if (!isLocalStaff(id)) return { ok: false, problem: "That person is not on the staff list." };
-  if (change.mobile !== person.mobile && (await getProfiles()).some((p) => p.id !== id && p.mobile === change.mobile)) {
+  if (!person || id === "u-owner") return { ok: false, problem: "That user cannot be edited here." };
+  if (!isEditableUser(id)) return { ok: false, problem: "That person is not on the staff list." };
+  const profiles = await getProfiles();
+  if (change.mobile !== person.mobile && profiles.some((p) => p.id !== id && p.mobile === change.mobile)) {
     return { ok: false, problem: "Someone else already signs in with that mobile number." };
   }
+  const email = change.email?.trim().toLowerCase();
+  if (email && profiles.some((p) => p.id !== id && p.email?.toLowerCase() === email)) {
+    return { ok: false, problem: "Someone else already uses that email address." };
+  }
+  const nextRole = change.role ?? person.role;
   return saving(() => {
-    if (person.role === "driver" && change.vehicleId !== undefined && !saveLocalDriverVehicle(id, change.vehicleId)) return { ok: false as const, problem: "Choose one of our own vehicles." };
+    if (nextRole === "driver" && change.vehicleId !== undefined && !saveLocalDriverVehicle(id, change.vehicleId)) {
+      return { ok: false as const, problem: "Choose one of our own vehicles." };
+    }
     if (change.name !== person.fullName) saveLocalProfileEdit(id, { name: change.name });
-    saveLocalStaffFields(id, { mobile: change.mobile, designation: change.designation });
+    saveLocalUserDetails(id, {
+      name: change.name,
+      role: nextRole,
+      mobile: change.mobile,
+      email: change.email !== undefined ? (change.email.trim() || null) : undefined,
+      designation: change.designation,
+      godownIds: change.godownIds,
+      accessPaths: change.accessPaths,
+    });
     rebuildPeopleAndFleet();
     return { ok: true as const };
   });
 }
 
-/** Settings › Users & roles: adds a new staff member or admin (owner only). */
+/** Settings › Users & roles / People: adds a new staff member or admin (owner only). */
 export async function addUser(input: {
   name: string;
   role: Role;
   designation: string;
   mobile: string;
   email?: string;
+  godownIds?: string[];
+  accessPaths?: string[];
 }): Promise<{ ok: true; user: Profile } | { ok: false; problem: string }> {
   if ((await getCurrentUser()).role !== "owner") return { ok: false, problem: "Only the owner can add users." };
   const profiles = await getProfiles();
@@ -2532,51 +2930,73 @@ function tripBags(s: Pick<Sale, "lines">) {
 
 const formatRate = (n: number) => `₹${n.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-/** Every FOR or RENT sale with a vehicle is one trip, newest first; cancelled sales and samples are left out. */
+/** Rent freight for a trip (stored `freight`, or `freightPerBag × bags`), falling back to transportCharge for FOR/legacy. */
+function tripFreight(s: Pick<Sale, "transportMode" | "transportCharge" | "freight" | "freightPerBag" | "lines">) {
+  if (s.transportMode === "RENT") {
+    const rent = s.freight ?? (s.freightPerBag ? round2(s.freightPerBag * tripBags(s)) : 0);
+    return rent || s.transportCharge || 0;
+  }
+  return s.transportCharge || 0;
+}
+
+/** Every FOR or RENT sale with a vehicle (by id or plate) is one trip, newest first; cancelled sales and samples are left out. */
 function saleTrips() {
+  const deleted = new Set(deletedSales());
   return localSales()
-    .filter((s) => s.vehicleId && s.transportMode !== "EX" && s.status !== "cancelled" && !s.sample && !deletedSales().includes(s.id))
+    .filter((s) => s.transportMode !== "EX" && s.status !== "cancelled" && !s.sample && !deleted.has(s.id) && Boolean(resolveTripVehicle(s)))
     .sort((a, b) => b.billDate.localeCompare(a.billDate));
 }
 
 /** One trip per sale, for a driver's or a vehicle's trip list: date, bill, party, place, bags and rent freight. */
 function tripRow(s: Sale) {
+  const vehicle = resolveTripVehicle(s);
+  const rentFreight = s.freight ?? (s.freightPerBag ? round2(s.freightPerBag * tripBags(s)) : 0);
   return {
     saleId: s.id,
     date: s.billDate,
     billNo: s.billNo,
     partyName: partyName(s.partyId),
     destination: s.destination,
-    vehicleNo: s.vehicleNo,
+    vehicleNo: s.vehicleNo ?? vehicle?.number,
     bags: tripBags(s),
     freightPerBag: s.freightPerBag ?? 0,
-    freight: s.freight ?? 0,
+    freight: rentFreight,
     costs: (s.vehicleCosts ?? []).reduce((n, c) => n + c.amount, 0),
   };
 }
 
 export async function getTrips() {
   await live();
-  const fromSales: Trip[] = saleTrips().map((s) => ({
-    id: `t-${s.id}`,
-    date: s.billDate,
-    vehicleId: s.vehicleId!,
-    driverId: s.driverId,
-    saleIds: [s.id],
-    startKm: 0,
-    status: "completed",
-  }));
+  const fromSales: Trip[] = saleTrips().map((s) => {
+    const vehicle = resolveTripVehicle(s)!;
+    return {
+      id: `t-${s.id}`,
+      date: s.billDate,
+      vehicleId: vehicle.id,
+      driverId: s.driverId,
+      saleIds: [s.id],
+      startKm: 0,
+      status: "completed",
+    };
+  });
   return [...notStoredYet.trips, ...fromSales].filter((t) => base.vehicles.some((v) => v.id === t.vehicleId)).map((t) => {
     const vehicle = base.vehicles.find((v) => v.id === t.vehicleId)!;
     const label = base.vehicleLabel(vehicle);
     const stops = t.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
+    const rentDriverName = vehicle.rentDriver?.name || stops[0]?.rentDriver?.name;
+    const ownDriverId = t.driverId || (vehicle.category !== "rented" ? vehicle.driverId : undefined);
     return {
       ...t,
+      driverId: ownDriverId,
       vehicleLabel: label,
-      driverName: staffName(t.driverId),
-      stops: stops.map((s) => ({ saleId: s.id, billNo: s.billNo, partyName: partyName(s.partyId), destination: s.destination, lines: s.lines, freight: s.transportCharge })),
+      driverName: ownDriverId
+        ? staffName(ownDriverId)
+        : vehicle.category === "rented"
+          ? (rentDriverName ?? "Rent driver")
+          : "Unassigned",
+      stops: stops.map((s) => ({ saleId: s.id, billNo: s.billNo, partyName: partyName(s.partyId), destination: s.destination, lines: s.lines, freight: tripFreight(s) })),
       km: t.endKm !== undefined ? t.endKm - t.startKm : undefined,
-      freightCharged: stops.reduce((s, x) => s + x.transportCharge, 0),
+      freightCharged: stops.reduce((s, x) => s + tripFreight(x), 0),
       fuel: localExpenses().filter((e) => e.date === t.date && e.head === "fuel" && e.tag?.label === label).reduce((s, e) => s + e.amount, 0),
     };
   });
@@ -2586,6 +3006,10 @@ export async function getTrips() {
 export async function getDrivers() {
   await live();
   const cash = await getCashSummary();
+  const deleted = new Set(deletedSales());
+  const forSales = localSales()
+    .filter((s) => s.transportMode === "FOR" && s.status !== "cancelled" && !s.sample && !deleted.has(s.id))
+    .sort((a, b) => b.billDate.localeCompare(a.billDate));
   const trips = saleTrips();
   const own = base.profiles
     .filter((p) => p.role === "driver")
@@ -2603,7 +3027,9 @@ export async function getDrivers() {
         spent: -inMonth.filter((e) => e.kind === "expense").reduce((s, e) => s + e.amount, 0),
         returned: -inMonth.filter((e) => e.kind === "handover_out").reduce((s, e) => s + e.amount, 0),
         loanBalance: notStoredYet.loans.filter((l) => l.profileId === p.id).reduce((s, l) => s + loanBalance(l), 0),
-        trips: trips.filter((s) => s.transportMode === "FOR" && s.driverId === p.id).map(tripRow),
+        trips: forSales
+          .filter((s) => (s.driverId ? s.driverId === p.id : resolveTripVehicle(s)?.driverId === p.id))
+          .map(tripRow),
         entries,
       };
     });
@@ -2618,9 +3044,13 @@ export async function getDrivers() {
       kind: "rented" as const,
       vehicle: v,
       balance: parties.find((p) => p.id === v.ownerPartyId)?.balance ?? 0,
-      trips: trips.filter((s) => s.transportMode === "RENT" && s.vehicleId === v.id).map(tripRow),
+      trips: trips.filter((s) => s.transportMode === "RENT" && resolveTripVehicle(s)?.id === v.id).map(tripRow),
     }));
-  return { own, rented };
+  const assignedNames = new Set(
+    rented.map((r) => r.vehicle.rentDriver?.name?.trim().toLowerCase()).filter(Boolean),
+  );
+  const unassignedRentDrivers = (await getRentDrivers()).filter((d) => !assignedNames.has(d.toLowerCase()));
+  return { own, rented, unassignedRentDrivers };
 }
 
 /** Vehicles with a GPS position (none until a tracker is connected) and the places we deliver to. */

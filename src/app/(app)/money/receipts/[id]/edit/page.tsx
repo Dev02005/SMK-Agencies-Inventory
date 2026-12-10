@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, getFirm, getParties, getProfiles, getReceipts } from "@/lib/data";
+import { getBusinessBankOptions, getCurrentUser, getFirm, getParties, getProfiles, getReceipts } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { isBuyer } from "@/lib/party-kinds";
 import { PaymentForm } from "../../../payment-form";
@@ -34,7 +34,7 @@ async function Form({ params }: { params: PageProps<"/money/receipts/[id]/edit">
       </>
     );
   }
-  const [parties, profiles, firm] = await Promise.all([getParties(), getProfiles(), getFirm()]);
+  const [parties, profiles, firm, banks] = await Promise.all([getParties(), getProfiles(), getFirm(), getBusinessBankOptions()]);
   const { partyName: _name, ...saved } = receipt;
   void _name;
   return (
@@ -44,6 +44,7 @@ async function Form({ params }: { params: PageProps<"/money/receipts/[id]/edit">
         kind="receipt"
         parties={parties.filter((p) => isBuyer(p.kind) || p.id === receipt.partyId).map((p) => ({ id: p.id, name: p.name, place: p.place, balance: p.balance, mobile: p.mobile }))}
         staff={profiles.filter((p) => p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName }))}
+        banks={banks}
         today={todayISO()}
         firm={{ name: firm.name, phone: firm.phone, address: firm.address }}
         initial={saved}

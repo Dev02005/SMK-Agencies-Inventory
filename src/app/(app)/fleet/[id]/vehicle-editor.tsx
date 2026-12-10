@@ -36,10 +36,13 @@ const kindsFor: Record<Group, { value: Kind; label: string }[]> = {
 export function VehicleEditor({
   vehicle,
   drivers,
+  rentDrivers = [],
 }: {
   vehicle: { id: string; number: string; group: Group; kind: Kind; model: string; driverId?: string; driverName?: string; driverMobile?: string };
   /** Our drivers, with the vehicle each drives now. */
   drivers: { id: string; name: string; hint?: string }[];
+  /** Synced rent driver names from Settings › Lists and rented vehicles. */
+  rentDrivers?: string[];
 }) {
   const id = useId();
   const router = useRouter();
@@ -150,8 +153,22 @@ export function VehicleEditor({
           )}
           {group === "rented" && (
             <>
-              <Field label="Driver's name" htmlFor={`${id}-dname`}>
-                <input id={`${id}-dname`} className={inputClass} maxLength={40} value={driverName} onChange={(e) => setDriverName(e.target.value)} />
+              <Field label="Driver's name" htmlFor={`${id}-dname`} hint="Pick a saved rent driver or type a new name (syncs with Lists & People)">
+                <input
+                  id={`${id}-dname`}
+                  list={`${id}-rent-drivers`}
+                  className={inputClass}
+                  maxLength={40}
+                  value={driverName}
+                  onChange={(e) => setDriverName(e.target.value)}
+                />
+                {rentDrivers.length > 0 && (
+                  <datalist id={`${id}-rent-drivers`}>
+                    {rentDrivers.map((d) => (
+                      <option key={d} value={d} />
+                    ))}
+                  </datalist>
+                )}
               </Field>
               <Field label="Driver's mobile" htmlFor={`${id}-dmobile`}>
                 <AffixInput

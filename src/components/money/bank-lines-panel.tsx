@@ -18,16 +18,23 @@ import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import type { ParsedStatement } from "@/lib/statement-parser";
 import { readStatement } from "@/lib/statement-pdf";
 
-type Account = { id: string; bank: string; name: string; accountNo: string };
+type Account = { id: string; bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; firmName?: string };
 type Person = { id: string; name: string; hint?: string; mobile?: string };
 
 const lastFour = (s: string) => s.replace(/\D/g, "").slice(-4);
 
-/** The firm's account a statement is for: same last four digits, else the only account at that bank. */
+/** The firm's account a statement is for: exact/last-4 account number (matching IFSC if both present), else single matching bank/IFSC. */
 function findAccount(statement: ParsedStatement, accounts: Account[]) {
   const last = statement.accountNo ? lastFour(statement.accountNo) : "";
-  const byNumber = last.length === 4 ? accounts.find((a) => lastFour(a.accountNo) === last) : undefined;
-  if (byNumber) return byNumber;
+  const ifsc = statement.ifsc?.trim().toUpperCase();
+  const byNumber = last.length === 4 ? accounts.filter((a) => lastFour(a.accountNo) === last) : [];
+  if (byNumber.length === 1) return byNumber[0];
+  if (byNumber.length > 1 && ifsc) {
+    const withIfsc = byNumber.find((a) => a.ifsc?.toUpperCase() === ifsc);
+    if (withIfsc) return withIfsc;
+  }
+  const byIfsc = ifsc ? accounts.filter((a) => a.ifsc?.toUpperCase() === ifsc) : [];
+  if (byIfsc.length === 1) return byIfsc[0];
   const atBank = statement.bank ? accounts.filter((a) => a.bank.toLowerCase() === statement.bank!.toLowerCase()) : [];
   return atBank.length === 1 ? atBank[0] : undefined;
 }
@@ -53,8 +60,11 @@ export function BankLinesPanel({
 }) {
   const [importing, setImporting] = useState(false);
   const [way, setWay] = useState<"in" | "out">("in");
-  const shown = lines.filter((l) => l.direction === way);
-  const count = (d: "in" | "out") => lines.filter((l) => l.direction === d).length;
+  const [accountFilter, setAccountFilter] = useState<string>("all");
+  const accountIdsInLines = [...new Set(lines.map((l) => l.accountId))];
+  const byAccount = accountFilter === "all" ? lines : lines.filter((l) => l.accountId === accountFilter);
+  const shown = byAccount.filter((l) => l.direction === way);
+  const count = (d: "in" | "out") => byAccount.filter((l) => l.direction === d).length;
   const waiting = lines.filter((l) => l.status === "assigned").length;
 
   return (
@@ -86,6 +96,40 @@ export function BankLinesPanel({
 
       {lines.length > 0 && (
         <>
+          {accountIdsInLines.length > 1 && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setAccountFilter("all")}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-[12px] font-medium transition",
+                  accountFilter === "all" ? "border-accent bg-accent text-white" : "border-hairline bg-card-subtle text-ink-secondary hover:text-ink",
+                )}
+              >
+                All banks ({lines.length})
+              </button>
+              {accountIdsInLines.map((aid) => {
+                const sample = lines.find((l) => l.accountId === aid);
+                const label = sample
+                  ? [sample.firmName, sample.accountBank ?? sample.accountName, sample.accountIfsc].filter(Boolean).join(" · ")
+                  : aid;
+                const n = lines.filter((l) => l.accountId === aid).length;
+                return (
+                  <button
+                    key={aid}
+                    type="button"
+                    onClick={() => setAccountFilter(aid)}
+                    className={cn(
+                      "rounded-full border px-3 py-1 text-[12px] font-medium transition",
+                      accountFilter === aid ? "border-accent bg-accent text-white" : "border-hairline bg-card-subtle text-ink-secondary hover:text-ink",
+                    )}
+                  >
+                    {label} ({n})
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Segmented
             label="Money in or out"
             className="mt-4 max-w-sm"
@@ -158,8 +202,14 @@ function LineRow({ line, parties, staff, isOwner }: { line: BankLineView; partie
           {line.description}
         </p>
         <p className="text-[12px] text-ink-tertiary">
-          {formatShortDate(line.date)} · {line.accountName}
+          {formatShortDate(line.date)}
           {line.ref ? ` · Ref ${line.ref}` : ""}
+        </p>
+        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
+          <Chip tone="accent">
+            {[line.accountBank ?? line.accountName, line.accountNo, line.accountIfsc && `IFSC ${line.accountIfsc}`].filter(Boolean).join(" · ")}
+          </Chip>
+          {line.firmName && <span className="font-medium text-ink-secondary">{line.firmName}</span>}
         </p>
       </div>
 
@@ -450,7 +500,8 @@ function Preview({
           placeholder="Choose the account"
           value={accountId}
           onChange={setAccountId}
-          options={accounts.map((a) => ({ value: a.id, label: accountLabel(a), hint: a.bank }))}
+          options={accounts.map((a) => ({ value: a.id, label: accountLabel(a), hint: [a.firmName, a.bank, a.branch].filter(Boolean).join(" · ") }))}
+          searchable
         />
       </Field>
 

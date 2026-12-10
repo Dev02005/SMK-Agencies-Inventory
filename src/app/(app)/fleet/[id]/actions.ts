@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { getCurrentUser, updateVehicleDetails } from "@/lib/data";
 import { mobileOf } from "@/lib/mobile";
 
@@ -36,7 +37,7 @@ export async function updateVehicle(id: string, input: VehicleInput): Promise<Ve
   const driverName = text(input.driverName, 40);
   const driverMobile = mobileOf(text(input.driverMobile, 20));
   if (group === "rented" && driverMobile && driverMobile.length !== 10) return { ok: false, problem: "Enter the driver's 10-digit mobile number, or leave it empty." };
-  return updateVehicleDetails(String(id), {
+  const res = await updateVehicleDetails(String(id), {
     number,
     kind,
     category: group === "rented" ? "rented" : "own",
@@ -45,4 +46,13 @@ export async function updateVehicle(id: string, input: VehicleInput): Promise<Ve
     driverMobile: group === "rented" ? driverMobile || undefined : undefined,
     driver: group === "commercial" ? text(input.driver, 80) || undefined : undefined,
   });
+  if (res.ok) {
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/people", "layout");
+    revalidatePath("/sales/new");
+    revalidatePath("/sales/suspense/new");
+    revalidatePath("/personal/vehicles");
+    revalidatePath("/reports");
+  }
+  return res;
 }
