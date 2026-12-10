@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, saveLocalVehicleLoad } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isLocalStaff, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalStaffFields, saveLocalVehicle, type VehicleChange, addLocalPersonalBank, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -2425,28 +2425,23 @@ export async function addVehicleLoad(input: AddVehicleLoadInput): Promise<Vehicl
   });
 }
 
-/** Cancels a load still waiting for a buyer: its stock goes back to the godown. */
-export async function cancelVehicleLoad(id: string, date: string): Promise<VehicleLoad> {
+/** Deletes a suspense load and removes its load stock movements (billed sales stay intact). Owner only. */
+export async function deleteVehicleLoad(id: string): Promise<boolean> {
   if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.load);
   const user = await getCurrentUser();
-  if (user.role !== "owner") throw new Error("Only the owner can cancel a suspense load.");
+  if (user.role !== "owner") throw new Error("Only the owner can delete a suspense load.");
   return saving(() => {
     const load = localVehicleLoads().find((l) => l.id === id);
-    if (!load) throw new Error("That suspense load wasn't found.");
-    if (load.assigned) throw new Error(`Suspense load #${load.loadNo} has already been billed.`);
-    if (load.cancelled) return load;
-    saveLocalStockMovements(
-      load.lines.map((l, i) => ({
-        id: `sm-load-${load.id}-cancel-${i}`,
-        date,
-        godownId: load.godownId,
-        productId: l.productId,
-        qty: Math.abs(l.qty),
-        kind: "suspense" as const,
-        ref: `Suspense load #${load.loadNo} cancelled`,
-      })),
-    );
-    return saveLocalVehicleLoad({ ...load, cancelled: { date } });
+    if (!load) return false;
+    const prefix = `sm-load-${load.id}-`;
+    updateLocalStockMovements((movements) => {
+      const filtered = movements.filter((m) => !m.id.startsWith(prefix));
+      if (filtered.length !== movements.length) {
+        movements.length = 0;
+        movements.push(...filtered);
+      }
+    });
+    return removeLocalVehicleLoad(id);
   });
 }
 
@@ -2674,11 +2669,6 @@ export async function getExpenseHeads(): Promise<ExpenseHeadItem[]> {
   }));
 }
 
-export async function getExpenseHeadLabels(): Promise<Record<string, string>> {
-  await live();
-  return expenseHeadLabelMap();
-}
-
 export async function createExpenseHead(label: string) {
   const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office") {
@@ -2782,12 +2772,16 @@ export async function getSysAdminOverview() {
 
 // ── ERP Insights & Analytics (`/analytics`) ──────────────────────────────────
 
-export type AnalyticsSaleRow = {
+type AnalyticsSaleRow = {
   id: string;
   date: string;
   partyId: string;
   partyName: string;
   kind: "godown" | "lorry";
+  /** The buyer's region and party type, and the godown the bill left from (lorry bills: "Lorry"). */
+  region: string;
+  partyType: string;
+  godown: string;
   total: number;
   discount: number;
   mt: number;
@@ -2871,6 +2865,16 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
   ]);
 
   const productById = new Map(products.map((p) => [p.id, p]));
+  const partyById = new Map(parties.map((p) => [p.id, p]));
+  const godownName = new Map(godowns.map((g) => [g.id, g.name]));
+  const typeLabel = new Map((await getPartyTypes()).map((t) => [t.value, t.label]));
+  const buyerFacts = (partyId: string | undefined) => {
+    const party = partyId ? partyById.get(partyId) : undefined;
+    return {
+      region: party?.region || "No region",
+      partyType: party ? typeLabel.get(party.kind) ?? party.kind : "Cash / walk-in",
+    };
+  };
   const realSales = rawSales.filter((s) => !s.sample);
   const pending = realSales.filter((s) => s.status === "pending_approval");
 
@@ -2896,6 +2900,8 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       partyId: s.partyId,
       partyName: s.partyName,
       kind: "godown",
+      ...buyerFacts(s.partyId),
+      godown: (s.godownId && godownName.get(s.godownId)) || "Godown",
       total: s.total,
       discount: s.discountAmount,
       mt: lines.reduce((sum, l) => sum + l.mt, 0),
@@ -2926,6 +2932,8 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
         partyId: b.partyId ?? "",
         partyName: buyer,
         kind: "lorry",
+        ...buyerFacts(b.partyId),
+        godown: "Lorry",
         total: b.amount,
         discount: 0,
         mt: lines.reduce((sum, x) => sum + x.mt, 0),

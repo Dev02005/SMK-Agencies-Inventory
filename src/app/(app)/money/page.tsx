@@ -1,8 +1,10 @@
+import { Landmark } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { RoleGuard } from "@/components/ui/sub-nav";
 import { BankLinesPanel } from "@/components/money/bank-lines-panel";
 import { getBankAccounts, getCurrentUser, getParties, getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
 import { getBankLines } from "@/lib/data/bank-lines";
@@ -18,6 +20,11 @@ export default function MoneyPage() {
         subtitle="Money received from parties and paid to companies"
         actions={
           <>
+            <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+              <ButtonLink href="/money/banks" variant="secondary" icon={Landmark}>
+                Banks
+              </ButtonLink>
+            </RoleGuard>
             <ButtonLink href="/money/payments/new" variant="secondary">
               New payment
             </ButtonLink>

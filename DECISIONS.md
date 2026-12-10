@@ -211,3 +211,8 @@
 - Chose: a saved list of regions, each with its own areas; a party stores the region's name and its area as its place.
 - Over: a flat list of places.
 - Why: the owner's sub-dealer sheets are split by region (division) with villages under each, and wants to add parties by area.
+
+## [2026-12-10] Pie charts on Analytics: fixed colours, at most six slices
+- Chose: donuts with six checked colours (colour-blind safe in this order) plus grey "Other"; a slice keeps its colour by its all-dates rank; every donut has a legend with amount and share. Ordered things (receivables ageing) stay a segmented bar, and long lists (top customers) stay ranked bars.
+- Over: a colour per rank in the period, or pies for everything.
+- Why: the owner asked for pie charts; fixed colours keep "Gara" the same colour in every period, and the legend figures keep it readable without telling colours apart.

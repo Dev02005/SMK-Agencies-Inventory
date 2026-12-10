@@ -6,7 +6,7 @@ import type { VehicleLoadView } from "@/lib/data";
 import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 import { RowActions } from "@/components/ui/row-actions";
-import { cancelLoadAction } from "./actions";
+import { deleteLoadAction } from "./actions";
 
 export type State = "waiting" | "billed" | "cancelled";
 export const stateOf = (l: VehicleLoadView): State => (l.cancelled ? "cancelled" : l.assigned ? "billed" : "waiting");
@@ -28,23 +28,28 @@ function StatusChip({ load }: { load: VehicleLoadView }) {
   );
 }
 
-/** All suspense loads as one table: load, date, vehicle, godown, items, status, and Bill to a party / Cancel load while waiting. */
+/** All suspense loads as one table: load, date, vehicle, godown, items, status, and Bill to a party / Delete. */
 export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
-  // While waiting: Bill to a party (like Approve on godown sales), and the three dots to cancel the load.
+  // While waiting: Bill to a party (like Approve on godown sales), and three dots to edit (when billed) or delete.
   const billButton = (l: VehicleLoadView) =>
     stateOf(l) === "waiting" ? (
       <ButtonLink href={`/sales/new?load=${l.id}`} size="sm" className="whitespace-nowrap">
         Bill to a party
       </ButtonLink>
     ) : null;
-  const menu = (l: VehicleLoadView) =>
-    stateOf(l) === "waiting" && !l.sample ? (
-      <RowActions what={`Suspense load #${l.loadNo}`} onDelete={cancelLoadAction.bind(null, l.id)} deleteLabel="Cancel load" />
-    ) : stateOf(l) === "billed" && !l.sample ? (
-      <RowActions what={`Suspense load #${l.loadNo}`} editHref={`/sales/${l.assigned!.saleId}/edit`} />
-    ) : null;
+  const menu = (l: VehicleLoadView) => {
+    const billed = stateOf(l) === "billed" && !l.sample && Boolean(l.assigned?.saleId);
+    return (
+      <RowActions
+        what={`Suspense load #${l.loadNo}`}
+        editHref={billed ? `/sales/${l.assigned!.saleId}/edit` : undefined}
+        links={billed ? [{ label: "Open the sale", href: `/sales/${l.assigned!.saleId}` }] : undefined}
+        onDelete={deleteLoadAction.bind(null, l.id)}
+      />
+    );
+  };
   const actions = (l: VehicleLoadView) => (
-    <div className="flex items-center justify-end gap-2">
+    <div className="flex items-center justify-end gap-1">
       {billButton(l)}
       {menu(l)}
     </div>
@@ -75,10 +80,9 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
           // Load no. over the day it was loaded, as on godown sales.
           key: "no",
           header: "Load / date",
-          className: "w-[140px]",
           cell: (l) => (
             <div className="py-0.5">
-              <span className="flex items-center gap-2 whitespace-nowrap font-medium text-ink">
+              <span className="flex items-center gap-1.5 whitespace-nowrap font-medium text-ink">
                 #{l.loadNo}
                 {l.sample && <Chip tone="accent">Sample</Chip>}
               </span>
@@ -96,20 +100,20 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
             </>
           ),
         },
-        { key: "godown", header: "From", className: "whitespace-nowrap text-ink-secondary", cell: (l) => l.godownName },
+        { key: "godown", header: "From", className: "text-ink-secondary", cell: (l) => l.godownName },
         {
           key: "items",
           header: "Items",
           cell: (l) =>
             l.items.map((i) => (
-              <span key={i.productId} className="flex items-baseline gap-2 whitespace-nowrap">
+              <span key={i.productId} className="flex flex-wrap items-baseline gap-x-2">
                 <span className="font-medium text-ink">{i.name}</span>
-                <span className="tabular-nums text-ink-secondary">{qty(i)}</span>
+                <span className="whitespace-nowrap tabular-nums text-ink-secondary">{qty(i)}</span>
               </span>
             )),
         },
         { key: "status", header: "Status", cell: (l) => <StatusChip load={l} /> },
-        { key: "actions", header: "", srHeader: "Bill, edit or cancel", align: "right", cell: actions },
+        { key: "actions", header: "", srHeader: "Bill, edit or delete", align: "right", cell: actions },
       ]}
     />
   );

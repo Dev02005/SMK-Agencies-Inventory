@@ -150,6 +150,7 @@ function LineRow({ line, parties, staff, isOwner }: { line: BankLineView; partie
           <span className={cn("text-[17px] font-semibold tabular-nums", line.direction === "in" ? "text-good" : "text-ink")}>
             {line.direction === "in" ? "+" : "−"} {formatINR(line.amount)}
           </span>
+          {line.status === "open" && <Chip tone="danger">Not assigned</Chip>}
           {line.status === "assigned" && <Chip tone="warning">Waiting to authorise</Chip>}
         </p>
         <p className="mt-0.5 text-[14px] font-medium text-ink">{payer || "No name in the narration"}</p>

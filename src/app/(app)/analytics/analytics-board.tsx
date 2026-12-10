@@ -8,6 +8,7 @@ import {
   CircleCheck,
   Landmark,
   Package,
+  PieChart,
   TrendingUp,
   Users,
   Wallet,
@@ -22,213 +23,19 @@ import type { AnalyticsData } from "@/lib/data";
 import { inDateFilter, resolveDateFilter, type DatePreset } from "@/lib/date-filter";
 import { formatINR, formatMonth, formatNumber, formatShortDate } from "@/lib/format";
 import { paymentModeLabels } from "@/lib/labels";
+import {
+  DonutChart,
+  OTHER_COLOR,
+  ProportionList,
+  TrendChart,
+  pieSlices,
+  sumBy,
+  type BarItem,
+  type TrendPoint,
+} from "./analytics-charts";
 
-type TrendPoint = {
-  key: string;
-  label: string;
-  sales: number;
-  spend: number;
-  receipts: number;
-};
-
-type BarItem = {
-  key: string;
-  label: string;
-  value: number;
-  meta?: string;
-  href?: string;
-  tone?: string;
-};
-
-function compactINR(amount: number): string {
-  const abs = Math.abs(amount);
-  const sign = amount < 0 ? "−" : "";
-  if (abs >= 1_00_00_000) return `${sign}₹${(abs / 1_00_00_000).toFixed(1)}Cr`;
-  if (abs >= 1_00_000) return `${sign}₹${(abs / 1_00_000).toFixed(1)}L`;
-  if (abs >= 1_000) return `${sign}₹${(abs / 1_000).toFixed(0)}k`;
-  return `${sign}₹${Math.round(abs)}`;
-}
-
-/** Shared horizontal bar list for products, payment modes, expense heads, and top parties. */
-function ProportionList({
-  items,
-  total,
-  barColor = "bg-accent",
-  empty,
-}: {
-  items: BarItem[];
-  total: number;
-  barColor?: string;
-  empty: string;
-}) {
-  if (items.length === 0) return <p className="py-2 text-[14px] text-ink-secondary">{empty}</p>;
-  const max = Math.max(...items.map((x) => x.value), 1);
-  return (
-    <ul className="space-y-3">
-      {items.map((item) => {
-        const share = total > 0 ? Math.round((item.value / total) * 100) : 0;
-        const pct = Math.max(4, Math.round((item.value / max) * 100));
-        const row = (
-          <>
-            <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
-              <span className="min-w-0 truncate font-medium text-ink">
-                {item.label}
-                {item.meta ? <span className="ml-1.5 font-normal text-ink-secondary">· {item.meta}</span> : null}
-              </span>
-              <span className="shrink-0 tabular-nums font-medium text-ink">
-                {formatINR(item.value)}
-                <span className="ml-1.5 text-[12px] text-ink-tertiary">{share}%</span>
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-hairline">
-              <div className={`h-full rounded-full ${item.tone ?? barColor}`} style={{ width: `${pct}%` }} />
-            </div>
-          </>
-        );
-        return (
-          <li key={item.key}>
-            {item.href ? (
-              <Link href={item.href} className="block rounded-lg transition-opacity hover:opacity-85">
-                {row}
-              </Link>
-            ) : (
-              row
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-/** Dual-bar SVG chart comparing Sales vs Purchases & Expenses across days or months. */
-function TrendChart({ points }: { points: TrendPoint[] }) {
-  const [activeKey, setActiveKey] = useState<string | null>(null);
-
-  if (points.length === 0) {
-    return <p className="py-10 text-center text-[14px] text-ink-secondary">No sales, purchase, or expense entries in this period yet.</p>;
-  }
-
-  const shown = points.slice(-14);
-  const peak = Math.max(...shown.flatMap((p) => [p.sales, p.spend]), 1);
-  const selected = shown.find((p) => p.key === activeKey) ?? shown.at(-1)!;
-
-  const width = 640;
-  const height = 210;
-  const padLeft = 52;
-  const padRight = 12;
-  const padTop = 14;
-  const padBottom = 28;
-  const innerW = width - padLeft - padRight;
-  const innerH = height - padTop - padBottom;
-  const slotW = innerW / shown.length;
-  const barW = Math.min(18, Math.max(6, Math.floor((slotW - 10) / 2)));
-
-  const yTicks = [1, 0.5, 0];
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card-subtle px-3.5 py-2.5 text-[13px]">
-        <span className="font-semibold text-ink">{selected.label}</span>
-        <div className="flex flex-wrap items-center gap-4 tabular-nums">
-          <span className="text-ink-secondary">
-            Sales: <strong className="text-accent">{formatINR(selected.sales)}</strong>
-          </span>
-          <span className="text-ink-secondary">
-            Purchases &amp; expenses: <strong className="text-gold-600">{formatINR(selected.spend)}</strong>
-          </span>
-          <span className="text-ink-secondary">
-            Receipts: <strong className="text-good">{formatINR(selected.receipts)}</strong>
-          </span>
-        </div>
-      </div>
-
-      <div className="w-full overflow-x-auto">
-        <svg viewBox={`0 0 ${width} ${height}`} className="h-[220px] w-full min-w-[440px]" role="img" aria-label="Sales vs purchases and expenses chart">
-          {yTicks.map((ratio) => {
-            const y = padTop + innerH * (1 - ratio);
-            return (
-              <g key={ratio}>
-                <line x1={padLeft} x2={width - padRight} y1={y} y2={y} stroke="var(--divider)" strokeDasharray={ratio === 0 ? undefined : "3 3"} />
-                <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--ink-tertiary)">
-                  {compactINR(peak * ratio)}
-                </text>
-              </g>
-            );
-          })}
-
-          {shown.map((p, idx) => {
-            const cx = padLeft + slotW * idx + slotW / 2;
-            const salesH = p.sales > 0 ? Math.max(3, (p.sales / peak) * innerH) : 0;
-            const spendH = p.spend > 0 ? Math.max(3, (p.spend / peak) * innerH) : 0;
-            const isActive = p.key === selected.key;
-            const labelEvery = shown.length > 10 ? 2 : 1;
-            const showLabel = idx % labelEvery === 0 || idx === shown.length - 1;
-
-            return (
-              <g
-                key={p.key}
-                className="cursor-pointer"
-                onMouseEnter={() => setActiveKey(p.key)}
-                onClick={() => setActiveKey(p.key)}
-              >
-                {isActive && (
-                  <rect
-                    x={padLeft + slotW * idx + 2}
-                    y={padTop}
-                    width={Math.max(4, slotW - 4)}
-                    height={innerH}
-                    rx={6}
-                    fill="var(--accent-soft)"
-                    opacity={0.45}
-                  />
-                )}
-                <rect
-                  x={cx - barW - 1.5}
-                  y={padTop + innerH - salesH}
-                  width={barW}
-                  height={salesH}
-                  rx={3}
-                  fill="var(--accent)"
-                />
-                <rect
-                  x={cx + 1.5}
-                  y={padTop + innerH - spendH}
-                  width={barW}
-                  height={spendH}
-                  rx={3}
-                  fill="var(--gold-500, #e07b0a)"
-                />
-                {showLabel && (
-                  <text
-                    x={cx}
-                    y={height - 8}
-                    textAnchor="middle"
-                    fontSize="10.5"
-                    fontWeight={isActive ? 600 : 400}
-                    fill={isActive ? "var(--ink)" : "var(--ink-tertiary)"}
-                  >
-                    {p.label}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-        </svg>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-4 text-[12.5px] text-ink-secondary">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-accent" aria-hidden /> Sales billed
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-[#e07b0a]" aria-hidden /> Purchases &amp; expenses
-        </span>
-        {points.length > 14 && <span className="ml-auto text-ink-tertiary">Showing latest 14 periods</span>}
-      </div>
-    </div>
-  );
-}
+const modeLabel = (mode: string) => paymentModeLabels[mode as keyof typeof paymentModeLabels] ?? mode.toUpperCase();
+const mtText = (n: number) => `${formatNumber(n, 1)} MT`;
 
 const bucketMeta = [
   { key: "0-7", label: "0–7 days", color: "bg-good" },
@@ -242,6 +49,20 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
   const [period, setPeriod] = useState<DatePreset>("month");
   const filter = useMemo(() => resolveDateFilter({ dates: period }, data.today), [period, data.today]);
 
+  // Totals over all dates: they fix each slice's colour and place, so a period switch never repaints one.
+  const allTime = useMemo(() => {
+    const lines = data.sales.flatMap((s) => s.lines);
+    return {
+      productName: new Map(lines.map((l) => [l.productId, l.productName])),
+      products: sumBy(lines, (l) => l.productId, (l) => l.amount),
+      regions: sumBy(data.sales, (s) => s.region, (s) => s.total),
+      types: sumBy(data.sales, (s) => s.partyType, (s) => s.total),
+      godowns: sumBy(data.sales, (s) => s.godown, (s) => s.total),
+      modes: sumBy(data.receipts, (r) => r.mode, (r) => r.amount),
+      heads: sumBy(data.expenses, (e) => e.headLabel, (e) => e.amount),
+    };
+  }, [data]);
+
   const metrics = useMemo(() => {
     const sales = data.sales.filter((s) => inDateFilter(s.date, filter));
     const purchases = data.purchases.filter((p) => inDateFilter(p.date, filter));
@@ -252,9 +73,6 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
     const totalSales = sales.reduce((s, x) => s + x.total, 0);
     const totalMT = sales.reduce((s, x) => s + x.mt, 0);
     const totalDiscount = sales.reduce((s, x) => s + x.discount, 0);
-    const godownSales = sales.filter((s) => s.kind === "godown").reduce((s, x) => s + x.total, 0);
-    const lorrySales = sales.filter((s) => s.kind === "lorry").reduce((s, x) => s + x.total, 0);
-
     const totalPurchases = purchases.reduce((s, x) => s + x.total, 0);
     const totalReceipts = receipts.reduce((s, x) => s + x.amount, 0);
     const totalPayments = payments.reduce((s, x) => s + x.amount, 0);
@@ -283,27 +101,6 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
     for (const r of receipts) ensure(r.date).receipts += r.amount;
     const trend = [...trendMap.values()].sort((a, b) => a.key.localeCompare(b.key));
 
-    // Product breakdown
-    const productMap = new Map<string, { id: string; name: string; unit: string; qty: number; mt: number; amount: number }>();
-    for (const s of sales) {
-      for (const l of s.lines) {
-        const cur = productMap.get(l.productId) ?? { id: l.productId, name: l.productName, unit: l.unit, qty: 0, mt: 0, amount: 0 };
-        cur.qty += l.qty;
-        cur.mt += l.mt;
-        cur.amount += l.amount;
-        productMap.set(l.productId, cur);
-      }
-    }
-    const topProducts: BarItem[] = [...productMap.values()]
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 6)
-      .map((p) => ({
-        key: p.id,
-        label: p.name,
-        meta: p.mt > 0 ? `${formatNumber(p.mt, 1)} MT` : `${formatNumber(p.qty)} ${p.unit}`,
-        value: p.amount,
-      }));
-
     // Top buyers in selected period
     const buyerMap = new Map<string, { key: string; name: string; partyId: string; bills: number; amount: number }>();
     for (const s of sales) {
@@ -324,33 +121,26 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
         href: b.partyId ? `/parties/${b.partyId}` : undefined,
       }));
 
-    // Receipt modes
-    const modeMap = new Map<string, number>();
-    for (const r of receipts) modeMap.set(r.mode, (modeMap.get(r.mode) ?? 0) + r.amount);
-    const receiptModes: BarItem[] = [...modeMap.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .map(([mode, amount]) => ({
-        key: mode,
-        label: paymentModeLabels[mode as keyof typeof paymentModeLabels] ?? mode.toUpperCase(),
-        value: amount,
-        tone: mode === "cash" ? "bg-good" : "bg-accent",
-      }));
-
-    // Expense heads
-    const expMap = new Map<string, number>();
-    for (const e of expenses) expMap.set(e.headLabel, (expMap.get(e.headLabel) ?? 0) + e.amount);
-    const topExpenses: BarItem[] = [...expMap.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([label, amount]) => ({ key: label, label, value: amount, tone: "bg-[#e07b0a]" }));
+    const lines = sales.flatMap((s) => s.lines);
+    const pies = {
+      products: pieSlices(
+        sumBy(lines, (l) => l.productId, (l) => l.amount),
+        allTime.products,
+        (k) => allTime.productName.get(k) ?? k,
+      ),
+      regions: pieSlices(sumBy(sales, (s) => s.region, (s) => s.total), allTime.regions),
+      types: pieSlices(sumBy(sales, (s) => s.partyType, (s) => s.total), allTime.types),
+      godowns: pieSlices(sumBy(sales, (s) => s.godown, (s) => s.total), allTime.godowns),
+      modes: pieSlices(sumBy(receipts, (r) => r.mode, (r) => r.amount), allTime.modes, modeLabel),
+      heads: pieSlices(sumBy(expenses, (e) => e.headLabel, (e) => e.amount), allTime.heads),
+    };
 
     return {
+      pies,
       salesCount: sales.length,
       totalSales,
       totalMT,
       totalDiscount,
-      godownSales,
-      lorrySales,
       purchaseCount: purchases.length,
       totalPurchases,
       totalReceipts,
@@ -360,12 +150,16 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
       netCashFlow,
       collectionPct,
       trend,
-      topProducts,
       topBuyers,
-      receiptModes,
-      topExpenses,
     };
-  }, [data, filter, period]);
+  }, [data, filter, period, allTime]);
+
+  // Stock is a snapshot (not by period): its slices are ordered by today's tonnes.
+  const stockPie = useMemo(() => {
+    const byGodown = new Map(data.stock.godowns.map((g) => [g.id, g.totalMT]));
+    return pieSlices(byGodown, byGodown, (id) => data.stock.godowns.find((g) => g.id === id)?.name ?? id);
+  }, [data.stock.godowns]);
+  const stockColor = (id: string) => stockPie.find((s) => s.key === id)?.color ?? OTHER_COLOR;
 
   const totalAgeing = bucketMeta.reduce((sum, b) => sum + data.receivables.buckets[b.key], 0);
   const totalLiquidity = data.liquidity.staffCash + data.liquidity.bankBalance;
@@ -509,6 +303,35 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
         </SectionCard>
       </div>
 
+      {/* Sales mix: four pies for the selected period */}
+      <SectionCard
+        title="Where the sales came from"
+        icon={PieChart}
+        iconTone="accent"
+        action={
+          <div className="flex flex-wrap justify-end gap-2">
+            {metrics.totalMT > 0 && <Chip>{mtText(metrics.totalMT)}</Chip>}
+            {metrics.totalDiscount > 0 && <Chip tone="warning">Discounts {formatINR(metrics.totalDiscount)}</Chip>}
+          </div>
+        }
+      >
+        <div className="grid gap-x-8 gap-y-7 md:grid-cols-2">
+          {(
+            [
+              ["By product", metrics.pies.products],
+              ["By region", metrics.pies.regions],
+              ["By party type", metrics.pies.types],
+              ["By godown or lorry", metrics.pies.godowns],
+            ] as const
+          ).map(([title, slices]) => (
+            <div key={title}>
+              <p className="mb-3 text-[13px] font-semibold text-ink-secondary">{title}</p>
+              <DonutChart slices={[...slices]} label={`Sales ${title.toLowerCase()}`} empty="No saved sales in this period." />
+            </div>
+          ))}
+        </div>
+      </SectionCard>
+
       {/* Money Flow & Ageing Distribution */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <SectionCard
@@ -540,14 +363,14 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
             </div>
           </div>
 
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid gap-6 xl:grid-cols-2">
             <div>
               <p className="mb-2 text-[13px] font-semibold text-ink-secondary">Receipts by mode</p>
-              <ProportionList items={metrics.receiptModes} total={metrics.totalReceipts} barColor="bg-good" empty="No receipts in period." />
+              <DonutChart slices={metrics.pies.modes} label="Receipts by mode" empty="No receipts in period." size={136} />
             </div>
             <div>
               <p className="mb-2 text-[13px] font-semibold text-ink-secondary">Top expense heads</p>
-              <ProportionList items={metrics.topExpenses} total={metrics.totalExpenses} barColor="bg-[#e07b0a]" empty="No expenses in period." />
+              <DonutChart slices={metrics.pies.heads} label="Expenses by head" empty="No expenses in period." size={136} />
             </div>
           </div>
         </SectionCard>
@@ -606,17 +429,8 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
         </SectionCard>
       </div>
 
-      {/* Product Mix, Stock Health & Liquidity */}
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <SectionCard title="Top products sold" icon={Package} iconTone="amber">
-          <div className="mb-3 flex flex-wrap gap-2 text-[12.5px] text-ink-secondary">
-            <Chip tone="accent">Godown {formatINR(metrics.godownSales)}</Chip>
-            {data.userRole === "owner" && <Chip>Lorry {formatINR(metrics.lorrySales)}</Chip>}
-            {metrics.totalDiscount > 0 && <Chip tone="warning">Discounts {formatINR(metrics.totalDiscount)}</Chip>}
-          </div>
-          <ProportionList items={metrics.topProducts} total={metrics.totalSales} barColor="bg-accent" empty="No product sales in period." />
-        </SectionCard>
-
+      {/* Stock Health & Liquidity */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <SectionCard
           title="Godown stock health"
           icon={Package}
@@ -627,17 +441,20 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
             </ButtonLink>
           }
         >
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card-subtle px-3.5 py-2.5">
-            <span className="text-[13px] text-ink-secondary">Total good stock</span>
-            <span className="text-[16px] font-semibold tabular-nums text-ink">{formatNumber(data.stock.totalGoodMT, 1)} MT</span>
-          </div>
+          {data.stock.godowns.length > 0 && (
+            <div className="mb-2 flex justify-center">
+              <DonutChart slices={stockPie} label="Good stock by godown" empty="No stock in any godown." format={mtText} center={mtText} legend={false} size={148} />
+            </div>
+          )}
           {data.stock.godowns.length === 0 ? (
             <p className="text-[14px] text-ink-secondary">No godowns configured.</p>
           ) : (
             <ul className="divide-y divide-hairline">
               {data.stock.godowns.map((g) => (
                 <li key={g.id} className="flex items-center justify-between gap-3 py-2.5 text-[13.5px]">
-                  <div className="min-w-0">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span className="mt-1.5 size-2.5 shrink-0 rounded-[3px]" style={{ background: stockColor(g.id) }} aria-hidden />
+                    <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{g.name}</p>
                     <p className="text-[12px] text-ink-secondary">
                       {[
@@ -648,6 +465,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
                         .filter(Boolean)
                         .join(" · ") || "No stock"}
                     </p>
+                    </div>
                   </div>
                   <span className="shrink-0 font-semibold tabular-nums text-ink">{formatNumber(g.totalMT, 1)} MT</span>
                 </li>

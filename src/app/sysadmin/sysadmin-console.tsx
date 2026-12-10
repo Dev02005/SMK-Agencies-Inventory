@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  DatabaseBackup,
-  KeyRound,
-  LayoutDashboard,
-  LockKeyhole,
-  LogOut,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { AlertTriangle, ArrowUpRight, DatabaseBackup, LayoutDashboard, LockKeyhole, LogOut } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -23,20 +11,13 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
-import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import type { CustomerAccessConfig, EmployeeAccessConfig, StaffAccessRole } from "@/lib/app-name-defaults";
+import type { CustomerAccessConfig, EmployeeAccessConfig } from "@/lib/app-name-defaults";
 import type { BackupOverview } from "@/lib/data";
-import { roleLabels } from "@/lib/labels";
 import { CODE_LENGTH } from "@/lib/password-rules";
 import { forgetSignedIn } from "@/lib/roles";
-import {
-  resetCustomerPinBySysAdminAction,
-  resetStaffCodeBySysAdminAction,
-  saveSysAdminAccessAction,
-  sysAdminSignOut,
-  updateSysAdminCredentialsAction,
-} from "./actions";
+import { sysAdminSignOut, updateSysAdminCredentialsAction } from "./actions";
+import { SysAdminAccessTab, type CustomerAccessRow, type StaffAccessRow } from "./sysadmin-access-tab";
 
 type Tab = "apps" | "access" | "backups" | "security";
 
@@ -49,8 +30,8 @@ type SysAdminData = {
   };
   partyTypes: { value: string; label: string }[];
   backups: BackupOverview;
-  staffList: { id: string; name: string; designation: string; role: string; mobile: string; hasCustomCode: boolean }[];
-  customerList: { id: string; name: string; kind: string; mobile: string; hasCustomPin: boolean }[];
+  staffList: StaffAccessRow[];
+  customerList: CustomerAccessRow[];
 };
 
 const appModules: { group: string; items: { href: string; label: string; hint: string }[] }[] = [
@@ -102,94 +83,18 @@ const appModules: { group: string; items: { href: string; label: string; hint: s
   },
 ];
 
-const roleItems: { role: StaffAccessRole; label: string; hint: string }[] = [
-  { role: "office", label: "Office staff", hint: "Managers and office accounts" },
-  { role: "field", label: "Field staff", hint: "Sales and collection staff" },
-  { role: "godown", label: "Godown in-charges", hint: "Godown billing and stock" },
-];
-
-function toggleItem(list: string[], id: string, include: boolean) {
-  return include ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id);
-}
-
 export function SysAdminConsole({ data }: { data: SysAdminData }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
 
   const [tab, setTab] = useState<Tab>("apps");
-
-  // Access & PIN resets state
-  const [empAccess, setEmpAccess] = useState<EmployeeAccessConfig>(data.app.employee.access);
-  const [custAccess, setCustAccess] = useState<CustomerAccessConfig>(data.app.customer.access);
-  const [staff, setStaff] = useState(data.staffList);
-  const [customers, setCustomers] = useState(data.customerList);
-  const [staffQuery, setStaffQuery] = useState("");
-  const [custQuery, setCustQuery] = useState("");
-  const [savingAccess, startSaveAccess] = useTransition();
-  const [resettingKey, setResettingKey] = useState<string | null>(null);
-
-  // Sys Admin Security state
   const [sysUsername, setSysUsername] = useState(data.sysadmin.username);
   const [usingDefaultPin, setUsingDefaultPin] = useState(data.sysadmin.usingDefaultPin);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [savingSecurity, startSaveSecurity] = useTransition();
-
-  const kindName = (kind: string) => data.partyTypes.find((t) => t.value === kind)?.label ?? kind;
-
-  const filteredStaff = staff.filter((s) => {
-    const q = staffQuery.trim().toLowerCase();
-    return !q || s.name.toLowerCase().includes(q) || s.designation.toLowerCase().includes(q) || s.mobile.includes(q);
-  });
-
-  const filteredCustomers = customers.filter((c) => {
-    const q = custQuery.trim().toLowerCase();
-    return !q || c.name.toLowerCase().includes(q) || c.mobile.includes(q);
-  });
-
-  function handleSaveAccess() {
-    startSaveAccess(async () => {
-      const res = await saveSysAdminAccessAction({ employeeAccess: empAccess, customerAccess: custAccess });
-      if (!res.ok) {
-        toast(res.problem, "error");
-        return;
-      }
-      toast("Sign-in access rules saved");
-      router.refresh();
-    });
-  }
-
-  async function handleResetStaffCode(userId: string) {
-    setResettingKey(`staff-${userId}`);
-    try {
-      const res = await resetStaffCodeBySysAdminAction(userId);
-      if (!res.ok) {
-        toast(res.problem, "error");
-        return;
-      }
-      setStaff((prev) => prev.map((s) => (s.id === userId ? { ...s, hasCustomCode: false } : s)));
-      toast("Staff code reset to 000000");
-    } finally {
-      setResettingKey(null);
-    }
-  }
-
-  async function handleResetCustomerPin(partyId: string) {
-    setResettingKey(`cust-${partyId}`);
-    try {
-      const res = await resetCustomerPinBySysAdminAction(partyId);
-      if (!res.ok) {
-        toast(res.problem, "error");
-        return;
-      }
-      setCustomers((prev) => prev.map((c) => (c.id === partyId ? { ...c, hasCustomPin: false } : c)));
-      toast("Customer PIN reset to their mobile number");
-    } finally {
-      setResettingKey(null);
-    }
-  }
 
   function handleUpdateSecurity(e: React.FormEvent) {
     e.preventDefault();
@@ -258,11 +163,7 @@ export function SysAdminConsole({ data }: { data: SysAdminData }) {
               <AlertTriangle size={18} className="shrink-0" aria-hidden />
               <span>Default 6-digit PIN (000000) is active. Set a unique 6-digit PIN in the Security tab.</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setTab("security")}
-              className="font-semibold underline hover:no-underline"
-            >
+            <button type="button" onClick={() => setTab("security")} className="font-semibold underline hover:no-underline">
               Change PIN
             </button>
           </div>
@@ -288,10 +189,7 @@ export function SysAdminConsole({ data }: { data: SysAdminData }) {
                 <ul className="divide-y divide-hairline">
                   {group.items.map((item) => (
                     <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        className="flex items-center justify-between gap-3 py-2.5 text-ink hover:text-accent"
-                      >
+                      <Link href={item.href} className="flex items-center justify-between gap-3 py-2.5 text-ink hover:text-accent">
                         <div className="min-w-0">
                           <p className="text-[14.5px] font-medium">{item.label}</p>
                           <p className="truncate text-[12.5px] text-ink-secondary">{item.hint}</p>
@@ -307,233 +205,13 @@ export function SysAdminConsole({ data }: { data: SysAdminData }) {
         )}
 
         {tab === "access" && (
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-hairline bg-card px-4 py-3">
-              <p className="text-[13.5px] text-ink-secondary">
-                Changes below control who can sign in on <code>/login</code> and <code>/portal/login</code>.
-              </p>
-              <Button type="button" loading={savingAccess} onClick={handleSaveAccess}>
-                {savingAccess ? "Saving…" : "Save access rules"}
-              </Button>
-            </div>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <SectionCard title="Employee sign-in access" icon={ShieldCheck} iconTone="accent" action={<Chip>/login</Chip>}>
-                <div className="space-y-4">
-                  <Switch
-                    label='Show "Pick your name instead" directory'
-                    hint="When off, staff enter their mobile number or login ID manually."
-                    checked={empAccess.allowDirectory}
-                    onChange={(checked) => setEmpAccess({ ...empAccess, allowDirectory: checked })}
-                  />
-
-                  <div className="border-t border-hairline pt-3">
-                    <p className="mb-1 text-[13px] font-semibold text-ink-secondary">Access by role</p>
-                    <div className="divide-y divide-hairline">
-                      {roleItems.map((r) => (
-                        <Switch
-                          key={r.role}
-                          label={r.label}
-                          hint={r.hint}
-                          checked={empAccess.allowedRoles.includes(r.role)}
-                          onChange={(checked) =>
-                            setEmpAccess({
-                              ...empAccess,
-                              allowedRoles: checked
-                                ? [...new Set([...empAccess.allowedRoles, r.role])]
-                                : empAccess.allowedRoles.filter((x) => x !== r.role),
-                            })
-                          }
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="border-t border-hairline pt-3">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-ink-secondary">Staff sign-in &amp; codes</p>
-                      {staff.length > 5 && (
-                        <div className="relative w-full sm:w-52">
-                          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-tertiary" aria-hidden />
-                          <input
-                            type="search"
-                            value={staffQuery}
-                            onChange={(e) => setStaffQuery(e.target.value)}
-                            placeholder="Search staff"
-                            aria-label="Search staff"
-                            className={`${inputClass} h-9 pl-9 text-[14px]`}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    <ul className="max-h-80 divide-y divide-hairline overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent]">
-                      {filteredStaff.map((s) => {
-                        const isOwner = s.role === "owner";
-                        const roleAllowed = isOwner || empAccess.allowedRoles.includes(s.role as StaffAccessRole);
-                        const allowed = isOwner || (roleAllowed && !empAccess.blockedStaffIds.includes(s.id));
-                        return (
-                          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                            <div className="min-w-0 flex-1">
-                              <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-ink">
-                                <span className="truncate">{s.name}</span>
-                                <Chip tone={isOwner ? "accent" : "neutral"} className="h-5 px-2 text-[11px]">
-                                  {roleLabels[s.role as keyof typeof roleLabels] ?? s.role}
-                                </Chip>
-                              </p>
-                              <p className="truncate text-[12px] text-ink-secondary">
-                                +91 {s.mobile} · {s.hasCustomCode ? "Custom code" : "Default code (000000)"}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {s.hasCustomCode && (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  icon={RotateCcw}
-                                  loading={resettingKey === `staff-${s.id}`}
-                                  onClick={() => handleResetStaffCode(s.id)}
-                                >
-                                  Reset code
-                                </Button>
-                              )}
-                              {isOwner ? (
-                                <Chip tone="good">Owner</Chip>
-                              ) : (
-                                <div className={!roleAllowed ? "pointer-events-none opacity-45" : undefined}>
-                                  <Switch
-                                    label=""
-                                    aria-label={`Allow ${s.name} to sign in`}
-                                    checked={allowed}
-                                    onChange={(checked) =>
-                                      setEmpAccess({
-                                        ...empAccess,
-                                        blockedStaffIds: toggleItem(empAccess.blockedStaffIds, s.id, !checked),
-                                      })
-                                    }
-                                    className="w-auto py-0"
-                                  />
-                                </div>
-                              )}
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                </div>
-              </SectionCard>
-
-              <SectionCard title="Customer portal access" icon={Users} iconTone="good" action={<Chip>/portal/login</Chip>}>
-                <div className="space-y-4">
-                  <Switch
-                    label="Allow customer portal sign-in"
-                    checked={custAccess.enabled}
-                    onChange={(checked) => setCustAccess({ ...custAccess, enabled: checked })}
-                  />
-
-                  <div className="border-t border-hairline pt-3">
-                    <p className="mb-1 text-[13px] font-semibold text-ink-secondary">Access by party type</p>
-                    <div className="divide-y divide-hairline">
-                      {data.partyTypes.map((pt) => (
-                        <Switch
-                          key={pt.value}
-                          label={pt.label}
-                          checked={custAccess.enabled && !custAccess.blockedKinds.includes(pt.value)}
-                          onChange={(checked) =>
-                            setCustAccess({
-                              ...custAccess,
-                              blockedKinds: toggleItem(custAccess.blockedKinds, pt.value, !checked),
-                            })
-                          }
-                          className={!custAccess.enabled ? "pointer-events-none opacity-45" : undefined}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="border-t border-hairline pt-3">
-                    <Switch
-                      label="Ask customer to set a new 6-digit PIN on first sign-in"
-                      hint="Default PIN is the customer's 10-digit mobile number."
-                      checked={custAccess.requirePinChange}
-                      onChange={(checked) => setCustAccess({ ...custAccess, requirePinChange: checked })}
-                    />
-                  </div>
-
-                  <div className="border-t border-hairline pt-3">
-                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-[13px] font-semibold text-ink-secondary">Access &amp; PIN per customer</p>
-                      {customers.length > 5 && (
-                        <div className="relative w-full sm:w-52">
-                          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-tertiary" aria-hidden />
-                          <input
-                            type="search"
-                            value={custQuery}
-                            onChange={(e) => setCustQuery(e.target.value)}
-                            placeholder="Search customer"
-                            aria-label="Search customer"
-                            className={`${inputClass} h-9 pl-9 text-[14px]`}
-                          />
-                        </div>
-                      )}
-                    </div>
-                    {customers.length === 0 ? (
-                      <p className="text-[13px] text-ink-secondary">No customers with a 10-digit mobile number yet.</p>
-                    ) : (
-                      <ul className="max-h-80 divide-y divide-hairline overflow-y-auto pr-1 [scrollbar-width:thin] [scrollbar-color:var(--divider)_transparent]">
-                        {filteredCustomers.map((c) => {
-                          const kindAllowed = custAccess.enabled && !custAccess.blockedKinds.includes(c.kind);
-                          const allowed = kindAllowed && !custAccess.blockedPartyIds.includes(c.id);
-                          return (
-                            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                              <div className="min-w-0 flex-1">
-                                <p className="flex flex-wrap items-center gap-2 text-[14px] font-medium text-ink">
-                                  <span className="truncate">{c.name}</span>
-                                  <Chip className="h-5 px-2 text-[11px]">{kindName(c.kind)}</Chip>
-                                </p>
-                                <p className="text-[12px] tabular-nums text-ink-secondary">
-                                  +91 {c.mobile} · {c.hasCustomPin ? "Custom PIN" : "Default PIN (phone)"}
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {c.hasCustomPin && (
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    icon={KeyRound}
-                                    loading={resettingKey === `cust-${c.id}`}
-                                    onClick={() => handleResetCustomerPin(c.id)}
-                                  >
-                                    Reset PIN
-                                  </Button>
-                                )}
-                                <div className={!kindAllowed ? "pointer-events-none opacity-45" : undefined}>
-                                  <Switch
-                                    label=""
-                                    aria-label={`Allow ${c.name} to sign in`}
-                                    checked={allowed}
-                                    onChange={(checked) =>
-                                      setCustAccess({
-                                        ...custAccess,
-                                        blockedPartyIds: toggleItem(custAccess.blockedPartyIds, c.id, !checked),
-                                      })
-                                    }
-                                    className="w-auto py-0"
-                                  />
-                                </div>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              </SectionCard>
-            </div>
-          </div>
+          <SysAdminAccessTab
+            initialEmployeeAccess={data.app.employee.access}
+            initialCustomerAccess={data.app.customer.access}
+            initialStaff={data.staffList}
+            initialCustomers={data.customerList}
+            partyTypes={data.partyTypes}
+          />
         )}
 
         {tab === "backups" && <BackupPanel initial={data.backups} />}

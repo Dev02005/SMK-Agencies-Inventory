@@ -4,7 +4,7 @@ import { readRecord, recordsOnline, snapshotRecords, writeRecord } from "./store
 const FILE = "backups.json";
 const MAX_SAVED_BACKUPS = 5;
 
-export type BackupRecordEntry = { version: number; data: unknown };
+type BackupRecordEntry = { version: number; data: unknown };
 
 export type BackupCounts = {
   parties: number;
@@ -33,7 +33,7 @@ type StoredBackup = BackupSummary & {
   records: Record<string, BackupRecordEntry>;
 };
 
-export type BackupPayload = {
+type BackupPayload = {
   format: "ska-database-backup-v1";
   exportedAt: string;
   exportedBy: string;

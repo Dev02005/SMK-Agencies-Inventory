@@ -14,7 +14,7 @@ export function SuspenseLoads({ loads, className }: { loads: VehicleLoadView[]; 
   if (waiting.length === 0) return null;
   return (
     <SectionCard
-      title={`Suspense loads without a buyer (${waiting.length})`}
+      title="Suspense loads"
       action={
         <ButtonLink href="/sales/suspense" variant="secondary" size="sm" trailingIcon={ChevronRight}>
           Suspense loads

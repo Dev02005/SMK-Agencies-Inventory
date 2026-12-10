@@ -1,11 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addVehicleLoad, cancelVehicleLoad, getProducts, getStockBalances, getToday, type AddVehicleLoadInput } from "@/lib/data";
+import { addVehicleLoad, deleteVehicleLoad, getProducts, getStockBalances, type AddVehicleLoadInput } from "@/lib/data";
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 
 function refresh() {
+  revalidatePath("/");
   revalidatePath("/sales/suspense");
   revalidatePath("/sales/new");
   revalidatePath("/stock");
@@ -57,12 +58,13 @@ export async function createLoadAction(input: AddVehicleLoadInput): Promise<{ ok
   }
 }
 
-export async function cancelLoadAction(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+export async function deleteLoadAction(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   try {
-    await cancelVehicleLoad(text(id, 80), await getToday());
+    const deleted = await deleteVehicleLoad(text(id, 80));
+    if (!deleted) return { ok: false, problem: "That suspense load wasn't found." };
     refresh();
     return { ok: true };
   } catch (err) {
-    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't cancel the load." };
+    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't delete the load." };
   }
 }

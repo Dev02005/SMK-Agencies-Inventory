@@ -44,6 +44,15 @@ export default function ReportsPage() {
       <div className="animate-fade-up">
         <PageHeader title="Reports" subtitle="Pick a report, choose the period, then download Excel or save as PDF." />
         <div className="grid gap-4 md:grid-cols-2">
+          <SectionCard title="Analytics" className="md:col-span-2">
+            <ul className="-mb-2">
+              <ReportLink
+                href="/analytics"
+                title="Business analytics"
+                description="Pie charts and trends: sales by product, region, party type and godown, collections, expenses, stock and dues"
+              />
+            </ul>
+          </SectionCard>
           {groups.map((g) => (
             <SectionCard key={g} title={g}>
               <ul className="-mb-2 divide-y divide-hairline">

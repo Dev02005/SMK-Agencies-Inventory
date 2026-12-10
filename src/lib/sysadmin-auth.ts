@@ -9,7 +9,7 @@ import { hashMatches, hashSecret } from "@/lib/passwords";
  * salted scrypt hash works. Completely separate from staff and owner accounts.
  */
 const FILE = "sysadmin.json";
-export const DEFAULT_SYSADMIN_ID = "sysadmin";
+const DEFAULT_SYSADMIN_ID = "sysadmin";
 
 type SysAdminDoc = {
   username?: unknown;

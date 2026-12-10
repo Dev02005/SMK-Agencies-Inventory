@@ -15,7 +15,7 @@
 - [ ] Add entries (and statement import) for personal bank accounts, saved in the records.
 - [x] Remove all sample data (2026-12-08: every screen reads only the firm's records).
 - [x] Removed the add forms that only said "saved" and stored nothing (2026-12-08). Build any of them again only with real saving.
-- [ ] Delete `src/lib/.trashed-1796402500-sections.ts`.
+- [x] Delete `src/lib/.trashed-1796402500-sections.ts` (2026-12-10: already removed from tree, alongside dead `block-stack.tsx` and `cancel-load.tsx`).
 
 ## Ideas (not committed)
 - Leave deductions in salary now that attendance is gone.
@@ -29,4 +29,4 @@
 - [ ] Sales saved before 2026-12-10 have no vehicle, driver or freight: they don't count as trips until edited.
 - [ ] Rent vehicles without an owner party in Fleet: their freight shows on Fleet > Drivers but not on any account.
 - [ ] Same table look still to do on: receipts, payments, expenses, stock movements and the other money lists.
-- [ ] `sales/suspense/cancel-load.tsx` is no longer used (the row menu cancels loads now); delete it when agreed.
+- [x] `sales/suspense/cancel-load.tsx` deleted (2026-12-10; row menu now provides Delete across suspense loads).

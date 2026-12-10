@@ -672,6 +672,12 @@ export function saveLocalVehicleLoad(load: VehicleLoad): VehicleLoad {
   writeRecord("suspense-loads.json", { about: "Suspense loads: goods on a vehicle before the buyer is known (Sales › Suspense loads).", loads: vehicleLoads });
   return load;
 }
+export function removeLocalVehicleLoad(id: string): boolean {
+  const removed = removeFrom(vehicleLoads, (l) => l.id === id);
+  if (!removed) return false;
+  writeRecord("suspense-loads.json", { about: "Suspense loads: goods on a vehicle before the buyer is known (Sales › Suspense loads).", loads: vehicleLoads });
+  return true;
+}
 
 let orders: Order[] = [];
 export const localOrders = () => orders;

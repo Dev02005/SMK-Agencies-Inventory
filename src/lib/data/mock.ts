@@ -112,6 +112,6 @@ export function mockSales(today: string): Sale[] {
 }
 
 export const SAMPLE_REFUSAL = {
-  load: "This is a sample load (mock data), so it can't be billed or cancelled.",
+  load: "This is a sample load (mock data), so it can't be billed or deleted.",
   sale: "This is a sample bill (mock data), so it can't be approved, rejected, changed or deleted.",
 };

@@ -29,7 +29,7 @@ export async function requireSession() {
 }
 
 /** The active Sys Admin session, or null when not signed in via `/sysadmin/login`. */
-export async function readActiveSysAdmin() {
+async function readActiveSysAdmin() {
   const token = (await cookies()).get(SYSADMIN_COOKIE)?.value;
   await connection();
   return readSysAdminSession(token);
