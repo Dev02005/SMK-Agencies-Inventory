@@ -22,5 +22,5 @@ export default function PersonalVehiclesPage() {
 
 async function PersonalVehicleList() {
   const vehicles = await getPersonalVehicles();
-  return <VehicleGroup title="Cars & bikes" vehicles={vehicles} empty="No cars or bikes yet." />;
+  return <VehicleGroup title="Cars & bikes" vehicles={vehicles} empty="No cars or bikes yet." basePath="/personal/vehicles" />;
 }

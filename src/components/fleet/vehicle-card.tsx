@@ -8,7 +8,7 @@ import { formatINR, formatNumber } from "@/lib/format";
 /** A vehicle as a card (number, kind, driver, next renewal, service, this month's cost), opening its page. Fleet and Private both use it. */
 export type VehicleRow = Awaited<ReturnType<typeof getVehicles>>[number];
 
-export function VehicleGroup({ title, vehicles, empty }: { title: string; vehicles: VehicleRow[]; empty: string }) {
+export function VehicleGroup({ title, vehicles, empty, basePath = "/fleet" }: { title: string; vehicles: VehicleRow[]; empty: string; basePath?: string }) {
   return (
     <section className="space-y-3 pt-2">
       <h2 className="flex items-baseline gap-2 text-[20px] font-semibold tracking-[-0.3px] text-ink">
@@ -20,7 +20,7 @@ export function VehicleGroup({ title, vehicles, empty }: { title: string; vehicl
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {vehicles.map((v) => (
-            <VehicleCard key={v.id} v={v} />
+            <VehicleCard key={v.id} v={v} basePath={basePath} />
           ))}
         </ul>
       )}
@@ -28,11 +28,11 @@ export function VehicleGroup({ title, vehicles, empty }: { title: string; vehicl
   );
 }
 
-function VehicleCard({ v }: { v: VehicleRow }) {
+function VehicleCard({ v, basePath }: { v: VehicleRow; basePath: string }) {
   const Icon = kindIcon[v.kind];
   return (
     <li>
-      <Link href={`/fleet/${v.id}`} className="surface block p-5 transition hover:shadow-raised">
+      <Link href={`${basePath}/${v.id}`} className="surface block p-5 transition hover:shadow-raised">
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-full bg-teal/10 text-teal">
             <Icon size={22} strokeWidth={1.75} aria-hidden />

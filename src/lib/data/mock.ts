@@ -9,7 +9,7 @@ import type { Sale, VehicleLoad } from "./types";
  * the suspense-load and sales lists, a bill's page and the home cards show them. Stock, ledgers, balances and ageing
  * read the saved records only, and every save refuses a "mock-" id.
  */
-export const MOCK_DATA = true;
+export const MOCK_DATA = false;
 
 export const isMockId = (id: string | undefined) => Boolean(id?.startsWith("mock-"));
 

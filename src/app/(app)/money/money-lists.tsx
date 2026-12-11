@@ -63,7 +63,7 @@ export function MoneyLists({
   const [mode, setMode] = useState<PaymentMode | "all">("all");
   const [bankId, setBankId] = useState<string>("all");
   const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<Order>("newest");
+  const [order, setOrder] = useState<Order>("oldest");
   const dates = useDateFilter();
   // The owner and the office change receipts and payments.
   const [role] = useViewAs();

@@ -375,8 +375,8 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
   const reminders = (notes ?? []).filter((n) => n.remindAt && !n.done);
   const shown = (notes ?? [])
     .filter((n) => (view === "reminders" ? n.remindAt && !n.done : view === "done" ? n.done : true))
-    // Reminders: the soonest first. Otherwise newest first, ticked-off notes after the rest.
-    .sort((a, b) => (view === "reminders" ? a.remindAt!.localeCompare(b.remindAt!) : Number(Boolean(a.done)) - Number(Boolean(b.done)) || b.at.localeCompare(a.at)));
+    // Reminders: the soonest first. Otherwise oldest first, ticked-off notes after the rest.
+    .sort((a, b) => (view === "reminders" ? a.remindAt!.localeCompare(b.remindAt!) : Number(Boolean(a.done)) - Number(Boolean(b.done)) || a.at.localeCompare(b.at)));
 
   return (
     <div>

@@ -8,7 +8,7 @@ export type ExportKind = "text" | "inr" | "number" | "date";
 export type ExportValue = string | number | undefined;
 export type ExportColumn = { label: string; kind?: ExportKind };
 export type TableData = { title?: string; columns: ExportColumn[]; rows: ExportValue[][]; totals?: ExportValue[][] };
-export type ExportDoc = { firmName: string; title: string; subtitle: string; tables: TableData[] };
+export type ExportDoc = { firmName: string; shortName: string; title: string; subtitle: string; tables: TableData[] };
 
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const rupees = /^([-−])?\s*₹\s*(\d[\d,]*(?:\.\d+)?)$/;
@@ -111,12 +111,27 @@ function readTable(table: HTMLTableElement): TableData {
 }
 
 /**
+ * Whether an element belongs to a page left over from earlier in the session. The App Router keeps pages visited
+ * before mounted but hidden (a React Activity boundary, so back/forward is instant) instead of removing them, by
+ * setting that boundary's own `style.display = "none"` inline; a plain querySelectorAll over #main would also find
+ * tables and filters left over from other pages unless this is checked. This is not the same as a table merely
+ * hidden on a small screen (DataTable's own "hidden md:block"), which is a stylesheet rule, not an inline style, so
+ * it is left alone: that table is still the current page's, just shown as a card list instead right now.
+ */
+function isCachedElsewhere(el: Element): boolean {
+  for (let node: HTMLElement | null = el as HTMLElement; node; node = node.parentElement) {
+    if (node.style.display === "none") return true;
+  }
+  return false;
+}
+
+/**
  * The filters picked on the page besides the dates ("Status: Waiting", "Search “ravi”"), so a file says exactly
  * which rows it holds. A filter left on its first choice ("All", "Any status") is not mentioned.
  */
 export function filtersOnPage(): string[] {
   const main = document.getElementById("main") ?? document.body;
-  const chips = [...main.querySelectorAll<HTMLElement>("[role=radiogroup][data-filter]")].flatMap((group) => {
+  const chips = [...main.querySelectorAll<HTMLElement>("[role=radiogroup][data-filter]")].filter((g) => !isCachedElsewhere(g)).flatMap((group) => {
     const options = [...group.querySelectorAll<HTMLElement>("[role=radio]")];
     const picked = options.find((o) => o.getAttribute("aria-checked") === "true");
     if (!picked || picked === options[0]) return [];
@@ -125,16 +140,16 @@ export function filtersOnPage(): string[] {
     return [name ? `${name}: ${label}` : label];
   });
   const searches = [...main.querySelectorAll<HTMLInputElement>("input[type=search]")]
-    .filter((i) => !i.closest("[data-export-skip]") && i.value.trim())
+    .filter((i) => !i.closest("[data-export-skip]") && !isCachedElsewhere(i) && i.value.trim())
     .map((i) => `Search “${i.value.trim()}”`);
   return [...chips, ...searches];
 }
 
-/** Every table on the page as it is shown now (filters applied), including columns hidden on small screens. */
+/** Every table on the current page as it is shown now (filters applied), including columns hidden on small screens. */
 export function tablesOnPage(): TableData[] {
   const main = document.getElementById("main") ?? document.body;
   return [...main.querySelectorAll("table")]
-    .filter((t) => !t.closest("[data-export-skip]"))
+    .filter((t) => !t.closest("[data-export-skip]") && !isCachedElsewhere(t))
     .map(readTable)
     .filter((t) => t.rows.length > 0);
 }

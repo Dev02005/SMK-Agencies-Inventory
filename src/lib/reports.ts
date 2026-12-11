@@ -171,7 +171,7 @@ export const reports: ReportDef[] = [
         .filter((s) => s.status !== "cancelled" && inRange(s.billDate))
         .map((s) => ({ date: s.billDate, bill: billName(s), party: s.partyName, total: s.total, discount: s.discountAmount, reason: s.overrideReason ?? "", by: profiles.find((p) => p.id === s.createdBy)?.fullName ?? "" }))
         .filter((r) => r.discount > 0)
-        .sort((a, b) => b.date.localeCompare(a.date));
+        .sort((a, b) => a.date.localeCompare(b.date));
       return {
         columns: [
           { key: "date", label: "Date", kind: "date" },
@@ -380,7 +380,7 @@ export const reports: ReportDef[] = [
         ...receipts.filter((r) => inRange(r.date)).map((r) => ({ date: r.date, who: name(r.collectedBy), action: "Recorded receipt", detail: `Receipt ${r.receiptNo} · ${r.partyName}`, amount: r.amount })),
         ...expenses.filter((e) => inRange(e.date)).map((e) => ({ date: e.date, who: e.paidBy && e.paidBy !== "office" ? name(e.paidBy) : "Office", action: "Added expense", detail: e.description, amount: e.amount })),
         ...orders.filter((o) => inRange(o.date)).map((o) => ({ date: o.date, who: o.takenByName, action: "Took order", detail: `Order ${o.orderNo} · ${o.partyName}`, amount: undefined })),
-      ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      ].sort((a, b) => String(a.date).localeCompare(String(b.date)));
       return {
         columns: [
           { key: "date", label: "Date", kind: "date" },

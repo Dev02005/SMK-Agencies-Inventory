@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const app = await getAppName();
   return (
     <>
-      <AppShell people={getShellProfiles()} firmName={app.name} notices={getMyNotifications()}>
+      <AppShell people={getShellProfiles()} firmName={app.name} shortName={app.shortName} notices={getMyNotifications()}>
         <Suspense fallback={<PartyTypesProvider types={[]}>{children}</PartyTypesProvider>}>
           <WithPartyTypes>{children}</WithPartyTypes>
         </Suspense>

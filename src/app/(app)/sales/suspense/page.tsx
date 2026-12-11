@@ -49,8 +49,8 @@ async function Loads({ searchParams }: { searchParams: PageProps<"/sales/suspens
   const order = (l: VehicleLoadView) => (stateOf(l) === "waiting" ? 0 : 1);
   const loads = dated
     .filter((l) => status === "all" || stateOf(l) === status)
-    // Loads still without a buyer first, then by date (newest first unless "Oldest first").
-    .sort((a, b) => order(a) - order(b) || (params.sort === "oldest" ? 1 : -1) * (a.date.localeCompare(b.date) || a.loadNo - b.loadNo));
+    // Loads still without a buyer first, then by date (oldest first unless "Newest first").
+    .sort((a, b) => order(a) - order(b) || (params.sort === "newest" ? -1 : 1) * (a.date.localeCompare(b.date) || a.loadNo - b.loadNo));
   const waiting = count("waiting");
 
   return (

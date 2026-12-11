@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { ConfirmDelete } from "@/components/ui/confirm-delete";
-import { StopClick } from "@/components/ui/stop-click";
+import { RowActions } from "@/components/ui/row-actions";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
@@ -53,7 +52,14 @@ async function QuotationsTable({ searchParams }: { searchParams: PageProps<"/quo
           title: q.clientName,
           subtitle: `${q.quoteNo} · ${formatShortDate(q.date)} · ${q.lines.map((l) => l.description).join(", ")}`,
           value: formatINR(total(q)),
-          meta: <Chip tone={quotationStatus[q.status].tone}>{quotationStatus[q.status].label}</Chip>,
+          meta: (
+            <div className="flex items-center gap-1">
+              <Chip tone={quotationStatus[q.status].tone}>{quotationStatus[q.status].label}</Chip>
+              <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+                <RowActions what={`quotation ${q.quoteNo}`} editHref={`/quotations/${q.id}/edit`} onDelete={deleteQuotationAction.bind(null, q.id)} />
+              </RoleGuard>
+            </div>
+          ),
         })}
         columns={[
           { key: "no", header: "Quote no.", cell: (q) => q.quoteNo, className: "whitespace-nowrap" },
@@ -70,13 +76,12 @@ async function QuotationsTable({ searchParams }: { searchParams: PageProps<"/quo
           {
             key: "actions",
             header: "",
-            className: "w-10 text-right",
-            // A bin for the owner and the office; the tap doesn't open the quotation.
+            srHeader: "Edit or delete",
+            className: "w-[88px] text-right",
+            // Pencil and the three-dot menu for the owner and the office; the tap doesn't open the quotation.
             cell: (q) => (
               <RoleGuard roles={["owner", "office"]} fallback={<></>}>
-                <StopClick>
-                  <ConfirmDelete what={`quotation ${q.quoteNo}`} compact onDelete={deleteQuotationAction.bind(null, q.id)} />
-                </StopClick>
+                <RowActions what={`quotation ${q.quoteNo}`} editHref={`/quotations/${q.id}/edit`} onDelete={deleteQuotationAction.bind(null, q.id)} />
               </RoleGuard>
             ),
           },

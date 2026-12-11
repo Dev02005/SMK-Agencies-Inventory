@@ -32,7 +32,7 @@ const showKinds: Record<Show, ActivityKind[]> = {
 
 const PAGE = 40;
 
-/** Every transaction in the picked dates, newest first, paired beside the dashboard Calendar. */
+/** Every transaction in the picked dates, oldest first, paired beside the dashboard Calendar. */
 export function DashboardActivity({ activity, className }: { activity: Activity[]; className?: string }) {
   return (
     <Suspense

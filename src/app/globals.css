@@ -159,6 +159,13 @@ textarea:focus-visible {
   .grid > * {
     min-width: 0;
   }
+
+  /* Edge adds its own eye icon to every password field; every password/code field here has its own, so this would
+     show two stacked together. */
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear {
+    display: none;
+  }
 }
 
 /* The one moment of motion nobody asked for: each screen settles in as it opens. */

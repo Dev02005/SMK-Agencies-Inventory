@@ -45,7 +45,7 @@ export type BankLineView = BankLine & {
 
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
-/** Lines not yet authorised or set aside, newest first, with suggestions. Owner and office only. */
+/** Lines not yet authorised or set aside, oldest first, with suggestions. Owner and office only. */
 export async function getBankLines(): Promise<BankLineView[]> {
   await getToday();
   const user = await getCurrentUser();
@@ -89,7 +89,7 @@ export async function getBankLines(): Promise<BankLineView[]> {
         },
       };
     })
-    .sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.amount - b.amount);
 }
 
 export type ImportRow = Pick<BankLine, "date" | "amount" | "direction" | "description" | "ref" | "balance">;

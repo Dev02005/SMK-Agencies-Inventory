@@ -92,7 +92,8 @@ export function ExportMenu({ title, subtitle, dated, tables }: Props) {
       : `As of ${formatDate(today)}`;
     // The subtitle names every choice behind these rows: the dates and any other filter picked on the page.
     const picked = [subtitle ?? shownDates, ...filtersOnPage()].join(", ");
-    return { firmName: document.getElementById("main")?.dataset.firm || "SKA", title, subtitle: picked, tables: found };
+    const main = document.getElementById("main");
+    return { firmName: main?.dataset.firm || "SKA", shortName: main?.dataset.short || "SKA", title, subtitle: picked, tables: found };
   }
 
   async function makeFile(kind: FileKind): Promise<Made | null> {

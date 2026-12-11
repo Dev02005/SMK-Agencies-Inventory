@@ -78,7 +78,7 @@ export function CustomerMessage({ message, mobile, billNo }: { message: string; 
             className="h-10 w-full rounded-xl border border-hairline bg-card px-3.5 text-[15px] tabular-nums text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
           />
         </Field>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" icon={copied ? Check : Copy} onClick={copy}>
             {copied ? "Copied" : "Copy message"}
           </Button>

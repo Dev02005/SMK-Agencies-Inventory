@@ -72,7 +72,7 @@ export function SalesList({
   const [query, setQuery] = useState("");
   const [godown, setGodown] = useState<string>(() => params.get("godown") || "all");
   const [godownSort, setGodownSort] = useState<GodownSort>("none");
-  const [dateOrder, setDateOrder] = useState<"newest" | "oldest">("newest");
+  const [dateOrder, setDateOrder] = useState<"newest" | "oldest">("oldest");
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [approving, setApproving] = useState<string | null>(null);
 

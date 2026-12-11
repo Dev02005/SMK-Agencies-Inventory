@@ -7,7 +7,7 @@ const MAX_LENGTH = 1000;
 const MAX_NOTES = 200;
 const YEAR_MS = 366 * 86_400_000;
 
-/** The signed-in person's quick notes, newest first. */
+/** The signed-in person's quick notes. */
 export async function listQuickNotes(): Promise<QuickNote[]> {
   return getMyQuickNotes();
 }

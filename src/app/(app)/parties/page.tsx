@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { FileSpreadsheet } from "lucide-react";
 import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
@@ -16,12 +15,7 @@ export default function PartiesPage() {
         title="Parties"
         subtitle="Buyers, supplier companies, and lorry owners"
         actions={
-          <>
-            <ButtonLink href="/parties/import" variant="secondary" icon={FileSpreadsheet}>
-              Import from Excel
-            </ButtonLink>
-            <ButtonLink href="/parties/new">New party</ButtonLink>
-          </>
+          <ButtonLink href="/parties/new">New party</ButtonLink>
         }
       />
       <Suspense fallback={<ListSkeleton />}>

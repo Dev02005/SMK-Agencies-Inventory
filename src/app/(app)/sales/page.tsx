@@ -19,7 +19,7 @@ export default function SalesPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Godown sales"
-        subtitle="Bills for bags from our godowns, newest first. Bills from company lorries are under Lorry sales."
+        subtitle="Bills for bags from our godowns, oldest first. Bills from company lorries are under Lorry sales."
         actions={
           <>
             <ButtonLink href="/sales/new">New sale</ButtonLink>

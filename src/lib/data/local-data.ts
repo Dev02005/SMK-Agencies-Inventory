@@ -987,7 +987,7 @@ let notes: StoredNote[] = [];
 
 const writeNotes = () => writeRecord("notes.json", { about: "Each person's quick notes from the floating notes ball.", notes });
 
-/** One person's quick notes, newest first. */
+/** One person's quick notes. */
 export function notesOf(profileId: string): StoredNote[] {
   return notes.filter((n) => n.profileId === profileId);
 }

@@ -5,6 +5,7 @@ import { maskAccountNo, useBankBook } from "@/lib/bank-book";
 import type { BankAccount } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
 import { cn } from "@/lib/cn";
+import { Select } from "@/components/ui/select";
 import { BankCards } from "./bank-views";
 
 /** Business banks grouped dynamically by firm, with full account number, IFSC, branch, and live balance. */
@@ -60,34 +61,46 @@ export function BankList({
   return (
     <div className="space-y-5">
       {firmIdsWithBanks.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setSelectedFirm("all")}
-            className={cn(
-              "rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition",
-              selectedFirm === "all" ? "border-accent bg-accent text-white" : "border-hairline bg-card text-ink-secondary hover:text-ink",
-            )}
-          >
-            All firms ({all.length})
-          </button>
-          {firmIdsWithBanks.map((fid) => {
-            const count = all.filter((a) => a.firmId === fid).length;
-            return (
-              <button
-                key={fid}
-                type="button"
-                onClick={() => setSelectedFirm(fid)}
-                className={cn(
-                  "rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition",
-                  selectedFirm === fid ? "border-accent bg-accent text-white" : "border-hairline bg-card text-ink-secondary hover:text-ink",
-                )}
-              >
-                {firmNames[fid]} ({count})
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <Select
+            className="md:hidden"
+            aria-label="Firm"
+            value={selectedFirm}
+            onChange={setSelectedFirm}
+            options={[
+              { value: "all", label: `All firms (${all.length})` },
+              ...firmIdsWithBanks.map((fid) => ({ value: fid, label: `${firmNames[fid]} (${all.filter((a) => a.firmId === fid).length})` })),
+            ]}
+          />
+          <div className="hidden flex-wrap gap-2 md:flex">
+            <button
+              type="button"
+              onClick={() => setSelectedFirm("all")}
+              className={cn(
+                "rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition",
+                selectedFirm === "all" ? "border-accent bg-accent text-white" : "border-hairline bg-card text-ink-secondary hover:text-ink",
+              )}
+            >
+              All firms ({all.length})
+            </button>
+            {firmIdsWithBanks.map((fid) => {
+              const count = all.filter((a) => a.firmId === fid).length;
+              return (
+                <button
+                  key={fid}
+                  type="button"
+                  onClick={() => setSelectedFirm(fid)}
+                  className={cn(
+                    "rounded-full border px-3.5 py-1.5 text-[13px] font-medium transition",
+                    selectedFirm === fid ? "border-accent bg-accent text-white" : "border-hairline bg-card text-ink-secondary hover:text-ink",
+                  )}
+                >
+                  {firmNames[fid]} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {groups.map((g) => (

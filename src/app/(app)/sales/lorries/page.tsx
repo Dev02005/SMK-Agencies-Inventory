@@ -72,10 +72,10 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/sales/lorri
   const billsIn = (l: (typeof all)[number]) => soldBills(l).filter((b) => inDateFilter(b.date, dates));
   const dated = all.filter((l) => dates.kind === "all" || inDateFilter(l.invoiceDate, dates) || billsIn(l).length > 0);
   const count = (state: LorryState) => dated.filter((l) => lorryState(l) === state).length;
-  const oldestFirst = params.sort === "oldest";
+  const newestFirst = params.sort === "newest";
   const lorries = dated
     .filter((l) => lorryState(l) === show)
-    .sort((a, b) => (oldestFirst ? 1 : -1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
+    .sort((a, b) => (newestFirst ? -1 : 1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   return (
     <div className="space-y-4">

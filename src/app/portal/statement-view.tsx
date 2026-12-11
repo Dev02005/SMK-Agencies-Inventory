@@ -14,10 +14,10 @@ const shows: Record<Show, (e: LedgerEntry) => boolean> = {
   payments: (e) => e.kind === "receipt",
 };
 
-/** The party's statement, newest first: every bill and payment with the running balance; download as PDF or Excel. */
+/** The party's statement, oldest first: every bill and payment with the running balance; download as PDF or Excel. */
 export function StatementView({ entries, title }: { entries: LedgerEntry[]; title: string }) {
   const [show, setShow] = useState<Show>("all");
-  const rows = entries.map((e, i) => ({ ...e, key: `${i}` })).filter(shows[show]).reverse();
+  const rows = entries.map((e, i) => ({ ...e, key: `${i}` })).filter(shows[show]);
 
   return (
     <section aria-labelledby="statement-title" className="space-y-3">
@@ -26,7 +26,7 @@ export function StatementView({ entries, title }: { entries: LedgerEntry[]; titl
           <h2 id="statement-title" className="text-[19px] font-semibold tracking-[-0.3px] text-ink">
             Your statement
           </h2>
-          <p className="text-[13px] text-ink-secondary">Every bill and payment, newest first.</p>
+          <p className="text-[13px] text-ink-secondary">Every bill and payment, oldest first.</p>
         </div>
         <ExportMenu title={title} />
       </div>

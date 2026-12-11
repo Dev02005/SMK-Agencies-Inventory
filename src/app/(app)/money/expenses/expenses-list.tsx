@@ -35,7 +35,7 @@ export function ExpensesList({
 }) {
   const [head, setHead] = useState<ExpenseHead | "all">("all");
   const [query, setQuery] = useState("");
-  const [order, setOrder] = useState<Order>("newest");
+  const [order, setOrder] = useState<Order>("oldest");
   const dates = useDateFilter();
 
   const labelMap = Object.fromEntries(heads.map((h) => [h.value, h.label]));

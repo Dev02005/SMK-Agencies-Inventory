@@ -11,9 +11,33 @@ const GREY = "#6e6e73";
 const LINE = "#e5e5ea";
 const HEAD_BG = "#f5f5f7";
 const SHADE = "#fafafa";
+const BLUE = "#0071e3";
 const PAD = 28;
 const CELL = 10;
+const MARK = 48;
+const MARK_GAP = 16;
+const LOGO_H = 40;
 const heights = { doc: 84, caption: 34, head: 30, row: 28, gap: 18, note: 30 } as const;
+
+/** The app's own logo (public/logo.png), loaded once and reused on every download; null if it can't be read. */
+let logoPromise: Promise<HTMLImageElement | null> | null = null;
+function loadLogo(): Promise<HTMLImageElement | null> {
+  if (!logoPromise) {
+    logoPromise = new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = "/logo.png";
+    });
+  }
+  return logoPromise;
+}
+
+/** Where the firm name, title and subtitle start: right of the logo (its own width) or the drawn mark. */
+function textX(logo: HTMLImageElement | null) {
+  const markWidth = logo ? (LOGO_H * logo.naturalWidth) / logo.naturalHeight : MARK;
+  return PAD + markWidth + MARK_GAP;
+}
 
 type Block =
   | { type: "doc" }
@@ -46,8 +70,9 @@ function fit(ctx: CanvasRenderingContext2D, text: string, max: number) {
   return `${text.slice(0, lo)}…`;
 }
 
-function prepare(doc: ExportDoc) {
+function prepare(doc: ExportDoc, logo: HTMLImageElement | null) {
   const ctx = context(document.createElement("canvas"));
+  const textXAt = textX(logo);
   const shown = doc.tables.map((t) => ({
     rows: t.rows.map((r) => t.columns.map((c, i) => shownValue(r[i], c.kind))),
     totals: (t.totals ?? []).map((r) => t.columns.map((c, i) => shownValue(r[i], c.kind))),
@@ -64,7 +89,7 @@ function prepare(doc: ExportDoc) {
     }),
   );
   ctx.font = font(18, true);
-  const titleWidth = Math.max(ctx.measureText(doc.firmName).width, ctx.measureText(doc.title).width);
+  const titleWidth = textXAt - PAD + Math.max(ctx.measureText(doc.firmName).width, ctx.measureText(doc.title).width);
   const width = Math.ceil(Math.max(560, titleWidth, ...widths.map((w) => w.reduce((s, x) => s + x, 0)))) + PAD * 2;
   const layout: Layout = { width, widths, right: doc.tables.map((t) => t.columns.map((c) => c.kind === "inr" || c.kind === "number")) };
 
@@ -79,19 +104,38 @@ function prepare(doc: ExportDoc) {
   return { layout, blocks };
 }
 
-function drawBlock(ctx: CanvasRenderingContext2D, doc: ExportDoc, layout: Layout, block: Block, y: number) {
+function drawBlock(ctx: CanvasRenderingContext2D, doc: ExportDoc, layout: Layout, block: Block, y: number, logo: HTMLImageElement | null) {
   const h = heights[block.type];
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   if (block.type === "doc") {
+    if (logo) {
+      const w = (LOGO_H * logo.naturalWidth) / logo.naturalHeight;
+      ctx.drawImage(logo, PAD, y + (heights.doc - LOGO_H) / 2, w, LOGO_H);
+    } else {
+      // The logo didn't load (offline, or blocked): the firm's short name on a plain mark, same as the app's own letterhead.
+      const markY = y + (heights.doc - MARK) / 2;
+      ctx.fillStyle = BLUE;
+      ctx.beginPath();
+      ctx.roundRect(PAD, markY, MARK, MARK, 10);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = font(14, true);
+      const mark = fit(ctx, doc.shortName, MARK - 10);
+      ctx.textAlign = "center";
+      ctx.fillText(mark, PAD + MARK / 2, markY + MARK / 2 + 1);
+      ctx.textAlign = "left";
+    }
+
+    const tx = textX(logo);
     ctx.fillStyle = INK;
     ctx.font = font(18, true);
-    ctx.fillText(doc.firmName, PAD, y + 16);
+    ctx.fillText(doc.firmName, tx, y + 16);
     ctx.font = font(15, true);
-    ctx.fillText(doc.title, PAD, y + 42);
+    ctx.fillText(doc.title, tx, y + 42);
     ctx.fillStyle = GREY;
     ctx.font = font(13);
-    ctx.fillText(doc.subtitle, PAD, y + 64);
+    ctx.fillText(doc.subtitle, tx, y + 64);
     return;
   }
   if (block.type === "caption") {
@@ -153,7 +197,8 @@ const MAX_SIDE = 16_000;
 
 /** One tall JPEG. Very long lists keep their first rows and say how many more there are. */
 export async function pictureFile(doc: ExportDoc): Promise<Blob> {
-  const { layout, blocks } = prepare(doc);
+  const logo = await loadLogo();
+  const { layout, blocks } = prepare(doc, logo);
   const maxHeight = Math.min(MAX_SIDE, MAX_AREA / layout.width);
   let kept = blocks;
   if (heightOf(blocks) + PAD * 2 > maxHeight) {
@@ -179,7 +224,7 @@ export async function pictureFile(doc: ExportDoc): Promise<Blob> {
   ctx.fillRect(0, 0, layout.width, height);
   let y = PAD;
   for (const b of kept) {
-    drawBlock(ctx, doc, layout, b, y);
+    drawBlock(ctx, doc, layout, b, y, logo);
     y += heights[b.type];
   }
   return toBlob(canvas, "image/jpeg", 0.92);
@@ -187,7 +232,8 @@ export async function pictureFile(doc: ExportDoc): Promise<Blob> {
 
 /** A4 pages (landscape for wide tables), headings repeated on each page and "Page 2 of 5" at the foot. */
 export async function pdfFile(doc: ExportDoc): Promise<Blob> {
-  const { layout, blocks } = prepare(doc);
+  const logo = await loadLogo();
+  const { layout, blocks } = prepare(doc, logo);
   const landscape = layout.width > 820;
   const pagePt: [number, number] = landscape ? [841.89, 595.28] : [595.28, 841.89];
   // Laid out in screen pixels (96 per inch), so 13px text prints at about 10pt; wider tables shrink to fit.
@@ -229,7 +275,7 @@ export async function pdfFile(doc: ExportDoc): Promise<Blob> {
     ctx.fillRect(0, 0, pageW, pageH);
     let top = PAD;
     for (const b of blocksOnPage) {
-      drawBlock(ctx, doc, layout, b, top);
+      drawBlock(ctx, doc, layout, b, top, logo);
       top += heights[b.type];
     }
     ctx.fillStyle = GREY;

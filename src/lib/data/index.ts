@@ -770,8 +770,8 @@ export async function getPartyAgeing(id: string) {
 // ── Sales, quotations, purchases, money ─────────────────────────────────────
 
 const partyName = (id: string) => base.parties.find((p) => p.id === id)?.name ?? "Unknown party";
-const newestFirst = <T extends { date?: string; billDate?: string }>(a: T, b: T) =>
-  (b.billDate ?? b.date ?? "").localeCompare(a.billDate ?? a.date ?? "");
+const oldestFirst = <T extends { date?: string; billDate?: string }>(a: T, b: T) =>
+  (a.billDate ?? a.date ?? "").localeCompare(b.billDate ?? b.date ?? "");
 
 // Within a day, sales still waiting for a bill no. come first.
 const billOrder = (s: Sale) => s.billNo ?? Number.MAX_SAFE_INTEGER;
@@ -1193,7 +1193,7 @@ export async function getSales({ samples = false }: { samples?: boolean } = {}):
   return combined
     .filter((s) => canSee(visible, s.godownId))
     .map((s) => ({ ...s, partyName: s.samplePartyName ?? partyName(s.partyId) }))
-    .sort((a, b) => newestFirst(a, b) || billOrder(b) - billOrder(a));
+    .sort((a, b) => oldestFirst(a, b) || billOrder(b) - billOrder(a));
 }
 
 export async function getSale(id: string): Promise<SaleWithParty | undefined> {
@@ -1248,7 +1248,7 @@ export async function deleteSale(id: string): Promise<boolean> {
 export async function getQuotations(): Promise<Quotation[]> {
   await live();
   const combined = localQuotations();
-  return combined.sort((a, b) => b.date.localeCompare(a.date));
+  return combined.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 export async function getQuotation(id: string): Promise<Quotation | undefined> {
@@ -1327,12 +1327,12 @@ export async function setQuotationInPortal(id: string, show: boolean): Promise<Q
   });
 }
 
-/** Portal: the quotations put in this party's account, newest first. */
+/** Portal: the quotations put in this party's account, oldest first. */
 export async function getCustomerQuotations(partyId: string): Promise<Quotation[]> {
   await live();
   return localQuotations()
     .filter((q) => q.partyId === partyId && q.portalSharedAt)
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /** Standard terms printed on every new quotation; editable per quotation. */
@@ -1508,7 +1508,7 @@ export async function getPurchases() {
   return combined
     .filter((p) => canSee(visible, p.godownId))
     .map((p) => ({ ...p, companyName: partyName(p.companyId) }))
-    .sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
+    .sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate));
 }
 
 export async function getPurchase(id: string) {
@@ -1560,7 +1560,7 @@ export async function getReceipts(): Promise<(Receipt & { partyName: string })[]
   const all = localReceipts();
   return all
     .map((r) => ({ ...r, partyName: partyName(r.partyId) }))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.receiptNo - a.receiptNo);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.receiptNo - b.receiptNo);
 }
 
 const EMPTY_BANK_META = {
@@ -1658,7 +1658,7 @@ export async function getPayments(): Promise<(Payment & { partyName: string })[]
   const all = localPayments();
   return all
     .map((p) => ({ ...p, partyName: partyName(p.partyId) }))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.paymentNo - a.paymentNo);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.paymentNo - b.paymentNo);
 }
 
 export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
@@ -1719,7 +1719,7 @@ export async function getStockMovements() {
   await live();
   const visible = await visibleGodowns();
   const movements = localStockMovements();
-  return movements.filter((m) => m.kind !== "opening" && canSee(visible, m.godownId)).sort((a, b) => b.date.localeCompare(a.date));
+  return movements.filter((m) => m.kind !== "opening" && canSee(visible, m.godownId)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ── Dashboard ────────────────────────────────────────────────────────────────
@@ -1785,7 +1785,7 @@ export type Activity = {
 };
 
 /**
- * Everything that happened in the business, newest first: godown bills, bills from company lorries, godown and
+ * Everything that happened in the business, oldest first: godown bills, bills from company lorries, godown and
  * lorry purchases, money received and paid, and expenses. Cancelled sales are left out. Lorries are the owner's
  * alone (getLorries gives nobody else any).
  */
@@ -1819,7 +1819,7 @@ export async function getActivity(): Promise<Activity[]> {
     const label = expenseHeadLabel(e.head, expenseLabels);
     items.push({ id: `expense-${e.id}`, date: e.date, kind: "expense", title: e.description || label, detail: `${label}, ${e.paidFromLabel}`, amount: e.amount, flow: "out", href: "/money/expenses" });
   }
-  return items.sort((a, b) => b.date.localeCompare(a.date));
+  return items.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ── Staff cash ───────────────────────────────────────────────────────────────
@@ -1966,7 +1966,7 @@ export async function getExpenses(): Promise<(Expense & { paidFromLabel: string;
       headLabel: expenseHeadLabel(e.head, labels),
       paidFromLabel: e.paidFrom === "cash" ? `Cash · ${holderName(e.paidBy ?? base.OFFICE)}` : holderName(`bank:${e.paidFrom}`),
     }))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.expenseNo - a.expenseNo);
+    .sort((a, b) => a.date.localeCompare(b.date) || a.expenseNo - b.expenseNo);
 }
 
 export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Promise<Expense> {
@@ -2021,7 +2021,7 @@ export async function getAgeingReport() {
 
 export async function getReminders() {
   await live();
-  return [...notStoredYet.reminders].map((r) => ({ ...r, partyName: partyName(r.partyId) })).sort((a, b) => b.date.localeCompare(a.date));
+  return [...notStoredYet.reminders].map((r) => ({ ...r, partyName: partyName(r.partyId) })).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ── Banks ────────────────────────────────────────────────────────────────────
@@ -2739,14 +2739,14 @@ export async function getTransfers() {
   return notStoredYet.transfers
     .filter((t) => canSee(visible, t.from) || canSee(visible, t.to))
     .map((t) => ({ ...t, fromName: godownName(t.from), toName: godownName(t.to) }))
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Company lorries sold straight off the truck, newest first. Owner only. */
+/** Company lorries sold straight off the truck, oldest first. Owner only. */
 export async function getLorries(): Promise<Lorry[]> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return [];
-  return [...localLorries()].sort((a, b) => b.invoiceDate.localeCompare(a.invoiceDate));
+  return [...localLorries()].sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate));
 }
 
 /** Purchases › Lorry › New lorry purchase: saves the lorry; selling starts on its invoice date. */
@@ -2805,14 +2805,14 @@ function loadView(l: VehicleLoad): VehicleLoadView {
   };
 }
 
-/** Waiting for a buyer first, then billed and cancelled ones; newest first within each. Owner only. */
+/** Waiting for a buyer first, then billed and cancelled ones; oldest first within each. Owner only. */
 /** `samples`: also the sample loads (mock.ts), for the suspense-load screens and home only; notices never get them. */
 export async function getVehicleLoads({ samples = false }: { samples?: boolean } = {}): Promise<VehicleLoadView[]> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return [];
   const waiting = (l: VehicleLoad) => (l.assigned || l.cancelled ? 1 : 0);
   // Sample loads (mock.ts) are listed with the saved ones but never saved.
-  return [...localVehicleLoads(), ...(samples ? mockVehicleLoads(today) : [])].sort((a, b) => waiting(a) - waiting(b) || b.date.localeCompare(a.date) || b.loadNo - a.loadNo).map(loadView);
+  return [...localVehicleLoads(), ...(samples ? mockVehicleLoads(today) : [])].sort((a, b) => waiting(a) - waiting(b) || a.date.localeCompare(b.date) || a.loadNo - b.loadNo).map(loadView);
 }
 
 export async function getVehicleLoad(id: string): Promise<VehicleLoadView | undefined> {
@@ -2918,7 +2918,7 @@ export async function getVehicle(id: string) {
   if (!v) return undefined;
   return {
     ...vehicleSummary(v),
-    services: notStoredYet.serviceLog.filter((s) => s.vehicleId === id).sort((a, b) => b.date.localeCompare(a.date)),
+    services: notStoredYet.serviceLog.filter((s) => s.vehicleId === id).sort((a, b) => a.date.localeCompare(b.date)),
     trips: (await getTrips()).filter((t) => t.vehicleId === id),
   };
 }
@@ -2939,12 +2939,12 @@ function tripFreight(s: Pick<Sale, "transportMode" | "transportCharge" | "freigh
   return s.transportCharge || 0;
 }
 
-/** Every FOR or RENT sale with a vehicle (by id or plate) is one trip, newest first; cancelled sales and samples are left out. */
+/** Every FOR or RENT sale with a vehicle (by id or plate) is one trip, oldest first; cancelled sales and samples are left out. */
 function saleTrips() {
   const deleted = new Set(deletedSales());
   return localSales()
     .filter((s) => s.transportMode !== "EX" && s.status !== "cancelled" && !s.sample && !deleted.has(s.id) && Boolean(resolveTripVehicle(s)))
-    .sort((a, b) => b.billDate.localeCompare(a.billDate));
+    .sort((a, b) => a.billDate.localeCompare(b.billDate));
 }
 
 /** One trip per sale, for a driver's or a vehicle's trip list: date, bill, party, place, bags and rent freight. */
@@ -3009,7 +3009,7 @@ export async function getDrivers() {
   const deleted = new Set(deletedSales());
   const forSales = localSales()
     .filter((s) => s.transportMode === "FOR" && s.status !== "cancelled" && !s.sample && !deleted.has(s.id))
-    .sort((a, b) => b.billDate.localeCompare(a.billDate));
+    .sort((a, b) => a.billDate.localeCompare(b.billDate));
   const trips = saleTrips();
   const own = base.profiles
     .filter((p) => p.role === "driver")

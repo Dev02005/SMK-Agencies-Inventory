@@ -44,6 +44,8 @@ export function VehicleEditor({
   /** Synced rent driver names from Settings › Lists and rented vehicles. */
   rentDrivers?: string[];
 }) {
+  // Personal cars and bikes live only in Private: this page never lets a vehicle become, or stop being, personal.
+  const isPersonal = vehicle.group === "personal";
   const id = useId();
   const router = useRouter();
   const toast = useToast();
@@ -111,20 +113,25 @@ export function VehicleEditor({
           save();
         }}
       >
-        <Segmented
-          label="Commercial, rented or personal"
-          value={group}
-          onChange={(next) => {
-            setGroup(next);
-            if (!kindsFor[next].some((k) => k.value === kind)) setKind(kindsFor[next][0].value);
-            setProblem(undefined);
-          }}
-          options={[
-            { value: "commercial", label: "Commercial" },
-            { value: "rented", label: "Rented" },
-            { value: "personal", label: "Personal" },
-          ]}
-        />
+        {isPersonal ? (
+          <Field label="Commercial, rented or personal">
+            <p className="text-[15px] text-ink">Personal</p>
+          </Field>
+        ) : (
+          <Segmented
+            label="Commercial, rented or personal"
+            value={group}
+            onChange={(next) => {
+              setGroup(next);
+              if (!kindsFor[next].some((k) => k.value === kind)) setKind(kindsFor[next][0].value);
+              setProblem(undefined);
+            }}
+            options={[
+              { value: "commercial", label: "Commercial" },
+              { value: "rented", label: "Rented" },
+            ]}
+          />
+        )}
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Vehicle number" htmlFor={`${id}-number`}>
             <input

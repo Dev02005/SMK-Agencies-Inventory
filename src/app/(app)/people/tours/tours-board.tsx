@@ -29,8 +29,7 @@ export function ToursBoard({ visits, staff, today }: { visits: Visit[]; staff: {
 
   const mine = visits.filter((v) => who === "all" || v.profileId === who);
   const shown = mine.filter((v) => (anyDate ? (when === "upcoming" ? v.date >= today : v.date < today) : inDateFilter(v.date, dates)));
-  const newestFirst = anyDate && when === "past";
-  const days = [...new Set(shown.map((v) => v.date))].sort((a, b) => (newestFirst ? b.localeCompare(a) : a.localeCompare(b)));
+  const days = [...new Set(shown.map((v) => v.date))].sort((a, b) => a.localeCompare(b));
   const done = mine.filter((v) => v.date <= today && v.status !== "planned");
 
   return (

@@ -38,13 +38,15 @@ export async function customerSignIn(mobileInput: string, pinInput: string): Pro
   }
 
   const party = await findBuyerByMobile(mobile);
-  if (party && !isCustomerSignInAllowed(party, app.customer.access)) {
-    return { ok: false, problem: "Online access is not enabled for this account. Please call us." };
-  }
+  // Checked before whether this account is blocked, so a wrong guess never reveals that a mobile number belongs to
+  // a real (if disabled) account: only someone who already has the right PIN learns that access is off.
   if (!party || !checkCustomerPin(party, pin)) {
     attempts.set(mobile, [...recent, now]);
     await slow();
     return { ok: false, problem: "That mobile number and PIN don't match an account. The first time, your PIN is your mobile number." };
+  }
+  if (!isCustomerSignInAllowed(party, app.customer.access)) {
+    return { ok: false, problem: "Online access is not enabled for this account. Please call us." };
   }
   attempts.delete(mobile);
   const session = newCustomerSession(party.id);

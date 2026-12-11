@@ -23,16 +23,15 @@ function byMonth(entries: LedgerEntry[]): MonthRow[] {
     row.closing = e.balance;
     months.set(key, row);
   }
-  return [...months.values()].reverse();
+  return [...months.values()];
 }
 
-/** Party ledger in two views: every entry (detailed) or month totals (summary). Newest first. */
+/** Party ledger in two views: every entry (detailed) or month totals (summary). Oldest first. */
 export function LedgerView({ entries, partyName }: { entries: LedgerEntry[]; partyName: string }) {
   const [view, setView] = useState<"detailed" | "summary">("detailed");
   const dates = useDateFilter();
   // Balances stay as worked out over the whole ledger; the filter only picks which lines show.
   const shown = entries.filter((e) => inDateFilter(e.date, dates));
-  const newestFirst = [...shown].reverse();
 
   return (
     <SectionCard
@@ -54,7 +53,7 @@ export function LedgerView({ entries, partyName }: { entries: LedgerEntry[]; par
       <div className="-mx-5 -mb-5 md:-mx-6 md:-mb-6 [&_.surface]:rounded-none [&_.surface]:border-0 [&_.surface]:shadow-none">
         {view === "detailed" ? (
           <DataTable
-            rows={newestFirst}
+            rows={shown}
             rowKey={(e) => `${e.date}-${e.ref}`}
             empty="No entries in these dates."
             mobile={(e) => ({

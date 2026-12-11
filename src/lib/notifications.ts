@@ -55,12 +55,12 @@ export async function getMyNotifications(): Promise<Notice[]> {
 
 const indiaDate = (ms: number) => new Date(ms).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
-/** The signed-in person's quick-note reminders that have come due and aren't ticked off, newest first. */
+/** The signed-in person's quick-note reminders that have come due and aren't ticked off, oldest first. */
 async function dueNoteReminders(me: { id: string; role: Role }): Promise<Notice[]> {
   const now = Date.now();
   return (await getMyQuickNotes())
     .filter((n) => n.remindAt && !n.done && Date.parse(n.remindAt) <= now)
-    .sort((a, b) => b.remindAt!.localeCompare(a.remindAt!))
+    .sort((a, b) => a.remindAt!.localeCompare(b.remindAt!))
     .map((n) => ({
       id: `reminder-${n.id}`,
       kind: "reminder" as const,
@@ -260,5 +260,5 @@ async function getNotifications(): Promise<Notice[]> {
   }
 
   const rank = { danger: 0, warning: 1, accent: 2, neutral: 3 };
-  return notices.sort((a, b) => b.date.localeCompare(a.date) || rank[a.tone] - rank[b.tone]);
+  return notices.sort((a, b) => a.date.localeCompare(b.date) || rank[a.tone] - rank[b.tone]);
 }

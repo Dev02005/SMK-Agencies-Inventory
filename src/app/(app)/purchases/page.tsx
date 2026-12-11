@@ -42,7 +42,7 @@ async function PurchasesTable({ searchParams }: { searchParams: PageProps<"/purc
   const purchases = all
     .filter((p) => !p.onLorry && inDateFilter(p.receivedDate, dates) && (params.damaged !== "yes" || Boolean(p.damaged?.length)))
     .sort((a, b) =>
-      params.sort === "amount" ? b.total - a.total : (params.sort === "oldest" ? 1 : -1) * (a.receivedDate.localeCompare(b.receivedDate) || a.id.localeCompare(b.id)),
+      params.sort === "amount" ? b.total - a.total : (params.sort === "newest" ? -1 : 1) * (a.receivedDate.localeCompare(b.receivedDate) || a.id.localeCompare(b.id)),
     );
   const qty = sumQuantities(purchases.flatMap((p) => p.lines), products);
   const godownName = (id: string) => godowns.find((g) => g.id === id)?.name ?? "–";

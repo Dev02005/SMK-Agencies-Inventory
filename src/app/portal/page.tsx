@@ -125,7 +125,7 @@ async function Account() {
         </div>
       </header>
 
-      <main id="main" data-firm={firm.name} tabIndex={-1} className="mx-auto w-full max-w-[960px] space-y-6 px-4 pb-16 pt-6 focus:outline-none md:px-8">
+      <main id="main" data-firm={firm.name} data-short={app.shortName} tabIndex={-1} className="mx-auto w-full max-w-[960px] space-y-6 px-4 pb-16 pt-6 focus:outline-none md:px-8">
         {(payLines.length > 0 || firm.phone) && (
           <section aria-labelledby="pay-title" className="surface p-5 md:p-6" data-export-skip>
             <h2 id="pay-title" className="text-[17px] font-semibold tracking-[-0.3px] text-ink">

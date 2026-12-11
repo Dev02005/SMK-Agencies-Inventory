@@ -18,7 +18,7 @@ import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import type { ParsedStatement } from "@/lib/statement-parser";
 import { readStatement } from "@/lib/statement-pdf";
 
-type Account = { id: string; bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; firmName?: string };
+export type Account = { id: string; bank: string; name: string; accountNo: string; ifsc?: string; branch?: string; firmName?: string };
 type Person = { id: string; name: string; hint?: string; mobile?: string };
 
 const lastFour = (s: string) => s.replace(/\D/g, "").slice(-4);
@@ -40,25 +40,22 @@ function findAccount(statement: ParsedStatement, accounts: Account[]) {
 }
 
 /**
- * Money › From the bank: import a statement PDF (read on this device), then say who each line is from and which
- * employee collected it. The owner authorises each line, which makes the receipt or payment.
+ * Money › From the bank: lines imported from a bank's own page say who each is from and which employee
+ * collected it. The owner authorises each line, which makes the receipt or payment.
  */
 export function BankLinesPanel({
   lines,
-  accounts,
   customers,
   suppliers,
   staff,
   isOwner,
 }: {
   lines: BankLineView[];
-  accounts: Account[];
   customers: Person[];
   suppliers: Person[];
   staff: Person[];
   isOwner: boolean;
 }) {
-  const [importing, setImporting] = useState(false);
   const [way, setWay] = useState<"in" | "out">("in");
   const [accountFilter, setAccountFilter] = useState<string>("all");
   const accountIdsInLines = [...new Set(lines.map((l) => l.accountId))];
@@ -80,19 +77,12 @@ export function BankLinesPanel({
             </h2>
             <p className="text-[13px] text-ink-secondary">
               {lines.length === 0
-                ? "Import a bank statement: its money in and out wait here to be assigned."
+                ? "Open a bank and import its statement: its money in and out then wait here to be assigned."
                 : `${lines.length - waiting} to assign${waiting ? ` · ${waiting} waiting for ${isOwner ? "you" : "the owner"} to authorise` : ""}`}
             </p>
           </div>
         </div>
-        {!importing && (
-          <Button variant="secondary" icon={FileUp} onClick={() => setImporting(true)}>
-            Import statement
-          </Button>
-        )}
       </div>
-
-      {importing && <StatementPicker accounts={accounts} onDone={() => setImporting(false)} />}
 
       {lines.length > 0 && (
         <>
@@ -300,7 +290,7 @@ const problems = {
 } as const;
 
 /** Choose the PDF, open it (asking for its password if it has one), check the account, then add its lines. */
-function StatementPicker({ accounts, onDone }: { accounts: Account[]; onDone: () => void }) {
+export function StatementPicker({ accounts, onDone }: { accounts: Account[]; onDone: () => void }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
@@ -315,7 +305,11 @@ function StatementPicker({ accounts, onDone }: { accounts: Account[]; onDone: ()
     }
     setState({ step: "reading" });
     const result = await readStatement(file, pwd);
-    if (result.ok) setState({ step: "preview", statement: result.statement, accountId: findAccount(result.statement, accounts)?.id ?? "" });
+    if (result.ok) {
+      // Only one account to choose from (e.g. importing straight from that account's own page): use it.
+      const accountId = findAccount(result.statement, accounts)?.id ?? (accounts.length === 1 ? accounts[0].id : "");
+      setState({ step: "preview", statement: result.statement, accountId });
+    }
     else if (result.reason === "password" || result.reason === "wrong-password") setState({ step: "password", file, wrong: result.reason === "wrong-password" });
     else setState({ step: "pick", error: problems[result.reason] });
   }
@@ -487,23 +481,32 @@ function Preview({
         </div>
       </dl>
 
-      <Field
-        label="Our bank account"
-        htmlFor={`${id}-account`}
-        hint={detected && detected.id === accountId ? "Found from the statement's account number." : undefined}
-        error={otherNumber ? "The statement's account number ends differently. Check you chose the right account." : undefined}
-        className="max-w-md"
-      >
-        <Select
-          id={`${id}-account`}
+      {accounts.length === 1 ? (
+        otherNumber && (
+          <p role="alert" className="flex items-start gap-2 text-[13px] text-danger">
+            <AlertTriangle size={15} strokeWidth={2} className="mt-0.5 shrink-0" aria-hidden />
+            The statement&apos;s account number ends differently. Check this is the right statement for {accountLabel(chosen!)}.
+          </p>
+        )
+      ) : (
+        <Field
           label="Our bank account"
-          placeholder="Choose the account"
-          value={accountId}
-          onChange={setAccountId}
-          options={accounts.map((a) => ({ value: a.id, label: accountLabel(a), hint: [a.firmName, a.bank, a.branch].filter(Boolean).join(" · ") }))}
-          searchable
-        />
-      </Field>
+          htmlFor={`${id}-account`}
+          hint={detected && detected.id === accountId ? "Found from the statement's account number." : undefined}
+          error={otherNumber ? "The statement's account number ends differently. Check you chose the right account." : undefined}
+          className="max-w-md"
+        >
+          <Select
+            id={`${id}-account`}
+            label="Our bank account"
+            placeholder="Choose the account"
+            value={accountId}
+            onChange={setAccountId}
+            options={accounts.map((a) => ({ value: a.id, label: accountLabel(a), hint: [a.firmName, a.bank, a.branch].filter(Boolean).join(" · ") }))}
+            searchable
+          />
+        </Field>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
         <Button variant="plain" className="mr-auto px-0" onClick={onBack}>

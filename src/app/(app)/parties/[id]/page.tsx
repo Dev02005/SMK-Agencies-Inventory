@@ -128,7 +128,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
               href={party.mobile ? `tel:+91${party.mobile}` : undefined}
               aria-disabled={!party.mobile}
               className={cn(
-                "flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-accent-soft text-[15px] text-accent",
+                "flex h-10 shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-accent-soft px-4 text-[15px] text-accent",
                 !party.mobile && "pointer-events-none opacity-40",
               )}
             >
@@ -149,7 +149,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
               rel="noopener noreferrer"
               aria-disabled={!party.mobile}
               className={cn(
-                "flex h-10 flex-1 items-center justify-center gap-2 rounded-full bg-good-soft text-[15px] text-good hover:opacity-90",
+                "flex h-10 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-good-soft px-3 text-[15px] text-good hover:opacity-90",
                 !party.mobile && "pointer-events-none opacity-40",
               )}
             >

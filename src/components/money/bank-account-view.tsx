@@ -1,6 +1,6 @@
 "use client";
 
-import { FileUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { FileUp, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useSyncExternalStore } from "react";
 import { deleteBusinessBankAction, updateBusinessBankAction } from "@/app/(app)/money/bank-actions";
@@ -20,6 +20,7 @@ import type { BankAccount, BankEntry } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatINR } from "@/lib/format";
 import { BankEntryForm } from "./bank-entry-form";
+import { StatementPicker } from "./bank-lines-panel";
 import { BankEntriesTable } from "./bank-views";
 import { StatementImport } from "./statement-import";
 
@@ -44,6 +45,7 @@ export function BankAccountView({
   const ready = useSyncExternalStore(noop, () => true, () => false);
   const [panel, setPanel] = useState<"entry" | "import" | "edit" | null>(null);
   const dates = useDateFilter();
+  const importHeadingId = useId();
 
   const local = book.accounts.find((a) => a.id === accountId);
   const account: BankAccount | undefined =
@@ -61,15 +63,16 @@ export function BankAccountView({
   const deviceEntries: BankEntry[] = book.entries
     .filter((e) => e.accountId === accountId)
     .map((e) => ({ id: e.id, accountId, date: e.date, amount: e.amount, description: e.description, ref: e.ref, source: e.source }));
-  // Oldest first for the running balance (saved entries before device entries on the same day), shown newest first.
+  // Oldest first, for the running balance and shown that way too (saved entries before device entries on the same day).
   const ordered = [...savedEntries, ...deviceEntries]
     .map((e, order) => ({ e, order }))
     .sort((a, b) => a.e.date.localeCompare(b.e.date) || a.order - b.order)
     .map(({ e }) => e);
-  const rows = ordered
-    .reduce<(BankEntry & { balance: number })[]>((out, e) => [...out, { ...e, balance: (out.at(-1)?.balance ?? account.openingBalance) + e.amount }], [])
-    .reverse();
-  const balance = rows[0]?.balance ?? account.openingBalance;
+  const rows = ordered.reduce<(BankEntry & { balance: number })[]>(
+    (out, e) => [...out, { ...e, balance: (out.at(-1)?.balance ?? account.openingBalance) + e.amount }],
+    [],
+  );
+  const balance = rows.at(-1)?.balance ?? account.openingBalance;
   const firmName = account.firmId ? firms.find((f) => f.id === account.firmId)?.name : undefined;
 
   return (
@@ -112,9 +115,35 @@ export function BankAccountView({
           <BankEntryForm accounts={[{ id: account.id, name: account.name }]} accountId={account.id} onDone={() => setPanel(null)} />
         </section>
       )}
-      {panel === "import" && (
-        <StatementImport account={account} existing={rows.map((r) => ({ date: r.date, amount: r.amount }))} onClose={() => setPanel(null)} />
-      )}
+      {panel === "import" &&
+        (saved ? (
+          <section aria-labelledby={`${importHeadingId}-title`} className="surface mb-5 p-5 md:p-6">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div>
+                <h2 id={`${importHeadingId}-title`} className="text-[17px] font-semibold tracking-[-0.3px] text-ink">
+                  Import a bank statement
+                </h2>
+                <p className="text-[13px] text-ink-secondary">
+                  The PDF is read on this device. Its money in and out go to the Banks page to be assigned to who paid or was paid, then the owner authorises each one.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPanel(null)}
+                aria-label="Close import"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-hairline text-ink-secondary"
+              >
+                <X size={16} strokeWidth={2} aria-hidden />
+              </button>
+            </div>
+            <StatementPicker
+              accounts={[{ id: saved.id, bank: saved.bank, name: saved.name, accountNo: saved.accountNo, ifsc: saved.ifsc, branch: saved.branch, firmName }]}
+              onDone={() => setPanel(null)}
+            />
+          </section>
+        ) : (
+          <StatementImport account={account} existing={rows.map((r) => ({ date: r.date, amount: r.amount }))} onClose={() => setPanel(null)} />
+        ))}
 
       <DataTools title={account.name} className="mb-4" />
       <BankEntriesTable entries={rows.filter((r) => inDateFilter(r.date, dates))} />

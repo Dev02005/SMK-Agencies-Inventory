@@ -25,7 +25,7 @@ const isPending = (o: Row) => o.status === "new" || o.status === "confirmed" || 
 export function OrdersBoard({ orders, products, today }: { orders: Row[]; products: Product[]; today: string }) {
   const [view, setView] = useState<View>("pending");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<Sort>("newest");
+  const [sort, setSort] = useState<Sort>("oldest");
   const dates = useDateFilter();
   const q = query.trim().toLowerCase();
   const rows = orders.filter(

@@ -62,7 +62,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
     .sort((a, b) =>
       params.sort === "amount"
         ? (b.invoiceValue ?? 0) - (a.invoiceValue ?? 0)
-        : (params.sort === "oldest" ? 1 : -1) * (a.invoiceDate.localeCompare(b.invoiceDate) || a.id.localeCompare(b.id)),
+        : (params.sort === "newest" ? -1 : 1) * (a.invoiceDate.localeCompare(b.invoiceDate) || a.id.localeCompare(b.id)),
     );
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
   return (

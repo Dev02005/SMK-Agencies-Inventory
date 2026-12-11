@@ -28,6 +28,7 @@ const watchWide = (onChange: () => void) => {
 export function AppShell({
   people,
   firmName,
+  shortName,
   notices,
   children,
 }: {
@@ -35,6 +36,8 @@ export function AppShell({
   people: Promise<Profile[]>;
   /** Read by Download (components/ui/export-menu) for the top of each file. */
   firmName: string;
+  /** Read by Download for the logo mark ("SKA"), instead of a fixed name. */
+  shortName: string;
   notices: Promise<Notice[]>;
   children: ReactNode;
 }) {
@@ -118,7 +121,7 @@ export function AppShell({
           />
         </Suspense>
         <OfflineBanner />
-        <main id="main" data-firm={firmName} tabIndex={-1} className="mx-auto w-full max-w-[1200px] focus:outline-none px-4 pb-32 pt-3 md:px-8 md:pb-16 md:pt-6 print:max-w-none print:p-0">{children}</main>
+        <main id="main" data-firm={firmName} data-short={shortName} tabIndex={-1} className="mx-auto w-full max-w-[1200px] focus:outline-none px-4 pb-32 pt-3 md:px-8 md:pb-16 md:pt-6 print:max-w-none print:p-0">{children}</main>
       </div>
       <Suspense fallback={<TabBar pathname="" role={role} accessPaths={accessPaths} />}>
         <TabBarForPath role={role} accessPaths={accessPaths} />
