@@ -9,7 +9,7 @@ import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
-import { getProducts, getProfiles, getRentDrivers, getVehicle, getVehicles } from "@/lib/data";
+import { getProducts, getProfiles, getRentDrivers, getTrips, getVehicle, getVehicles } from "@/lib/data";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { expenseHeadLabel } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
@@ -26,7 +26,7 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
   if (!v) notFound();
   const group = v.category === "rented" ? "rented" : v.kind === "car" || v.kind === "bike" ? "personal" : "commercial";
   if ((only === "personal") !== (group === "personal")) notFound();
-  const [profiles, vehicles, rentDrivers, products] = await Promise.all([getProfiles(), getVehicles(), getRentDrivers(), getProducts()]);
+  const [profiles, vehicles, rentDrivers, products, allTrips] = await Promise.all([getProfiles(), getVehicles(), getRentDrivers(), getProducts(), getTrips()]);
   // Our drivers, each with the vehicle they drive now, for the editor's Driver list.
   const drivers = profiles
     .filter((p) => p.role === "driver" && p.active)
@@ -37,9 +37,12 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
   // The driver assigned to this vehicle, our own staff or a rented vehicle's own driver, if any.
   const driverMobile = v.driverId ? profiles.find((p) => p.id === v.driverId)?.mobile : v.rentDriver?.mobile;
   const productName = (id: string) => products.find((p) => p.id === id)?.name ?? "Item";
-  // One row per stop, newest first, so this vehicle's trips read like a ledger: bill/date, party, items, freight.
-  const tripRows = v.trips
-    .flatMap((t) => t.stops.map((s) => ({ ...s, date: t.date, status: t.status, driverId: t.driverId, driverName: t.driverName })))
+  // Our own driver's trips follow them across whatever vehicle they drove that day; a rented vehicle has no
+  // driver identity of its own to follow, so it falls back to this vehicle's trips.
+  const driverTrips = v.driverId ? allTrips.filter((t) => t.driverId === v.driverId) : v.trips;
+  // One row per stop, newest first, so the trips read like a ledger: bill/date, party, items, freight.
+  const tripRows = driverTrips
+    .flatMap((t) => t.stops.map((s) => ({ ...s, date: t.date, status: t.status, vehicleLabel: t.vehicleLabel })))
     .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
@@ -141,7 +144,7 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
 
       {tripRows.length > 0 && (
         <div className="mt-4 space-y-3">
-          <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Trips</h2>
+          <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">{v.driverId ? `${v.driverName}'s trips` : "Trips"}</h2>
           <DataTable
             rows={tripRows}
             rowKey={(r) => r.saleId}
@@ -149,7 +152,7 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
             empty="No trips yet."
             mobile={(r) => ({
               title: r.billNo ? `#${r.billNo}` : "Request",
-              subtitle: `${formatShortDate(r.date)} · ${r.partyName} · ${r.destination}`,
+              subtitle: `${formatShortDate(r.date)} · ${r.partyName} · ${r.destination}${v.driverId ? ` · ${r.vehicleLabel}` : ""}`,
               value: formatINR(r.freight),
               meta: r.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>,
             })}
@@ -190,6 +193,9 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
                   </ul>
                 ),
               },
+              ...(v.driverId
+                ? [{ key: "vehicle", header: "Vehicle", cell: (r: (typeof tripRows)[number]) => <span className="whitespace-nowrap text-ink-secondary">{r.vehicleLabel}</span>, className: "hidden text-ink-secondary lg:table-cell" }]
+                : []),
               {
                 key: "status",
                 header: "",
