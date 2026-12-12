@@ -1,8 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canUserOpen } from "@/lib/access";
 import { addLead, convertLead, getCurrentUser, removeLead, type AddLeadInput } from "@/lib/data";
 import type { Party } from "@/lib/data/types";
+
+async function requireLeadsAccess(): Promise<string | undefined> {
+  const user = await getCurrentUser();
+  if (!canUserOpen(user.role, "/leads", user.accessPaths)) return "You don't have access to Leads.";
+  return undefined;
+}
 
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
 const isLat = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 90;
@@ -23,6 +30,8 @@ function checkPhoto(photo: unknown): string | undefined | "bad" {
 
 /** Leads › New lead: a staff member's find from the field; they punch their location before it can be saved. */
 export async function createLeadAction(input: AddLeadInput): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const accessProblem = await requireLeadsAccess();
+  if (accessProblem) return { ok: false, problem: accessProblem };
   const name = text(input.name, 80);
   if (name.length < 2) return { ok: false, problem: "Enter the lead's name." };
   const mobile = text(input.mobile, 20).replace(/\D/g, "").replace(/^(91|0)(?=\d{10}$)/, "");
@@ -49,6 +58,8 @@ export type ConvertLeadInput = { kind: string; name: string; place: string; mobi
 
 /** Leads › Convert: the owner's (or office's) review becomes a real party; the lead is marked converted. */
 export async function convertLeadAction(id: string, input: ConvertLeadInput): Promise<{ ok: true; partyId: string } | { ok: false; problem: string }> {
+  const role = (await getCurrentUser()).role;
+  if (role !== "owner" && role !== "office") return { ok: false, problem: "Only the owner and the office can convert a lead to a party." };
   const name = text(input.name, 80);
   if (name.length < 2) return { ok: false, problem: "Enter the party name." };
   const mobile = text(input.mobile, 20).replace(/\D/g, "");
