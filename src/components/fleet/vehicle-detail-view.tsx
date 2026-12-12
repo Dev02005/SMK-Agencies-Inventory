@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getProducts, getProfiles, getRentDrivers, getVehicle, getVehicles } from "@/lib/data";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { expenseHeadLabel } from "@/lib/labels";
-import { describeQuantities } from "@/lib/quantities";
+import { lineQty } from "@/lib/quantities";
 
 const serviceKind = { service: "Service", oil: "Engine oil", tyres: "Tyres", brakes: "Brakes", battery: "Battery", repair: "Repair" } as const;
 
@@ -36,6 +36,11 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
     });
   // The driver assigned to this vehicle, our own staff or a rented vehicle's own driver, if any.
   const driverMobile = v.driverId ? profiles.find((p) => p.id === v.driverId)?.mobile : v.rentDriver?.mobile;
+  const productName = (id: string) => products.find((p) => p.id === id)?.name ?? "Item";
+  // One row per stop, newest first, so this vehicle's trips read like a ledger: bill/date, party, items, freight.
+  const tripRows = v.trips
+    .flatMap((t) => t.stops.map((s) => ({ ...s, date: t.date, status: t.status, driverId: t.driverId, driverName: t.driverName })))
+    .sort((a, b) => b.date.localeCompare(a.date));
 
   return (
     <>
@@ -134,44 +139,73 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
         </div>
       )}
 
-      {v.trips.length > 0 && (
+      {tripRows.length > 0 && (
         <div className="mt-4 space-y-3">
           <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Trips</h2>
-          {v.trips.map((t) => (
-            <section key={t.id} className="surface p-5">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{formatDate(t.date)}</p>
-                  <p className="text-[13px] text-ink-secondary">
-                    {t.driverId ? (
-                      <Link href={`/fleet/trips?driver=${t.driverId}`} className="text-link hover:underline">
-                        {t.driverName}
-                      </Link>
-                    ) : (
-                      t.driverName
-                    )}{" "}
-                    · {t.stops.length} stop{t.stops.length === 1 ? "" : "s"}
-                    {t.km !== undefined && ` · ${formatNumber(t.km)} km`}
-                  </p>
-                </div>
-                {t.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>}
-              </div>
-              <ol className="mt-3 divide-y divide-hairline">
-                {t.stops.map((s, i) => (
-                  <li key={s.saleId} className="flex items-center gap-3 py-2 text-[15px]">
-                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-teal/10 text-[12px] font-semibold text-teal">{i + 1}</span>
-                    <span className="w-16 shrink-0 text-[13px] text-ink-secondary">{s.billNo ? `#${s.billNo}` : "Request"}</span>
-                    <Link href={`/sales/${s.saleId}`} className="min-w-0 flex-1 truncate text-ink hover:text-link">
-                      {s.partyName} · {s.destination}
-                    </Link>
-                    <span className="hidden text-[13px] text-ink-secondary md:inline">{describeQuantities(s.lines, products)}</span>
-                    <span className="w-20 text-right tabular-nums text-ink">{formatINR(s.freight)}</span>
-                  </li>
-                ))}
-              </ol>
-              <p className="mt-3 border-t border-hairline pt-3 text-[13px] text-ink-secondary">Freight {formatINR(t.freightCharged)}</p>
-            </section>
-          ))}
+          <DataTable
+            rows={tripRows}
+            rowKey={(r) => r.saleId}
+            rowHref={(r) => `/sales/${r.saleId}`}
+            empty="No trips yet."
+            mobile={(r) => ({
+              title: r.billNo ? `#${r.billNo}` : "Request",
+              subtitle: `${formatShortDate(r.date)} · ${r.partyName} · ${r.destination}`,
+              value: formatINR(r.freight),
+              meta: r.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>,
+            })}
+            columns={[
+              {
+                // Bill no. bold with its date under it, as in the godown sales table.
+                key: "bill",
+                header: "Bill / date",
+                cell: (r) => (
+                  <div className="py-0.5">
+                    <span className="font-medium text-ink">{r.billNo ? `#${r.billNo}` : "Request"}</span>
+                    <span className="mt-0.5 block whitespace-nowrap font-normal text-ink-secondary">{formatDate(r.date)}</span>
+                  </div>
+                ),
+                className: "w-[120px]",
+              },
+              {
+                key: "party",
+                header: "Party",
+                cell: (r) => (
+                  <span className="text-ink">
+                    {r.partyName}
+                    <span className="block text-[13px] text-ink-secondary">{r.destination}</span>
+                  </span>
+                ),
+              },
+              {
+                key: "items",
+                header: "Cement / item",
+                cell: (r) => (
+                  <ul className="space-y-0.5">
+                    {r.lines.map((l, i) => (
+                      <li key={`${l.productId}-${i}`} className="flex items-baseline gap-2 whitespace-nowrap">
+                        <span className="font-medium text-ink">{productName(l.productId)}</span>
+                        <span className="tabular-nums text-ink-secondary">{lineQty(l.qty, products.find((p) => p.id === l.productId))}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              },
+              {
+                key: "status",
+                header: "",
+                srHeader: "Status",
+                className: "w-[110px]",
+                cell: (r) => (r.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>),
+              },
+              {
+                key: "freight",
+                header: "Freight",
+                align: "right",
+                className: "w-[110px]",
+                cell: (r) => <span className="font-semibold text-ink">{formatINR(r.freight)}</span>,
+              },
+            ]}
+          />
         </div>
       )}
 
