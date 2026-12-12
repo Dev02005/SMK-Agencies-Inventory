@@ -1,15 +1,18 @@
-import { ChevronRight } from "lucide-react";
+import { Phone, User } from "lucide-react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { VehicleEditor } from "@/app/(app)/fleet/[id]/vehicle-editor";
+import { FleetMap } from "@/app/(app)/fleet/map/fleet-map";
 import { categoryLabel, DueChip, GpsChip } from "@/components/fleet/fleet-bits";
 import { BackLink, DetailList, SectionCard } from "@/components/ui/blocks";
-import { ButtonLink } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
-import { getProfiles, getRentDrivers, getVehicle, getVehicles } from "@/lib/data";
+import { getProducts, getProfiles, getRentDrivers, getVehicle, getVehicles } from "@/lib/data";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { expenseHeadLabel } from "@/lib/labels";
+import { describeQuantities } from "@/lib/quantities";
 
 const serviceKind = { service: "Service", oil: "Engine oil", tyres: "Tyres", brakes: "Brakes", battery: "Battery", repair: "Repair" } as const;
 
@@ -23,7 +26,7 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
   if (!v) notFound();
   const group = v.category === "rented" ? "rented" : v.kind === "car" || v.kind === "bike" ? "personal" : "commercial";
   if ((only === "personal") !== (group === "personal")) notFound();
-  const [profiles, vehicles, rentDrivers] = await Promise.all([getProfiles(), getVehicles(), getRentDrivers()]);
+  const [profiles, vehicles, rentDrivers, products] = await Promise.all([getProfiles(), getVehicles(), getRentDrivers(), getProducts()]);
   // Our drivers, each with the vehicle they drive now, for the editor's Driver list.
   const drivers = profiles
     .filter((p) => p.role === "driver" && p.active)
@@ -31,6 +34,8 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
       const on = vehicles.find((x) => x.driverId === p.id && x.id !== v.id);
       return { id: p.id, name: p.fullName, hint: on ? `drives ${on.number}` : undefined };
     });
+  // The driver assigned to this vehicle, our own staff or a rented vehicle's own driver, if any.
+  const driverMobile = v.driverId ? profiles.find((p) => p.id === v.driverId)?.mobile : v.rentDriver?.mobile;
 
   return (
     <>
@@ -85,17 +90,88 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
                 { label: "Last seen", value: v.gps && `${v.gps.place} · ${v.gps.updatedAt}` },
               ]}
             />
-            {v.gps && (
-              <ButtonLink href="/fleet/map" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
-                Show on map
-              </ButtonLink>
-            )}
           </SectionCard>
           <SectionCard title="Running cost this month">
             <p className="text-[34px] font-semibold leading-[41px] tracking-[-0.4px] tabular-nums text-ink">{formatINR(v.monthCost)}</p>
             <p className="text-[13px] text-ink-secondary">Fuel, repairs and other expenses charged to this vehicle</p>
             {v.trips.length > 0 && <p className="mt-2 text-[13px] text-ink-secondary">{v.trips.length} delivery trips in the last two weeks</p>}
           </SectionCard>
+        </div>
+      )}
+
+      {v.driverName && (
+        <div className={v.category !== "rented" ? "mt-4" : undefined}>
+          <SectionCard title="Driver">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-teal/10 text-teal">
+                <User size={20} strokeWidth={1.75} aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                {v.driverId ? (
+                  <Link href={`/people/${v.driverId}`} className="block truncate text-[15px] text-ink hover:text-link">
+                    {v.driverName}
+                  </Link>
+                ) : (
+                  <span className="block truncate text-[15px] text-ink">{v.driverName}</span>
+                )}
+                <span className="block text-[12px] text-ink-secondary">{v.driverId ? "Our driver" : "Rented vehicle's driver"}</span>
+              </span>
+              {driverMobile && (
+                <a href={`tel:+91${driverMobile}`} className="flex items-center gap-1.5 text-[13px] text-link hover:underline">
+                  <Phone size={14} strokeWidth={1.75} aria-hidden />
+                  {driverMobile}
+                </a>
+              )}
+            </div>
+          </SectionCard>
+        </div>
+      )}
+
+      {v.gps && (
+        <div className="mt-4">
+          <h2 className="mb-3 text-[22px] font-semibold tracking-[-0.3px] text-ink">Map</h2>
+          <FleetMap vehicles={[{ id: v.id, label: v.number, ...v.gps }]} route={[]} places={[]} />
+        </div>
+      )}
+
+      {v.trips.length > 0 && (
+        <div className="mt-4 space-y-3">
+          <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Trips</h2>
+          {v.trips.map((t) => (
+            <section key={t.id} className="surface p-5">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{formatDate(t.date)}</p>
+                  <p className="text-[13px] text-ink-secondary">
+                    {t.driverId ? (
+                      <Link href={`/fleet/trips?driver=${t.driverId}`} className="text-link hover:underline">
+                        {t.driverName}
+                      </Link>
+                    ) : (
+                      t.driverName
+                    )}{" "}
+                    · {t.stops.length} stop{t.stops.length === 1 ? "" : "s"}
+                    {t.km !== undefined && ` · ${formatNumber(t.km)} km`}
+                  </p>
+                </div>
+                {t.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>}
+              </div>
+              <ol className="mt-3 divide-y divide-hairline">
+                {t.stops.map((s, i) => (
+                  <li key={s.saleId} className="flex items-center gap-3 py-2 text-[15px]">
+                    <span className="grid size-6 shrink-0 place-items-center rounded-full bg-teal/10 text-[12px] font-semibold text-teal">{i + 1}</span>
+                    <span className="w-16 shrink-0 text-[13px] text-ink-secondary">{s.billNo ? `#${s.billNo}` : "Request"}</span>
+                    <Link href={`/sales/${s.saleId}`} className="min-w-0 flex-1 truncate text-ink hover:text-link">
+                      {s.partyName} · {s.destination}
+                    </Link>
+                    <span className="hidden text-[13px] text-ink-secondary md:inline">{describeQuantities(s.lines, products)}</span>
+                    <span className="w-20 text-right tabular-nums text-ink">{formatINR(s.freight)}</span>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-3 border-t border-hairline pt-3 text-[13px] text-ink-secondary">Freight {formatINR(t.freightCharged)}</p>
+            </section>
+          ))}
         </div>
       )}
 
