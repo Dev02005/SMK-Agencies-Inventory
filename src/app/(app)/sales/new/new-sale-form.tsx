@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { formatINR, formatNumber } from "@/lib/format";
+import { typedMobile } from "@/lib/mobile";
 import {
   checkCredit,
   computeTotals,
@@ -553,7 +554,7 @@ export function NewSaleForm({
                   inputMode="numeric"
                   autoComplete="off"
                   value={cashMobile}
-                  onChange={(e) => setCashMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  onChange={(e) => setCashMobile(typedMobile(e.target.value))}
                 />
               </Field>
             </div>

@@ -60,7 +60,7 @@ async function Loads({ searchParams }: { searchParams: PageProps<"/sales/suspens
         title="Suspense loads"
         result={`Show ${loads.length} ${loads.length === 1 ? "load" : "loads"}`}
         urlFilters={[
-          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }] },
+          { param: "sort", title: "Sort by", options: [{ value: "oldest", label: "Oldest first" }, { value: "newest", label: "Newest first" }] },
           {
             param: "status",
             title: "Status",

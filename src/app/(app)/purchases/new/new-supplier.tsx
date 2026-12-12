@@ -5,6 +5,7 @@ import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
+import { typedMobile } from "@/lib/mobile";
 import { createSupplier } from "./actions";
 
 export type Supplier = { id: string; name: string; brands?: string[] };
@@ -70,7 +71,7 @@ export function NewSupplier({ typed, brands, onDone, onCancel }: { typed: string
           <input id={`${id}-place`} className={inputClass} maxLength={60} value={place} onChange={(e) => setPlace(e.target.value)} />
         </Field>
         <Field label="Mobile number" htmlFor={`${id}-mobile`} hint="Optional">
-          <AffixInput id={`${id}-mobile`} prefix="+91" inputMode="numeric" autoComplete="off" value={mobile} onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+          <AffixInput id={`${id}-mobile`} prefix="+91" inputMode="numeric" autoComplete="off" value={mobile} onChange={(e) => setMobile(typedMobile(e.target.value))} />
         </Field>
       </div>
       {problem && <p className="text-[13px] text-danger">{problem}</p>}

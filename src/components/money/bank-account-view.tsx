@@ -18,6 +18,7 @@ import { maskAccountNo, useBankBook } from "@/lib/bank-book";
 import { BANK_CHOICES, detectBankByIfsc, IFSC_CODE_RE, OTHER_BANK_CHOICE } from "@/lib/bank-lines";
 import type { BankAccount, BankEntry } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
+import type { TableData } from "@/lib/export/table";
 import { formatINR } from "@/lib/format";
 import { BankEntryForm } from "./bank-entry-form";
 import { StatementPicker } from "./bank-lines-panel";
@@ -145,8 +146,19 @@ export function BankAccountView({
           <StatementImport account={account} existing={rows.map((r) => ({ date: r.date, amount: r.amount }))} onClose={() => setPanel(null)} />
         ))}
 
-      <DataTools title={account.name} className="mb-4" />
-      <BankEntriesTable entries={rows.filter((r) => inDateFilter(r.date, dates))} />
+      {(() => {
+        const dated = rows.filter((r) => inDateFilter(r.date, dates));
+        const exportTable: TableData = {
+          columns: [{ label: "Date", kind: "date" }, { label: "Entry" }, { label: "In", kind: "inr" }, { label: "Out", kind: "inr" }, { label: "Balance", kind: "inr" }],
+          rows: dated.map((e) => [e.date, [e.description, e.ref && `Ref ${e.ref}`].filter(Boolean).join(" · "), e.amount > 0 ? e.amount : undefined, e.amount < 0 ? -e.amount : undefined, e.balance]),
+        };
+        return (
+          <>
+            <DataTools title={account.name} className="mb-4" exportTables={[exportTable]} />
+            <BankEntriesTable entries={[...dated].reverse()} />
+          </>
+        );
+      })()}
       {deviceEntries.length > 0 && (
         <p className="mt-3 px-1 text-[13px] text-ink-secondary">
           {deviceEntries.length} {deviceEntries.length === 1 ? "entry is" : "entries are"} saved on this device and move to the database once it is connected.

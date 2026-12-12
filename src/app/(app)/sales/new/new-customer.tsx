@@ -4,6 +4,7 @@ import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
+import { typedMobile as normalizeMobile } from "@/lib/mobile";
 import { createCustomer } from "./actions";
 import type { SaleParty } from "./new-sale-form";
 import { usePartyTypes } from "@/components/party-types";
@@ -66,7 +67,7 @@ export function NewCustomer({
             inputMode="numeric"
             value={mobile}
             onChange={(e) => {
-              const next = e.target.value.replace(/\D/g, "").slice(0, 10);
+              const next = normalizeMobile(e.target.value);
               setMobile(next);
               onDraft?.({ name, mobile: next });
             }}

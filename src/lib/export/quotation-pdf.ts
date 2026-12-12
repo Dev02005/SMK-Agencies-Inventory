@@ -51,7 +51,18 @@ function toJpeg(canvas: HTMLCanvasElement) {
   return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not make the PDF."))), "image/jpeg", 0.92));
 }
 
+/** The firm's real logo, for the letterhead; not drawn at all if it can't load (the rest of the PDF still works). */
+function loadLogo() {
+  return new Promise<HTMLImageElement | null>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = "/logo.png";
+  });
+}
+
 export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: string): Promise<Blob> {
+  const logo = await loadLogo();
   const pages: HTMLCanvasElement[] = [];
   let ctx!: CanvasRenderingContext2D;
   let y = 0;
@@ -93,16 +104,26 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
 
   newPage();
 
-  // Letterhead
-  ctx.fillStyle = BLUE;
-  ctx.beginPath();
-  ctx.roundRect(X, y, 56, 56, 12);
-  ctx.fill();
-  text("SKA", X + 28, y + 34, { size: 17, weight: 700, color: "#ffffff", align: "center" });
+  // Letterhead: the real logo, or (offline, or blocked) the firm's short name on a plain mark.
+  let textX = X;
+  if (logo) {
+    const h = 56;
+    const w = (logo.width / logo.height) * h;
+    ctx.drawImage(logo, X, y, w, h);
+    textX = X + w + 16;
+  } else {
+    ctx.fillStyle = BLUE;
+    ctx.beginPath();
+    ctx.roundRect(X, y, 56, 56, 12);
+    ctx.fill();
+    text(fit(ctx, firm.name.slice(0, 4).toUpperCase(), 46), X + 28, y + 34, { size: 17, weight: 700, color: "#ffffff", align: "center" });
+    textX = X + 72;
+  }
+  const textMax = 420 - (textX - X);
   ctx.font = font(22, 700);
-  text(fit(ctx, firm.name.toUpperCase(), 420), X + 72, y + 24, { size: 22, weight: 700 });
+  text(fit(ctx, firm.name.toUpperCase(), textMax), textX, y + 24, { size: 22, weight: 700 });
   ctx.font = font(12);
-  text(fit(ctx, `Wholesale dealers in cement & iron${firm.address ? ` · ${firm.address}` : ""}`, 420), X + 72, y + 44, { size: 12, color: GREY });
+  text(fit(ctx, `Wholesale dealers in cement & iron${firm.address ? ` · ${firm.address}` : ""}`, textMax), textX, y + 44, { size: 12, color: GREY });
   const right = W - X;
   if (firm.gstin) text(`GSTIN ${firm.gstin}`, right, y + 14, { size: 12, align: "right" });
   if (firm.phone) text(`Cell ${firm.phone}`, right, y + 32, { size: 12, align: "right" });

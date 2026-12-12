@@ -7,6 +7,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import type { Firm } from "@/lib/data/types";
+import { typedMobile } from "@/lib/mobile";
 import { saveFirm } from "./actions";
 
 /** One firm's details and the Primary firm tick; with no firm it adds a new one. */
@@ -58,7 +59,7 @@ export function FirmForm({ firm, onDone }: { firm?: Firm; onDone?: () => void })
           />
         </Field>
         <Field label="Phone" htmlFor={`${id}-phone`}>
-          <AffixInput id={`${id}-phone`} prefix="+91" inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+          <AffixInput id={`${id}-phone`} prefix="+91" inputMode="numeric" value={phone} onChange={(e) => setPhone(typedMobile(e.target.value))} />
         </Field>
       </div>
       <Field label="Address" htmlFor={`${id}-address`}>

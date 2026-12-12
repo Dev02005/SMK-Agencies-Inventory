@@ -10,6 +10,7 @@ import { FilterChips } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import type { Role } from "@/lib/data/types";
 import { roleLabels } from "@/lib/labels";
+import { typedMobile } from "@/lib/mobile";
 import { createUserAction } from "./actions";
 
 const roleChoices: { value: Role; label: string; defaultDesignation: string }[] = [
@@ -178,7 +179,7 @@ export function AddUserButton({
                 autoComplete="off"
                 placeholder="10-digit number"
                 value={mobile}
-                onChange={(e) => setMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                onChange={(e) => setMobile(typedMobile(e.target.value))}
               />
             </Field>
           </div>

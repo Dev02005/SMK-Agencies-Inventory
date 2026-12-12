@@ -32,7 +32,10 @@ function DriversPageContent() {
 
 type TripRow = Awaited<ReturnType<typeof getDrivers>>["own"][number]["trips"][number];
 
-/** Trip by trip: date, bill, party and place, bags, and for a rented vehicle the freight per bag and the trip's freight. */
+/**
+ * Ledger of one driver's own trips, never another driver's: bill no, vehicle no, party name and unload destination
+ * each their own column, and for a rented vehicle the freight per bag and the trip's freight besides.
+ */
 function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boolean; empty: string }) {
   return (
     <DataTable
@@ -42,14 +45,15 @@ function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boolean; e
       rowHref={(t) => `/sales/${t.saleId}`}
       mobile={(t) => ({
         title: t.partyName,
-        subtitle: [formatShortDate(t.date), t.billNo ? `Bill #${t.billNo}` : "Sale request", `${formatNumber(t.bags)} bags`, rent && t.freightPerBag ? `@ ${formatINR(t.freightPerBag)}/bag` : t.vehicleNo].filter(Boolean).join(" · "),
+        subtitle: [formatShortDate(t.date), t.billNo ? `Bill #${t.billNo}` : "Sale request", t.vehicleNo, rent && t.freightPerBag ? `@ ${formatINR(t.freightPerBag)}/bag` : undefined].filter(Boolean).join(" · "),
         value: rent ? formatINR(t.freight) : t.destination,
       })}
       columns={[
         { key: "date", header: "Date", cell: (t) => formatDate(t.date), className: "whitespace-nowrap text-ink-secondary" },
-        { key: "bill", header: "Bill", cell: (t) => (t.billNo ? `#${t.billNo}` : "Request") },
-        { key: "party", header: "Party", cell: (t) => [t.partyName, t.destination].filter(Boolean).join(" · ") },
-        ...(rent ? [] : [{ key: "vehicle", header: "Vehicle", cell: (t: TripRow) => t.vehicleNo ?? "—" }]),
+        { key: "bill", header: "Bill No", cell: (t) => (t.billNo ? `#${t.billNo}` : "Request") },
+        { key: "vehicle", header: "Vehicle No", cell: (t) => t.vehicleNo ?? "—" },
+        { key: "party", header: "Party name", cell: (t) => t.partyName },
+        { key: "destination", header: "Unload destination", cell: (t) => t.destination ?? "—", className: "text-ink-secondary" },
         { key: "bags", header: "Bags", align: "right" as const, cell: (t) => formatNumber(t.bags) },
         ...(rent
           ? [

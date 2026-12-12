@@ -5,6 +5,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { FilterChips } from "@/components/ui/filters";
 import type { LedgerEntry } from "@/lib/data/types";
+import type { TableData } from "@/lib/export/table";
 import { formatBalance, formatDate, formatINR, formatShortDate } from "@/lib/format";
 
 type Show = "all" | "bills" | "payments";
@@ -14,10 +15,17 @@ const shows: Record<Show, (e: LedgerEntry) => boolean> = {
   payments: (e) => e.kind === "receipt",
 };
 
-/** The party's statement, oldest first: every bill and payment with the running balance; download as PDF or Excel. */
+/**
+ * The party's statement: every bill and payment with the running balance, latest first on screen so what just
+ * happened is always at the top; a download still reads oldest first, top to bottom, like a paper ledger.
+ */
 export function StatementView({ entries, title }: { entries: LedgerEntry[]; title: string }) {
   const [show, setShow] = useState<Show>("all");
   const rows = entries.map((e, i) => ({ ...e, key: `${i}` })).filter(shows[show]);
+  const exportTable: TableData = {
+    columns: [{ label: "Date", kind: "date" }, { label: "Entry" }, { label: "Details" }, { label: "Billed", kind: "inr" }, { label: "Paid", kind: "inr" }, { label: "Balance" }],
+    rows: rows.map((e) => [e.date, e.ref, e.narration, e.debit > 0 ? e.debit : undefined, e.credit > 0 ? e.credit : undefined, formatBalance(e.balance)]),
+  };
 
   return (
     <section aria-labelledby="statement-title" className="space-y-3">
@@ -26,9 +34,9 @@ export function StatementView({ entries, title }: { entries: LedgerEntry[]; titl
           <h2 id="statement-title" className="text-[19px] font-semibold tracking-[-0.3px] text-ink">
             Your statement
           </h2>
-          <p className="text-[13px] text-ink-secondary">Every bill and payment, oldest first.</p>
+          <p className="text-[13px] text-ink-secondary">Every bill and payment, latest first.</p>
         </div>
-        <ExportMenu title={title} />
+        <ExportMenu title={title} tables={[exportTable]} />
       </div>
       <FilterChips
         label="Show"
@@ -41,7 +49,7 @@ export function StatementView({ entries, title }: { entries: LedgerEntry[]; titl
         ]}
       />
       <DataTable
-        rows={rows}
+        rows={[...rows].reverse()}
         rowKey={(e) => e.key}
         empty="Nothing here yet. Your bills and payments will show up here."
         mobile={(e) => ({

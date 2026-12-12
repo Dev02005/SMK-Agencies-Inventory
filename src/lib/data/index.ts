@@ -23,10 +23,10 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
 
@@ -45,7 +45,6 @@ const notStoredYet = {
   personalNotes: [] as Note[],
   bankExtras: [] as BankEntry[],
   visits: [] as TourVisit[],
-  targets: [] as StaffTarget[],
   loans: [] as Loan[],
   salarySlips: [] as SalarySlip[],
   deliveries: [] as Delivery[],
@@ -1500,7 +1499,9 @@ export async function getNextPurchaseReceiptNo(): Promise<number> {
   return maxNo + 1;
 }
 
-export async function getPurchases() {
+export type PurchaseWithCompany = Purchase & { companyName: string };
+
+export async function getPurchases(): Promise<PurchaseWithCompany[]> {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedPurchases();
@@ -2574,17 +2575,24 @@ export async function getVisits() {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** This month's sales & collections target for every field staff member with parties assigned, actual vs target. */
 export async function getTargets() {
   await live();
   const month = today.slice(0, 7);
   const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  return notStoredYet.targets.map((t) => {
-    const mine = new Set(base.parties.filter((p) => p.assignedTo === t.profileId).map((p) => p.id));
-    const bills = localSales().filter((s) => mine.has(s.partyId) && s.status === "saved" && s.billDate.startsWith(t.month));
-    const collected = localReceipts().filter((r) => mine.has(r.partyId) && r.date.startsWith(t.month)).reduce((s, r) => s + r.amount, 0);
+  const withParties = new Set(base.parties.flatMap((p) => (p.assignedTo ? [p.assignedTo] : [])));
+  const staffIds = base.profiles.filter((p) => p.role === "field" && (p.active || withParties.has(p.id))).map((p) => p.id);
+  return staffIds.map((profileId) => {
+    const saved = localTargets().find((t) => t.profileId === profileId && t.month === month);
+    const mine = new Set(base.parties.filter((p) => p.assignedTo === profileId).map((p) => p.id));
+    const bills = localSales().filter((s) => mine.has(s.partyId) && s.status === "saved" && s.billDate.startsWith(month));
+    const collected = localReceipts().filter((r) => mine.has(r.partyId) && r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0);
     return {
-      ...t,
-      name: staffName(t.profileId),
+      profileId,
+      month,
+      sales: saved?.sales ?? 0,
+      collections: saved?.collections ?? 0,
+      name: staffName(profileId),
       salesActual: bills.reduce((s, x) => s + x.total, 0),
       bagsActual: bills.flatMap((s) => s.lines).filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + l.qty, 0),
       collectionsActual: collected,
@@ -2592,6 +2600,15 @@ export async function getTargets() {
       monthElapsed: Number(today.slice(8, 10)) / daysInMonth,
     };
   });
+}
+
+/** People › Targets: sets a staff member's sales & collections target for the current month, owner and office only. */
+export async function setTarget(profileId: string, sales: number, collections: number): Promise<StaffTarget> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") throw new Error("Only the owner and the office can set targets.");
+  await live();
+  const month = today.slice(0, 7);
+  return saving(() => saveLocalTarget({ profileId, month, sales, collections }));
 }
 
 export async function getLoans() {
@@ -2668,6 +2685,53 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
 export async function getOrder(id: string) {
   await live();
   return (await getOrders()).find((o) => o.id === id);
+}
+
+// ── Leads ────────────────────────────────────────────────────────────────────
+
+/** Every lead, newest first; the staff member's own when they aren't the owner or office. */
+export async function getLeads() {
+  await live();
+  const user = await getCurrentUser();
+  const mine = user.role === "owner" || user.role === "office" ? localLeads() : localLeads().filter((l) => l.loggedBy === user.id);
+  return mine.map((l) => ({ ...l, loggedByName: staffName(l.loggedBy) }));
+}
+
+export async function getLead(id: string) {
+  return (await getLeads()).find((l) => l.id === id);
+}
+
+export type AddLeadInput = { name: string; place?: string; mobile?: string; kind?: string; notes?: string; photo?: string; lat: number; lng: number };
+
+/** Leads › New lead: a staff member's find from the field, saved straight away for the owner to review. */
+export async function addLead(input: AddLeadInput): Promise<Lead> {
+  const user = await getCurrentUser();
+  return saving(() => {
+    const lead: Lead = { id: `lead-${Date.now().toString(36)}`, date: today, status: "open", loggedBy: user.id, ...input };
+    return saveLocalLead(lead);
+  });
+}
+
+/** Leads › Convert: turns a reviewed lead into a real party, the owner and office only. */
+export async function convertLead(id: string, input: Omit<Party, "id" | "original">): Promise<{ ok: true; partyId: string } | { ok: false; problem: string }> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") return { ok: false, problem: "Only the owner and the office can convert leads." };
+  const lead = localLeads().find((l) => l.id === id);
+  if (!lead) return { ok: false, problem: "This lead is no longer there. Reload the page." };
+  if (lead.status === "converted") return { ok: false, problem: "This lead is already converted." };
+  return saving(() => {
+    const party: Party = { ...input, id: `c-${Date.now().toString(36)}` };
+    addLocalCustomer(base.parties, party);
+    saveLocalLead({ ...lead, status: "converted", convertedPartyId: party.id });
+    return { ok: true, partyId: party.id };
+  });
+}
+
+/** Leads › Delete: drops a lead that went nowhere, the owner and office only. */
+export async function removeLead(id: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner" && user.role !== "office") return false;
+  return saving(() => removeLocalLead(id));
 }
 
 export async function getDeliveries() {

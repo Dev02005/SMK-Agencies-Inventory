@@ -5,13 +5,13 @@ import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
-import { FilterChips } from "@/components/ui/filters";
 import { Segmented } from "@/components/ui/segmented";
 import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
 import { usePartyTypes } from "@/components/party-types";
+import { typedMobile } from "@/lib/mobile";
 import { isBuyer, partyKindLabel } from "@/lib/party-kinds";
 import type { Party } from "@/lib/data/types";
 import { createArea, createParty, createPartyType, createRegion, editParty } from "../actions";
@@ -152,7 +152,7 @@ export function PartyForm({
                 </ButtonLink>
               )}
             </div>
-            <FilterChips
+            <Select
               label="Party type"
               value={kind}
               onChange={setKind}
@@ -240,10 +240,10 @@ export function PartyForm({
               id={`${id}-mobile`}
               prefix="+91"
               inputMode="numeric"
-              maxLength={10}
+              maxLength={12}
               className="pl-14"
               value={mobile}
-              onChange={(e) => setMobile(e.target.value.replace(/\D/g, ""))}
+              onChange={(e) => setMobile(typedMobile(e.target.value))}
             />
           </Field>
           <Field label="Email" htmlFor={`${id}-email`}>

@@ -12,6 +12,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Product } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
+import { typedMobile } from "@/lib/mobile";
 import { checkCredit, unitLabel } from "@/lib/sales";
 import { partyOptions } from "@/lib/party-options";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
@@ -291,7 +292,7 @@ export function SoldInBills({
                         placeholder="10-digit mobile"
                         value={b.cashMobile ?? ""}
                         onChange={(e) =>
-                          update(b.key, { cashMobile: e.target.value.replace(/\D/g, "").slice(0, 10) })
+                          update(b.key, { cashMobile: typedMobile(e.target.value) })
                         }
                       />
                     </Field>

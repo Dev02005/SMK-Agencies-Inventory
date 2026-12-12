@@ -11,6 +11,7 @@ import { asFile, downloadFile, shareFile } from "@/lib/export/save";
 import { quotationFileName, quotationPdf, type QuotationFirm } from "@/lib/export/quotation-pdf";
 import { formatINR } from "@/lib/format";
 import { mobileOf } from "@/lib/mobile";
+import { useUserAccess } from "@/lib/roles";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { quotationInPortalAction, quotationSentOnWhatsAppAction } from "../actions";
 
@@ -49,6 +50,8 @@ export function SendQuotation({
 }) {
   const toast = useToast();
   const router = useRouter();
+  const { role } = useUserAccess();
+  const canSend = role === "owner";
   const [busy, setBusy] = useState<"pdf" | "whatsapp" | "portal" | null>(null);
   // A PDF made but not yet shared (the phone wanted a fresh tap): the next tap shares it straight away.
   const [ready, setReady] = useState<File | null>(null);
@@ -119,6 +122,11 @@ export function SendQuotation({
 
   return (
     <SectionCard title="Send to the client" className="mb-4 print:hidden">
+      {!canSend && (
+        <p className="mb-3 text-[13px] text-ink-secondary">
+          This is saved as a draft. Only the owner can send it to the client; you can still download the PDF.
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2">
         <div className="rounded-2xl border border-hairline p-4">
           <p className="flex items-center gap-2 text-[15px] font-semibold text-ink">
@@ -132,7 +140,15 @@ export function SendQuotation({
                 : "No contact number on it: you pick the chat."}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" size="sm" icon={MessageCircle} loading={busy === "whatsapp"} disabled={busy !== null} onClick={sendOnWhatsApp}>
+            <Button
+              variant="primary"
+              size="sm"
+              icon={MessageCircle}
+              loading={busy === "whatsapp"}
+              disabled={busy !== null || !canSend}
+              title={canSend ? undefined : "Only the owner can send this."}
+              onClick={sendOnWhatsApp}
+            >
               {q.whatsappSentAt ? "Send again" : "Send on WhatsApp"}
             </Button>
             <Button variant="outline" size="sm" icon={Download} loading={busy === "pdf"} disabled={busy !== null} onClick={download}>
@@ -154,11 +170,27 @@ export function SendQuotation({
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {q.portalSharedAt ? (
-              <Button variant="outline" size="sm" icon={EyeOff} loading={busy === "portal"} disabled={busy !== null} onClick={() => togglePortal(false)}>
+              <Button
+                variant="outline"
+                size="sm"
+                icon={EyeOff}
+                loading={busy === "portal"}
+                disabled={busy !== null || !canSend}
+                title={canSend ? undefined : "Only the owner can change this."}
+                onClick={() => togglePortal(false)}
+              >
                 Take it out
               </Button>
             ) : (
-              <Button variant="primary" size="sm" icon={UserRound} loading={busy === "portal"} disabled={!accountName || busy !== null} onClick={() => togglePortal(true)}>
+              <Button
+                variant="primary"
+                size="sm"
+                icon={UserRound}
+                loading={busy === "portal"}
+                disabled={!accountName || busy !== null || !canSend}
+                title={canSend ? undefined : "Only the owner can send this."}
+                onClick={() => togglePortal(true)}
+              >
                 Show in their account
               </Button>
             )}

@@ -105,12 +105,12 @@ export function SalesList({
       setDateOrder(choice);
     } else setGodownSort(choice === "godown-asc" ? "asc" : "desc");
   }
-  const activeFilters = [dates.kind !== salesPresets[0], status !== "all", godown !== "all", sortChoice !== "newest"].filter(Boolean).length;
+  const activeFilters = [dates.kind !== salesPresets[0], status !== "all", godown !== "all", sortChoice !== "oldest"].filter(Boolean).length;
   function clearAll() {
     setStatus("all");
     setGodown("all");
     setGodownSort("none");
-    setDateOrder("newest");
+    setDateOrder("oldest");
     if (dates.kind !== salesPresets[0]) dateControl.go({ preset: salesPresets[0] });
   }
   // One table per godown, A to Z (Z to A when sorted so), bills without a godown last; collapsed until tapped open.
@@ -191,7 +191,7 @@ export function SalesList({
         filters={
           <FilterSortButton active={activeFilters} onClear={clearAll} result={`Show ${rows.length} ${rows.length === 1 ? "bill" : "bills"}`}>
             <DatesSection presets={salesPresets} />
-            <FilterSection title="Sort by" summary={sortLabels[sortChoice]} changed={sortChoice !== "newest"}>
+            <FilterSection title="Sort by" summary={sortLabels[sortChoice]} changed={sortChoice !== "oldest"}>
               <Choices<SortChoice>
                 label="Sort by"
                 value={sortChoice}
@@ -228,7 +228,7 @@ export function SalesList({
       </DataTools>
       {activeFilters > 0 && (
         <p className="-mt-1 text-[13px] text-ink-secondary">
-          Showing {[dates.kind !== salesPresets[0] && dates.label, status !== "all" && saleStatus[status].label, godown !== "all" && godown, sortChoice !== "newest" && sortLabels[sortChoice]].filter(Boolean).join(" · ")}
+          Showing {[dates.kind !== salesPresets[0] && dates.label, status !== "all" && saleStatus[status].label, godown !== "all" && godown, sortChoice !== "oldest" && sortLabels[sortChoice]].filter(Boolean).join(" · ")}
           <button type="button" onClick={clearAll} className="ml-2 cursor-pointer font-medium text-link hover:underline">
             Clear
           </button>

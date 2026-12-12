@@ -3,6 +3,7 @@
 import { AlertCircle, ArrowRight, Check, ChevronDown, Eye, EyeOff, LoaderCircle, Search, ShieldCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState, useTransition } from "react";
+import { typedMobile } from "@/lib/mobile";
 import { CODE_LENGTH } from "@/lib/password-rules";
 import { rememberSignedIn } from "@/lib/roles";
 import type { Profile } from "@/lib/data/types";
@@ -238,7 +239,7 @@ export function LoginForm({ people, allowDirectory = true }: { people: SignInPer
                   autoComplete="tel-national"
                   value={mobileNumber}
                   onChange={(e) => {
-                    setMobileNumber(e.target.value.replace(/\D/g, "").slice(0, 10));
+                    setMobileNumber(typedMobile(e.target.value));
                     if (problem) setProblem(null);
                   }}
                   className={`${inputClass} pr-4 pl-14 font-medium tracking-wide`}

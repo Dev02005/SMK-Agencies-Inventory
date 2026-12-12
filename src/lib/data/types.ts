@@ -529,6 +529,28 @@ export type Order = {
   remarks?: string;
 };
 
+/** A prospective customer a staff member found in the field (Leads). The owner reviews it and converts it to a party. */
+export type Lead = {
+  id: string;
+  date: string;
+  name: string;
+  place?: string;
+  mobile?: string;
+  /** What kind of party this might become (a saved party type, or "company" for a supplier lead). */
+  kind?: string;
+  notes?: string;
+  /** A JPEG data URL, shrunk in the browser; optional. */
+  photo?: string;
+  /** The staff member who logged it. */
+  loggedBy: string;
+  /** Where they stood when they punched it, a required step before the lead can be saved. */
+  lat: number;
+  lng: number;
+  status: "open" | "converted";
+  /** Set once the owner converts it to a real party. */
+  convertedPartyId?: string;
+};
+
 // ── Phase 4: stock movement and fleet ────────────────────────────────────────
 
 export type StockTransfer = {

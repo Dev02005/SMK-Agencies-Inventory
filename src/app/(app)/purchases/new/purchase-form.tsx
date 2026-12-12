@@ -13,7 +13,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import type { Godown, Product, Purchase } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/format";
-import { mobileOf } from "@/lib/mobile";
+import { mobileOf, typedMobile } from "@/lib/mobile";
 import { NewSupplier, type Supplier } from "./new-supplier";
 import { createPurchaseAction, updatePurchaseAction } from "../actions";
 
@@ -204,7 +204,7 @@ export function PurchaseForm({
               inputMode="numeric"
               autoComplete="off"
               value={driverMobile}
-              onChange={(e) => setDriverMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              onChange={(e) => setDriverMobile(typedMobile(e.target.value))}
             />
           </Field>
           <Field label="Unload at" htmlFor={`${id}-godown`} hint="Its items go into this godown's stock">

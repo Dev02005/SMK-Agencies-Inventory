@@ -55,82 +55,86 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
           />
         </div>
       )}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <SectionCard title="Papers">
-          {v.renewals.length === 0 ? (
-            <p className="text-[15px] text-ink-secondary">Kept by the owner of this rented lorry.</p>
-          ) : (
-            <ul className="divide-y divide-hairline">
-              {v.renewals.map((r) => (
-                <li key={r.doc} className="flex items-center justify-between gap-3 py-2.5">
-                  <span>
-                    <span className="block text-[15px] text-ink">{r.label}</span>
-                    <span className="block text-[12px] text-ink-secondary">Due {formatDate(r.due)}</span>
-                  </span>
-                  <DueChip daysLeft={r.daysLeft} />
-                </li>
-              ))}
-            </ul>
-          )}
-        </SectionCard>
-        <SectionCard title="Health" action={(v.kind === "lorry" || v.kind === "van") && v.category !== "rented" ? <GpsChip gps={v.gps} /> : undefined}>
-          <DetailList
-            items={[
-              { label: "Odometer", value: v.odometer ? `${formatNumber(v.odometer)} km` : undefined },
-              { label: "Next service", value: v.nextServiceKm ? `at ${formatNumber(v.nextServiceKm)} km (${formatNumber(v.serviceDueInKm ?? 0)} to go)` : undefined },
-              { label: "Last service", value: v.lastService && `${formatDate(v.lastService.date)} · ${serviceKind[v.lastService.kind]}` },
-              { label: "Tyres changed", value: v.tyresChangedOn && formatDate(v.tyresChangedOn) },
-              { label: "Capacity", value: v.capacityMT && `${v.capacityMT} MT` },
-              { label: "Last seen", value: v.gps && `${v.gps.place} · ${v.gps.updatedAt}` },
-            ]}
-          />
-          {v.gps && (
-            <ButtonLink href="/fleet/map" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
-              Show on map
-            </ButtonLink>
-          )}
-        </SectionCard>
-        <SectionCard title="Running cost this month">
-          <p className="text-[34px] font-semibold leading-[41px] tracking-[-0.4px] tabular-nums text-ink">{formatINR(v.monthCost)}</p>
-          <p className="text-[13px] text-ink-secondary">Fuel, repairs and other expenses charged to this vehicle</p>
-          {v.trips.length > 0 && <p className="mt-2 text-[13px] text-ink-secondary">{v.trips.length} delivery trips in the last two weeks</p>}
-        </SectionCard>
-      </div>
-
-      <div className="mt-4">
-        <div className="space-y-3">
-          <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Service log</h2>
-          <DataTable
-            rows={v.services}
-            rowKey={(s) => s.id}
-            empty="No service records yet."
-            mobile={(s) => ({ title: `${serviceKind[s.kind]} · ${s.garage}`, subtitle: `${formatShortDate(s.date)} · ${formatNumber(s.odometer)} km${s.notes ? ` · ${s.notes}` : ""}`, value: formatINR(s.cost) })}
-            columns={[
-              { key: "date", header: "Date", cell: (s) => formatDate(s.date), className: "whitespace-nowrap text-ink-secondary" },
-              { key: "kind", header: "Work", cell: (s) => serviceKind[s.kind] },
-              { key: "km", header: "Km", align: "right", cell: (s) => formatNumber(s.odometer) },
-              { key: "garage", header: "Garage", cell: (s) => s.garage, className: "hidden text-ink-secondary lg:table-cell" },
-              { key: "cost", header: "Cost", align: "right", cell: (s) => formatINR(s.cost) },
-            ]}
-          />
-          {v.expenses.length > 0 && (
-            <>
-              <h2 className="pt-2 text-[22px] font-semibold tracking-[-0.3px] text-ink">Expenses</h2>
-              <DataTable
-                rows={v.expenses.slice(-15)}
-                rowKey={(e) => e.id}
-                mobile={(e) => ({ title: e.description, subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabel(e.head)}`, value: formatINR(e.amount) })}
-                columns={[
-                  { key: "date", header: "Date", cell: (e) => formatDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
-                  { key: "head", header: "Head", cell: (e) => expenseHeadLabel(e.head) },
-                  { key: "what", header: "Description", cell: (e) => e.description, className: "text-ink-secondary" },
-                  { key: "amount", header: "Amount", align: "right", cell: (e) => formatINR(e.amount) },
-                ]}
-              />
-            </>
-          )}
+      {v.category !== "rented" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <SectionCard title="Papers">
+            {v.renewals.length === 0 ? (
+              <p className="text-[15px] text-ink-secondary">Nothing due yet.</p>
+            ) : (
+              <ul className="divide-y divide-hairline">
+                {v.renewals.map((r) => (
+                  <li key={r.doc} className="flex items-center justify-between gap-3 py-2.5">
+                    <span>
+                      <span className="block text-[15px] text-ink">{r.label}</span>
+                      <span className="block text-[12px] text-ink-secondary">Due {formatDate(r.due)}</span>
+                    </span>
+                    <DueChip daysLeft={r.daysLeft} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SectionCard>
+          <SectionCard title="Health" action={v.kind === "lorry" || v.kind === "van" ? <GpsChip gps={v.gps} /> : undefined}>
+            <DetailList
+              items={[
+                { label: "Odometer", value: v.odometer ? `${formatNumber(v.odometer)} km` : undefined },
+                { label: "Next service", value: v.nextServiceKm ? `at ${formatNumber(v.nextServiceKm)} km (${formatNumber(v.serviceDueInKm ?? 0)} to go)` : undefined },
+                { label: "Last service", value: v.lastService && `${formatDate(v.lastService.date)} · ${serviceKind[v.lastService.kind]}` },
+                { label: "Tyres changed", value: v.tyresChangedOn && formatDate(v.tyresChangedOn) },
+                { label: "Capacity", value: v.capacityMT && `${v.capacityMT} MT` },
+                { label: "Last seen", value: v.gps && `${v.gps.place} · ${v.gps.updatedAt}` },
+              ]}
+            />
+            {v.gps && (
+              <ButtonLink href="/fleet/map" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
+                Show on map
+              </ButtonLink>
+            )}
+          </SectionCard>
+          <SectionCard title="Running cost this month">
+            <p className="text-[34px] font-semibold leading-[41px] tracking-[-0.4px] tabular-nums text-ink">{formatINR(v.monthCost)}</p>
+            <p className="text-[13px] text-ink-secondary">Fuel, repairs and other expenses charged to this vehicle</p>
+            {v.trips.length > 0 && <p className="mt-2 text-[13px] text-ink-secondary">{v.trips.length} delivery trips in the last two weeks</p>}
+          </SectionCard>
         </div>
-      </div>
+      )}
+
+      {v.category !== "rented" && (
+        <div className="mt-4">
+          <div className="space-y-3">
+            <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Service log</h2>
+            <DataTable
+              rows={v.services}
+              rowKey={(s) => s.id}
+              empty="No service records yet."
+              mobile={(s) => ({ title: `${serviceKind[s.kind]} · ${s.garage}`, subtitle: `${formatShortDate(s.date)} · ${formatNumber(s.odometer)} km${s.notes ? ` · ${s.notes}` : ""}`, value: formatINR(s.cost) })}
+              columns={[
+                { key: "date", header: "Date", cell: (s) => formatDate(s.date), className: "whitespace-nowrap text-ink-secondary" },
+                { key: "kind", header: "Work", cell: (s) => serviceKind[s.kind] },
+                { key: "km", header: "Km", align: "right", cell: (s) => formatNumber(s.odometer) },
+                { key: "garage", header: "Garage", cell: (s) => s.garage, className: "hidden text-ink-secondary lg:table-cell" },
+                { key: "cost", header: "Cost", align: "right", cell: (s) => formatINR(s.cost) },
+              ]}
+            />
+            {v.expenses.length > 0 && (
+              <>
+                <h2 className="pt-2 text-[22px] font-semibold tracking-[-0.3px] text-ink">Expenses</h2>
+                <DataTable
+                  rows={v.expenses.slice(-15)}
+                  rowKey={(e) => e.id}
+                  mobile={(e) => ({ title: e.description, subtitle: `${formatShortDate(e.date)} · ${expenseHeadLabel(e.head)}`, value: formatINR(e.amount) })}
+                  columns={[
+                    { key: "date", header: "Date", cell: (e) => formatDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
+                    { key: "head", header: "Head", cell: (e) => expenseHeadLabel(e.head) },
+                    { key: "what", header: "Description", cell: (e) => e.description, className: "text-ink-secondary" },
+                    { key: "amount", header: "Amount", align: "right", cell: (e) => formatINR(e.amount) },
+                  ]}
+                />
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }

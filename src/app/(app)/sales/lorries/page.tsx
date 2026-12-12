@@ -86,7 +86,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/sales/lorri
         result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
         urlFilters={[
           { param: "show", title: "Lorries", options: tabs.map((t) => ({ value: t.value, label: `${t.label} (${count(t.value)})` })) },
-          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }] },
+          { param: "sort", title: "Sort by", options: [{ value: "oldest", label: "Oldest first" }, { value: "newest", label: "Newest first" }] },
         ]}
       />
       <h2 className="text-[15px] font-semibold text-ink">

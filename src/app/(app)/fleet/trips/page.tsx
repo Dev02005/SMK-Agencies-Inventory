@@ -27,14 +27,26 @@ function TripsPageContent({ searchParams }: PageProps<"/fleet/trips">) {
 }
 
 async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trips">["searchParams"] }) {
-  const [all, products, dates] = await Promise.all([getTrips(), getProducts(), pageDateFilter(searchParams)]);
-  const trips = all.filter((t) => inDateFilter(t.date, dates));
+  const [all, products, dates, params] = await Promise.all([getTrips(), getProducts(), pageDateFilter(searchParams), searchParams]);
+  const driverId = typeof params.driver === "string" ? params.driver : undefined;
+  const byDate = all.filter((t) => inDateFilter(t.date, dates));
+  // Tapping a driver shows only their own trips here, never every driver's combined.
+  const trips = driverId ? byDate.filter((t) => t.driverId === driverId) : byDate;
+  const driverName = driverId ? trips[0]?.driverName ?? byDate.find((t) => t.driverId === driverId)?.driverName : undefined;
   const done = trips.filter((t) => t.status === "completed");
   const km = done.reduce((s, t) => s + (t.km ?? 0), 0);
   const freight = trips.reduce((s, t) => s + t.freightCharged, 0);
 
   return (
     <div className="space-y-4">
+      {driverId && (
+        <p className="flex flex-wrap items-center gap-2 text-[14px] text-ink-secondary">
+          Showing only <span className="font-medium text-ink">{driverName ?? "this driver"}</span>&rsquo;s trips
+          <Link href="/fleet/trips" className="text-link hover:underline">
+            Clear
+          </Link>
+        </p>
+      )}
       <StatRow>
         <StatCard label="Trips" value={trips.length} hint={`${formatNumber(km)} km`} />
         <StatCard label="Freight charged" value={formatINR(freight)} tone="good" />
@@ -42,16 +54,19 @@ async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trip
       <DataTools title="Trips" />
       {trips.length === 0 && <p className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No trips for these dates.</p>}
       <ExportTable
-        columns={["Date", "Vehicle", "Driver", "Stops", "Km", "Freight", "Status"]}
-        rows={trips.map((t) => [
-          formatDate(t.date),
-          t.vehicleLabel,
-          t.driverName,
-          t.stops.map((s) => `${s.partyName} (${s.destination})`).join(", "),
-          t.km !== undefined ? formatNumber(t.km) : "",
-          formatINR(t.freightCharged),
-          t.status === "on_the_way" ? "On the way" : "Completed",
-        ])}
+        columns={["Date", "Bill No", "Vehicle No", "Driver", "Party name", "Unload destination", "Freight", "Status"]}
+        rows={trips.flatMap((t) =>
+          t.stops.map((s) => [
+            formatDate(t.date),
+            s.billNo ? `#${s.billNo}` : "Request",
+            t.vehicleLabel,
+            t.driverName,
+            s.partyName,
+            s.destination,
+            formatINR(s.freight),
+            t.status === "on_the_way" ? "On the way" : "Completed",
+          ]),
+        )}
       />
       {trips.map((t) => (
         <section key={t.id} className="surface p-5">
@@ -59,20 +74,31 @@ async function TripList({ searchParams }: { searchParams: PageProps<"/fleet/trip
             <div>
               <p className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{formatDate(t.date)}</p>
               <p className="text-[13px] text-ink-secondary">
-                {t.vehicleLabel} · {t.driverName} · {t.stops.length} stop{t.stops.length === 1 ? "" : "s"}
+                {t.vehicleLabel} ·{" "}
+                {t.driverId ? (
+                  <Link href={`/fleet/trips?driver=${t.driverId}`} className="text-link hover:underline">
+                    {t.driverName}
+                  </Link>
+                ) : (
+                  t.driverName
+                )}{" "}
+                · {t.stops.length} stop{t.stops.length === 1 ? "" : "s"}
                 {t.km !== undefined && ` · ${formatNumber(t.km)} km (${formatNumber(t.startKm)} → ${formatNumber(t.endKm ?? 0)})`}
               </p>
             </div>
             {t.status === "on_the_way" ? <Chip tone="accent">On the way</Chip> : <Chip tone="good">Completed</Chip>}
           </div>
-          <ol className="mt-3 space-y-1.5">
+          {/* Ledger: every stop's bill no, vehicle no, party name and unload destination, each its own column. */}
+          <ol className="mt-3 divide-y divide-hairline">
             {t.stops.map((s, i) => (
-              <li key={s.saleId} className="flex items-center gap-3 text-[15px]">
+              <li key={s.saleId} className="flex items-center gap-3 py-2 text-[15px]">
                 <span className="grid size-6 shrink-0 place-items-center rounded-full bg-teal/10 text-[12px] font-semibold text-teal">{i + 1}</span>
+                <span className="w-16 shrink-0 text-[13px] text-ink-secondary">{s.billNo ? `#${s.billNo}` : "Request"}</span>
+                <span className="hidden w-28 shrink-0 text-[13px] text-ink-secondary sm:inline">{t.vehicleLabel}</span>
                 <Link href={`/sales/${s.saleId}`} className="min-w-0 flex-1 truncate text-ink hover:text-link">
                   {s.partyName} · {s.destination}
                 </Link>
-                <span className="hidden text-[13px] text-ink-secondary sm:inline">{describeQuantities(s.lines, products)}</span>
+                <span className="hidden text-[13px] text-ink-secondary md:inline">{describeQuantities(s.lines, products)}</span>
                 <span className="w-20 text-right tabular-nums text-ink">{formatINR(s.freight)}</span>
               </li>
             ))}

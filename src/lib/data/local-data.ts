@@ -3,7 +3,7 @@ import { cleanAccessPaths } from "@/lib/access";
 import { mobileOf } from "@/lib/mobile";
 import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
-import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StockMovement, VehicleKind, VehicleLoad } from "./types";
+import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, VehicleKind, VehicleLoad } from "./types";
 
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
@@ -769,6 +769,36 @@ export function saveLocalOrder(order: Order): Order {
   return order;
 }
 
+let leads: Lead[] = [];
+export const localLeads = () => leads;
+function writeLeads() {
+  writeRecord("leads.json", { about: "Leads staff found in the field (Leads).", leads });
+}
+export function saveLocalLead(lead: Lead): Lead {
+  const at = leads.findIndex((l) => l.id === lead.id);
+  if (at >= 0) leads[at] = lead;
+  else leads.unshift(lead);
+  writeLeads();
+  return lead;
+}
+export function removeLocalLead(id: string): boolean {
+  const removed = removeFrom(leads, (l) => l.id === id);
+  if (!removed) return false;
+  writeLeads();
+  return true;
+}
+
+let targets: StaffTarget[] = [];
+export const localTargets = () => targets;
+/** Sets a staff member's sales & collections target for a month, replacing theirs for that month if one is saved. */
+export function saveLocalTarget(target: StaffTarget): StaffTarget {
+  const at = targets.findIndex((t) => t.profileId === target.profileId && t.month === target.month);
+  if (at >= 0) targets[at] = target;
+  else targets.push(target);
+  writeRecord("targets.json", { about: "Each staff member's monthly sales & collections target (People › Targets).", targets });
+  return target;
+}
+
 // ── The owner's chits and rents (Personal): local-data/chits.json, local-data/rents.json ───────────────────────────
 
 const isMonth = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}$/.test(v);
@@ -1384,6 +1414,8 @@ export function loadLocal() {
   quotations = (listIn("quotations.json", "quotations") as Quotation[]).filter((q) => q && isText(q.id));
   orders = (listIn("orders.json", "orders") as Order[]).filter((o) => o && isText(o.id));
   vehicleLoads = (listIn("suspense-loads.json", "loads") as VehicleLoad[]).filter((l) => l && isText(l.id) && Array.isArray(l.lines));
+  leads = (listIn("leads.json", "leads") as Lead[]).filter((l) => l && isText(l.id));
+  targets = (listIn("targets.json", "targets") as StaffTarget[]).filter((t) => t && isText(t.profileId) && isText(t.month));
 }
 
 loadLocal();

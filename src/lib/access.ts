@@ -11,6 +11,8 @@ const access: [path: string, roles: Role[]][] = [
   ["/sales/suspense", ["owner"]],
   ["/sales", ["owner", "office", "field", "godown"]],
   ["/orders", ["owner", "office", "field", "godown"]],
+  // Closed by default for everyone but the owner: the owner turns it on per staff member in People › access.
+  ["/leads", []],
   ["/quotations", ["owner", "office", "field"]],
   ["/purchases/lorries", ["owner"]],
   ["/purchases", ["owner", "office", "godown"]],
@@ -47,6 +49,7 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/sales/lorries", label: "Lorry sales", group: "Sales", hint: "Direct lorry dispatches & updates" },
   { path: "/sales/suspense", label: "Suspense loads", group: "Sales", hint: "Unassigned truck loads" },
   { path: "/orders", label: "Orders", group: "Sales", hint: "Customer orders & dispatch status" },
+  { path: "/leads", label: "Leads", group: "Sales", hint: "Log finds from the field; owner converts to a party" },
   { path: "/quotations", label: "Quotations", group: "Sales", hint: "Create & share quotations" },
   { path: "/purchases", label: "Purchases", group: "Sales", hint: "Godown inward purchases" },
   { path: "/purchases/lorries", label: "Lorry purchases", group: "Sales", hint: "Company lorry purchases" },

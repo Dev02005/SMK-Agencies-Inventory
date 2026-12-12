@@ -62,14 +62,14 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
         filters={
           <ListFilterSort
             presets={defaultPresets}
-            active={(view !== "pending" ? 1 : 0) + (sort !== "newest" ? 1 : 0)}
+            active={(view !== "pending" ? 1 : 0) + (sort !== "oldest" ? 1 : 0)}
             onClear={() => {
               setView("pending");
-              setSort("newest");
+              setSort("oldest");
             }}
             result={`Show ${rows.length} ${rows.length === 1 ? "order" : "orders"}`}
           >
-            <FilterSection title="Sort by" summary={sortLabels[sort]} changed={sort !== "newest"}>
+            <FilterSection title="Sort by" summary={sortLabels[sort]} changed={sort !== "oldest"}>
               <Choices<Sort> label="Sort by" value={sort} onChange={setSort} options={(Object.keys(sortLabels) as Sort[]).map((s) => ({ value: s, label: sortLabels[s] }))} />
             </FilterSection>
             <FilterSection title="Show" summary={viewOptions.find((o) => o.value === view)?.label} changed={view !== "pending"}>

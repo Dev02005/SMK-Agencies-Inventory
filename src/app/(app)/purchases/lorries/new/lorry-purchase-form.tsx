@@ -12,7 +12,7 @@ import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
-import { mobileOf } from "@/lib/mobile";
+import { mobileOf, typedMobile } from "@/lib/mobile";
 import { describeQuantities } from "@/lib/quantities";
 import { editLorryPurchase, saveLorryPurchase } from "../actions";
 
@@ -172,7 +172,7 @@ export function LorryPurchaseForm({
               inputMode="numeric"
               autoComplete="off"
               value={driverMobile}
-              onChange={(e) => setDriverMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              onChange={(e) => setDriverMobile(typedMobile(e.target.value))}
             />
           </Field>
         </div>

@@ -86,14 +86,14 @@ export function ExpensesList({
         filters={
           <ListFilterSort
             presets={defaultPresets}
-            active={(head !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
+            active={(head !== "all" ? 1 : 0) + (order !== "oldest" ? 1 : 0)}
             onClear={() => {
               setHead("all");
-              setOrder("newest");
+              setOrder("oldest");
             }}
             result={`Show ${rows.length} ${rows.length === 1 ? "entry" : "entries"}`}
           >
-            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "newest"}>
+            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "oldest"}>
               <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
             </FilterSection>
             <FilterSection title="Expense head" summary={head === "all" ? "All heads" : expenseHeadLabel(head, labelMap)} changed={head !== "all"}>

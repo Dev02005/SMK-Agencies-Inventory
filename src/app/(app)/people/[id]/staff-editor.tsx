@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/toast";
 import { defaultPathsForRole } from "@/lib/access";
 import type { Role } from "@/lib/data/types";
 import { roleLabels } from "@/lib/labels";
+import { typedMobile } from "@/lib/mobile";
 import { updateStaff } from "./actions";
 
 export type VehicleOption = { id: string; label: string; hint?: string };
@@ -175,7 +176,7 @@ export function StaffEditor({
               inputMode="numeric"
               autoComplete="off"
               value={mobile}
-              onChange={(e) => (setMobile(e.target.value.replace(/\D/g, "").slice(0, 10)), setProblem(undefined))}
+              onChange={(e) => (setMobile(typedMobile(e.target.value)), setProblem(undefined))}
             />
           </Field>
           <Field label="Designation" htmlFor={`${id}-designation`}>

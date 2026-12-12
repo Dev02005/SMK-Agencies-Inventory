@@ -359,8 +359,8 @@ textarea:focus-visible {
 /* Customer side: faint blueprint lines behind the block stack, fading out towards the words. */
 @utility blueprint-grid {
   background-image:
-    linear-gradient(rgba(153, 246, 228, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(153, 246, 228, 0.07) 1px, transparent 1px);
+    linear-gradient(rgba(11, 116, 128, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(11, 116, 128, 0.08) 1px, transparent 1px);
   background-size: 32px 32px;
   mask-image: radial-gradient(ellipse at 80% 85%, #000 20%, transparent 75%);
   -webkit-mask-image: radial-gradient(ellipse at 80% 85%, #000 20%, transparent 75%);

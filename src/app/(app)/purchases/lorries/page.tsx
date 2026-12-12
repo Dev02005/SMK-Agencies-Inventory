@@ -72,7 +72,7 @@ async function Lorries({ searchParams }: { searchParams: PageProps<"/purchases/l
         title="Lorry purchases"
         result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
         urlFilters={[
-          { param: "sort", title: "Sort by", options: [{ value: "newest", label: "Newest first" }, { value: "oldest", label: "Oldest first" }, { value: "amount", label: "Biggest amount" }] },
+          { param: "sort", title: "Sort by", options: [{ value: "oldest", label: "Oldest first" }, { value: "newest", label: "Newest first" }, { value: "amount", label: "Biggest amount" }] },
           { param: "status", title: "Status", options: [{ value: "all", label: "All lorries" }, { value: "selling", label: `Selling (${count("selling")})` }, { value: "sold", label: `Sold out (${count("sold")})` }] },
           ...(companies.length > 1 ? [{ param: "company", title: "Company", options: [{ value: "all", label: "All companies" }, ...companies.map((c) => ({ value: c, label: c }))] }] : []),
           { param: "papers", title: "Invoice papers", options: [{ value: "any", label: "Any" }, { value: "missing", label: "Invoice no., value or items missing" }] },

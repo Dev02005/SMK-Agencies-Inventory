@@ -3,6 +3,7 @@
 import { AlertCircle, Eye, EyeOff, KeyRound, LoaderCircle, Lock, Phone } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { typedMobile } from "@/lib/mobile";
 import { customerSignIn } from "../actions";
 
 const label = "block text-[10px] font-bold tracking-[0.1em] text-[#64748b] uppercase mb-1.5";
@@ -105,7 +106,7 @@ export function CustomerSignIn({
               placeholder="10-digit mobile number"
               value={mobile}
               onChange={(e) => {
-                setMobile(e.target.value.replace(/\D/g, "").slice(0, 10));
+                setMobile(typedMobile(e.target.value));
                 setProblem(null);
               }}
               className={`${input} pl-18 pr-4`}

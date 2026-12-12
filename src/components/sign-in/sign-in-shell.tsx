@@ -11,8 +11,8 @@ export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
   return (
     <main className="min-h-dvh w-full bg-[#fafafc] lg:grid lg:h-dvh lg:grid-cols-12 lg:bg-white">
       <div
-        className={`hidden lg:col-span-7 lg:block bg-gradient-to-br ${
-          variant === "staff" ? "from-[#061224] via-[#091b36] to-[#040d1a]" : "from-[#03201e] via-[#06302c] to-[#021614]"
+        className={`hidden lg:col-span-7 lg:block lg:border-r lg:border-hairline bg-gradient-to-br ${
+          variant === "staff" ? "from-[#eef2fc] via-[#f6f8fd] to-white" : "from-[#eaf6f6] via-[#f4faf9] to-white"
         }`}
       />
     </main>
@@ -58,19 +58,19 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
       ? [
           {
             icon: Warehouse,
-            tone: "bg-sky-500/15 border-sky-400/30 text-sky-400",
+            tone: "bg-accent-soft border-accent/20 text-accent",
             title: staffCards[0].title,
             text: staffCards[0].text || autoCard0Text,
           },
           {
             icon: Receipt,
-            tone: "bg-emerald-500/15 border-emerald-400/30 text-emerald-400",
+            tone: "bg-good-soft border-good/20 text-good",
             title: staffCards[1].title,
             text: staffCards[1].text,
           },
           {
             icon: Truck,
-            tone: "bg-amber-500/15 border-amber-400/30 text-amber-400",
+            tone: "bg-brand-soft border-brand/20 text-brand",
             title: staffCards[2].title,
             text: staffCards[2].text,
           },
@@ -78,19 +78,19 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
       : [
           {
             icon: Receipt,
-            tone: "bg-sky-500/15 border-sky-400/30 text-sky-400",
+            tone: "bg-teal-soft border-teal/20 text-teal",
             title: customerCards[0].title,
             text: customerCards[0].text,
           },
           {
             icon: Wallet,
-            tone: "bg-emerald-500/15 border-emerald-400/30 text-emerald-400",
+            tone: "bg-good-soft border-good/20 text-good",
             title: customerCards[1].title,
             text: customerCards[1].text,
           },
           {
             icon: FileDown,
-            tone: "bg-amber-500/15 border-amber-400/30 text-amber-400",
+            tone: "bg-brand-soft border-brand/20 text-brand",
             title: customerCards[2].title,
             text: customerCards[2].text,
           },
@@ -119,21 +119,21 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         dangerouslySetInnerHTML={{ __html: JSON.stringify(business).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026") }}
       />}
 
-      {/* LEFT COLUMN: Customer-Facing Brand Showcase with Geometric Wireframe (Dark Executive Theme). Desktop only; phones get the short brand header above the form. */}
+      {/* LEFT COLUMN: brand showcase panel, light themed. Desktop only; phones get the short brand header above the form. */}
       <section
-        className={`relative hidden overflow-hidden text-white lg:col-span-7 xl:col-span-7 lg:flex flex-col justify-between p-7 xl:p-9 h-full max-h-dvh bg-gradient-to-br ${
-          variant === "staff" ? "from-[#061224] via-[#091b36] to-[#040d1a]" : "from-[#03201e] via-[#06302c] to-[#021614]"
+        className={`relative hidden overflow-hidden lg:col-span-7 xl:col-span-7 lg:flex flex-col justify-between p-7 xl:p-9 h-full max-h-dvh lg:border-r lg:border-hairline bg-gradient-to-br ${
+          variant === "staff" ? "from-[#eef2fc] via-[#f6f8fd] to-white" : "from-[#eaf6f6] via-[#f4faf9] to-white"
         }`}
       >
         {variant === "staff" ? (
           <>
-            {/* Ambient Radial Lighting */}
+            {/* Ambient tints */}
             <div
-              className="absolute -top-32 -left-32 size-96 rounded-full bg-[#0068d1]/15 blur-3xl pointer-events-none motion-safe:animate-glow"
+              className="absolute -top-32 -left-32 size-96 rounded-full bg-accent/10 blur-3xl pointer-events-none motion-safe:animate-glow"
               aria-hidden="true"
             />
             <div
-              className="absolute top-1/2 right-0 size-80 rounded-full bg-[#38bdf8]/10 blur-3xl pointer-events-none motion-safe:animate-glow [animation-delay:-4s]"
+              className="absolute top-1/2 right-0 size-80 rounded-full bg-brand/8 blur-3xl pointer-events-none motion-safe:animate-glow [animation-delay:-4s]"
               aria-hidden="true"
             />
             {/* Steel reinforcement mesh across the whole panel, strongest towards the bottom right, with light sweeping over it */}
@@ -144,10 +144,10 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
             {/* Customers: a blueprint grid and a house going up, drawn in line, with bags in the saffron of the logo */}
             <div className="blueprint-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
             <div
-              className="absolute -bottom-24 right-0 size-96 rounded-full bg-[#f59e0b]/10 blur-3xl pointer-events-none motion-safe:animate-glow"
+              className="absolute -bottom-24 right-0 size-96 rounded-full bg-brand/8 blur-3xl pointer-events-none motion-safe:animate-glow"
               aria-hidden="true"
             />
-            <div className="absolute bottom-8 right-6 w-[320px] xl:w-[360px] text-[#99f6e4]/45 pointer-events-none select-none" aria-hidden="true">
+            <div className="absolute bottom-8 right-6 w-[320px] xl:w-[360px] text-teal/[0.18] pointer-events-none select-none" aria-hidden="true">
               <SiteDoodle className="w-full h-auto" />
             </div>
           </>
@@ -164,26 +164,26 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
             className="size-12 sm:size-13 shrink-0 object-contain"
           />
           <div>
-            <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-white leading-tight">
+            <h2 className="text-[17px] sm:text-[18px] font-bold tracking-tight text-ink leading-tight">
               {app.name}
             </h2>
-            <p className={`text-[12px] font-medium ${variant === "staff" ? "text-[#7dd3fc]" : "text-[#fcd34d]"}`}>
+            <p className={`text-[12px] font-medium ${variant === "staff" ? "text-accent" : "text-teal"}`}>
               {app.tagline}
             </p>
-            {proprietorLine && <p className="text-[11.5px] text-white/75 font-medium">{proprietorLine}</p>}
+            {proprietorLine && <p className="text-[11.5px] text-ink-secondary font-medium">{proprietorLine}</p>}
           </div>
         </div>
 
         {/* MIDDLE HERO CONTENT & CUSTOMER-FACING HIGHLIGHT CARDS */}
         <div className="relative z-10 my-auto py-2 max-w-xl">
           {/* Hero Headline */}
-          <h1 className="font-serif text-[26px] sm:text-[32px] xl:text-[36px] font-normal leading-[1.12] text-white tracking-tight animate-rise [animation-delay:270ms]">
-            {renderHeadline(headline, variant === "staff" ? "italic font-serif text-[#93c5fd]" : "italic font-serif text-[#fcd34d]")}
+          <h1 className="font-serif text-[26px] sm:text-[32px] xl:text-[36px] font-normal leading-[1.12] text-ink tracking-tight animate-rise [animation-delay:270ms]">
+            {renderHeadline(headline, variant === "staff" ? "italic font-serif text-accent" : "italic font-serif text-teal")}
           </h1>
 
           {/* Location & Dealership Subtitle */}
           {subtitle && (
-            <p className="mt-2 text-[12px] sm:text-[12.5px] leading-relaxed text-slate-300/80 line-clamp-2 animate-rise [animation-delay:390ms]">
+            <p className="mt-2 text-[12px] sm:text-[12.5px] leading-relaxed text-ink-secondary line-clamp-2 animate-rise [animation-delay:390ms]">
               {subtitle}
             </p>
           )}
@@ -193,15 +193,15 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
             {cards.map((card, i) => (
               <div
                 key={card.title}
-                className="rounded-xl bg-white/[0.04] hover:bg-white/[0.07] hover:border-white/20 border border-white/10 p-2.5 sm:p-3 backdrop-blur-md transition-colors flex items-center gap-3.5 shadow-xs animate-slide-in"
+                className="rounded-xl bg-card/80 hover:bg-card border border-hairline hover:border-ink/15 p-2.5 sm:p-3 backdrop-blur-md transition-colors flex items-center gap-3.5 shadow-xs animate-slide-in"
                 style={{ animationDelay: `${550 + i * 100}ms` }}
               >
                 <div className={`grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-xl border shrink-0 ${card.tone}`}>
                   <card.icon size={19} strokeWidth={2} aria-hidden />
                 </div>
                 <div>
-                  <p className="text-[13.5px] sm:text-[14px] font-bold text-white tracking-tight">{card.title}</p>
-                  <p className="text-[11px] sm:text-[11.5px] text-slate-300/80 leading-snug mt-0.5">{card.text}</p>
+                  <p className="text-[13.5px] sm:text-[14px] font-bold text-ink tracking-tight">{card.title}</p>
+                  <p className="text-[11px] sm:text-[11.5px] text-ink-secondary leading-snug mt-0.5">{card.text}</p>
                 </div>
               </div>
             ))}
@@ -209,7 +209,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         </div>
 
         {/* BOTTOM FOOTER */}
-        <p className="relative z-10 pt-2 text-[11px] text-slate-400/70 font-medium">© 2026 D2W</p>
+        <p className="relative z-10 pt-2 text-[11px] text-ink-tertiary font-medium">© 2026 D2W</p>
       </section>
 
       {/* RIGHT COLUMN: Clean White Sign-in Form */}

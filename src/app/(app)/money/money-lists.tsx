@@ -60,6 +60,8 @@ export function MoneyLists({
   banks?: BankOption[];
 }) {
   const [tab, setTab] = useState<"receipts" | "payments">("receipts");
+  // Cash and bank are never shown merged: Cash is only the cash mode; Bank is UPI, cheque and NEFT together.
+  const [kind, setKind] = useState<"cash" | "bank">("cash");
   const [mode, setMode] = useState<PaymentMode | "all">("all");
   const [bankId, setBankId] = useState<string>("all");
   const [query, setQuery] = useState("");
@@ -90,6 +92,7 @@ export function MoneyLists({
       .filter(
         (r) =>
           inDateFilter(r.date, dates) &&
+          (kind === "cash" ? r.mode === "cash" : r.mode !== "cash") &&
           (mode === "all" || r.mode === mode) &&
           (bankId === "all" || r.bankAccountId === bankId) &&
           (!q || `${r.partyName} ${r.reference ?? ""} ${r.bankName ?? ""} ${r.bankAccountNo ?? ""} ${r.bankIfsc ?? ""} ${r.firmName ?? ""}`.toLowerCase().includes(q)),
@@ -107,41 +110,60 @@ export function MoneyLists({
         <StatCard label="Collected by staff" value={formatINR(cashWithStaff.filter((r) => r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0))} hint="cash, this month" />
       </StatRow>
 
-      <Segmented
-        label="Show"
-        className="md:w-64"
-        value={tab}
-        onChange={setTab}
-        options={[
-          { value: "receipts", label: "Receipts" },
-          { value: "payments", label: "Payments" },
-        ]}
-      />
-      {/* One Filter & sort button: dates, order and payment mode; then search and Download. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Segmented
+          label="Show"
+          className="md:w-64"
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "receipts", label: "Receipts" },
+            { value: "payments", label: "Payments" },
+          ]}
+        />
+        {/* Cash and bank never show merged: two separate lists, not one filtered by mode. */}
+        <Segmented
+          label="Cash or bank"
+          className="md:w-56"
+          value={kind}
+          onChange={(next) => {
+            setKind(next);
+            setMode("all");
+            setBankId("all");
+          }}
+          options={[
+            { value: "cash", label: "Cash" },
+            { value: "bank", label: "Bank" },
+          ]}
+        />
+      </div>
+      {/* One Filter & sort button: dates, order and (for bank) which mode; then search and Download. */}
       <DataTools
-        title={tab === "receipts" ? "Receipts" : "Payments"}
+        title={`${tab === "receipts" ? "Receipts" : "Payments"} (${kind === "cash" ? "cash" : "bank"})`}
         filters={
           <ListFilterSort
             presets={defaultPresets}
-            active={(mode !== "all" ? 1 : 0) + (bankId !== "all" ? 1 : 0) + (order !== "newest" ? 1 : 0)}
+            active={(mode !== "all" ? 1 : 0) + (bankId !== "all" ? 1 : 0) + (order !== "oldest" ? 1 : 0)}
             onClear={() => {
               setMode("all");
               setBankId("all");
-              setOrder("newest");
+              setOrder("oldest");
             }}
           >
-            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "newest"}>
+            <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "oldest"}>
               <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
             </FilterSection>
-            <FilterSection title="Payment mode" summary={mode === "all" ? "All modes" : paymentModeLabels[mode]} changed={mode !== "all"}>
-              <Choices<PaymentMode | "all">
-                label="Payment mode"
-                value={mode}
-                onChange={setMode}
-                options={[{ value: "all", label: "All modes" }, ...(Object.keys(paymentModeLabels) as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
-              />
-            </FilterSection>
-            {banks.length > 0 && (
+            {kind === "bank" && (
+              <FilterSection title="Bank mode" summary={mode === "all" ? "UPI, cheque or NEFT" : paymentModeLabels[mode as PaymentMode]} changed={mode !== "all"}>
+                <Choices<PaymentMode | "all">
+                  label="Bank mode"
+                  value={mode}
+                  onChange={setMode}
+                  options={[{ value: "all", label: "UPI, cheque or NEFT" }, ...(["upi", "cheque", "neft"] as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
+                />
+              </FilterSection>
+            )}
+            {kind === "bank" && banks.length > 0 && (
               <FilterSection
                 title="Bank & IFSC"
                 summary={bankId === "all" ? "All banks" : (banks.find((b) => b.id === bankId)?.name ?? "Selected bank")}
@@ -188,8 +210,8 @@ export function MoneyLists({
             { key: "party", header: "Party", cell: (r) => r.partyName },
             { key: "no", header: "Receipt", cell: (r) => `#${r.receiptNo}`, className: "text-ink-secondary" },
             { key: "date", header: "Date", cell: (r) => formatDate(r.date), className: "whitespace-nowrap text-ink-secondary" },
-            { key: "mode", header: "Mode", cell: (r) => <Chip>{paymentModeLabels[r.mode]}</Chip> },
-            { key: "bank", header: "Bank & IFSC", cell: (r) => bankCell(r), className: "hidden lg:table-cell" },
+            ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (r: (typeof receipts)[number]) => <Chip>{paymentModeLabels[r.mode]}</Chip> }] : []),
+            ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (r: (typeof receipts)[number]) => bankCell(r), className: "hidden lg:table-cell" }] : []),
             { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (r) => formatINR(r.amount) },
@@ -217,8 +239,8 @@ export function MoneyLists({
             { key: "party", header: "Paid to", cell: (p) => p.partyName },
             { key: "no", header: "Payment", cell: (p) => `#${p.paymentNo}`, className: "text-ink-secondary" },
             { key: "date", header: "Date", cell: (p) => formatDate(p.date), className: "whitespace-nowrap text-ink-secondary" },
-            { key: "mode", header: "Mode", cell: (p) => <Chip>{paymentModeLabels[p.mode]}</Chip> },
-            { key: "bank", header: "Bank & IFSC", cell: (p) => bankCell(p), className: "hidden lg:table-cell" },
+            ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (p: (typeof payments)[number]) => <Chip>{paymentModeLabels[p.mode]}</Chip> }] : []),
+            ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (p: (typeof payments)[number]) => bankCell(p), className: "hidden lg:table-cell" }] : []),
             { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
             { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
             ...(canEdit ? [{ key: "edit", header: "", cell: (p: (typeof payments)[number]) => <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />, className: "w-10" }] : []),

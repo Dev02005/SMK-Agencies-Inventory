@@ -188,8 +188,8 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
                 {e.vehicle ?? "Vehicle"}
               </ButtonLink>
             ) : (
-              <ButtonLink href="/fleet/trips" variant="secondary" size="sm" trailingIcon={ChevronRight}>
-                All trips
+              <ButtonLink href={`/fleet/trips?driver=${e.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                Full trip list
               </ButtonLink>
             )
           }

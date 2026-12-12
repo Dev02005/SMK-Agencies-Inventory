@@ -18,9 +18,9 @@ export function Letterhead({ firm, owner }: { firm: Firm; owner: string }) {
   return (
     <header className="border-b-4 border-[#0071e3]">
       <div className="flex items-center gap-4 px-6 py-5 md:px-10">
-        <div className="grid size-14 shrink-0 place-items-center rounded-xl bg-[#0071e3] text-[17px] font-bold tracking-tight text-white">
-          SKA
-        </div>
+        {/* The real logo, not a placeholder; a plain img since this sheet is also captured straight to a PDF/picture. */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- captured to canvas for PDF/JPG export; next/image would break that */}
+        <img src="/logo.png" alt="" className="h-14 w-auto shrink-0 object-contain" />
         <div className="min-w-0 flex-1">
           <p className="text-[22px] font-bold uppercase leading-tight tracking-[-0.3px] md:text-[26px]">{firm.name}</p>
           <p className="text-[12px] text-[#6e6e73]">Wholesale dealers in cement &amp; iron · {firm.address}</p>

@@ -13,6 +13,7 @@ import { NewCustomer } from "@/app/(app)/sales/new/new-customer";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { cn } from "@/lib/cn";
 import type { Order, Product } from "@/lib/data/types";
+import { typedMobile } from "@/lib/mobile";
 import { partyOptions } from "@/lib/party-options";
 import { createOrderAction, updateOrderAction } from "../actions";
 
@@ -216,7 +217,7 @@ export function OrderForm({
                 inputMode="numeric"
                 autoComplete="off"
                 value={cashMobile}
-                onChange={(e) => setCashMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                onChange={(e) => setCashMobile(typedMobile(e.target.value))}
               />
             </Field>
           </div>

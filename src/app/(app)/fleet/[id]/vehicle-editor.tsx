@@ -9,6 +9,7 @@ import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { typedMobile } from "@/lib/mobile";
 import { updateVehicle, type VehicleInput } from "./actions";
 
 type Group = VehicleInput["group"];
@@ -184,7 +185,7 @@ export function VehicleEditor({
                   inputMode="numeric"
                   autoComplete="off"
                   value={driverMobile}
-                  onChange={(e) => setDriverMobile(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                  onChange={(e) => setDriverMobile(typedMobile(e.target.value))}
                 />
               </Field>
             </>

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
+import { typedMobile } from "@/lib/mobile";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 
 /**
@@ -74,7 +75,7 @@ export function CustomerMessage({ message, mobile, billNo }: { message: string; 
             inputMode="numeric"
             placeholder="10-digit mobile number"
             value={number}
-            onChange={(e) => setNumber(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            onChange={(e) => setNumber(typedMobile(e.target.value))}
             className="h-10 w-full rounded-xl border border-hairline bg-card px-3.5 text-[15px] tabular-nums text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15"
           />
         </Field>

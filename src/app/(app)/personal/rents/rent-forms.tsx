@@ -10,6 +10,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { addDaysISO, formatINR, formatMonth, shiftMonth } from "@/lib/format";
+import { typedMobile } from "@/lib/mobile";
 import { addRent, recordRent } from "../records-actions";
 
 const num = (v: string) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
@@ -125,7 +126,7 @@ export function AddRent({ today }: { today: string }) {
               <input id={`${id}-who`} className={inputClass} value={counterparty} onChange={(e) => setCounterparty(e.target.value)} maxLength={60} autoCapitalize="words" />
             </Field>
             <Field label="Mobile" htmlFor={`${id}-phone`} hint="Optional">
-              <input id={`${id}-phone`} className={inputClass} inputMode="numeric" value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} />
+              <input id={`${id}-phone`} className={inputClass} inputMode="numeric" value={phone} onChange={(e) => setPhone(typedMobile(e.target.value))} />
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-3">

@@ -9,6 +9,7 @@ import { useDateFilter } from "@/components/ui/date-filter";
 import { Segmented } from "@/components/ui/segmented";
 import type { LedgerEntry } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
+import type { TableData } from "@/lib/export/table";
 import { formatBalance, formatDate, formatINR, formatMonth, formatShortDate } from "@/lib/format";
 
 type MonthRow = { month: string; debit: number; credit: number; closing: number };
@@ -26,12 +27,27 @@ function byMonth(entries: LedgerEntry[]): MonthRow[] {
   return [...months.values()];
 }
 
-/** Party ledger in two views: every entry (detailed) or month totals (summary). Oldest first. */
+/**
+ * Party ledger in two views: every entry (detailed) or month totals (summary). Kept oldest first underneath (and
+ * in a download, so it reads top-to-bottom like a paper ledger); shown latest first on screen, so what just
+ * happened is always at the top without scrolling.
+ */
 export function LedgerView({ entries, partyName }: { entries: LedgerEntry[]; partyName: string }) {
   const [view, setView] = useState<"detailed" | "summary">("detailed");
   const dates = useDateFilter();
   // Balances stay as worked out over the whole ledger; the filter only picks which lines show.
   const shown = entries.filter((e) => inDateFilter(e.date, dates));
+  const months = byMonth(shown);
+  const exportTable: TableData =
+    view === "detailed"
+      ? {
+          columns: [{ label: "Date", kind: "date" }, { label: "Entry" }, { label: "Details" }, { label: "Debit", kind: "inr" }, { label: "Credit", kind: "inr" }, { label: "Balance" }],
+          rows: shown.map((e) => [e.date, e.ref, e.narration, e.debit || undefined, e.credit || undefined, formatBalance(e.balance)]),
+        }
+      : {
+          columns: [{ label: "Month" }, { label: "Debit", kind: "inr" }, { label: "Credit", kind: "inr" }, { label: "Closing balance" }],
+          rows: months.map((m) => [formatMonth(m.month), m.debit || undefined, m.credit || undefined, formatBalance(m.closing)]),
+        };
 
   return (
     <SectionCard
@@ -49,11 +65,11 @@ export function LedgerView({ entries, partyName }: { entries: LedgerEntry[]; par
         />
       }
     >
-      <DataTools title={`Ledger ${partyName}`} className="mb-4" />
+      <DataTools title={`Ledger ${partyName}`} className="mb-4" exportTables={[exportTable]} />
       <div className="-mx-5 -mb-5 md:-mx-6 md:-mb-6 [&_.surface]:rounded-none [&_.surface]:border-0 [&_.surface]:shadow-none">
         {view === "detailed" ? (
           <DataTable
-            rows={shown}
+            rows={[...shown].reverse()}
             rowKey={(e) => `${e.date}-${e.ref}`}
             empty="No entries in these dates."
             mobile={(e) => ({
@@ -78,7 +94,7 @@ export function LedgerView({ entries, partyName }: { entries: LedgerEntry[]; par
           />
         ) : (
           <DataTable
-            rows={byMonth(shown)}
+            rows={[...months].reverse()}
             rowKey={(m) => m.month}
             mobile={(m) => ({
               title: formatMonth(m.month),

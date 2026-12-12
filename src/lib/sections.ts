@@ -14,6 +14,7 @@ import {
   Landmark,
   LayoutGrid,
   Lock,
+  MapPinned,
   Package,
   ReceiptText,
   Settings,
@@ -70,6 +71,15 @@ const sections: Section[] = [
     tone: "blue",
     action: { label: "New order", href: "/orders/new" },
     roles: rolesFor("/orders"),
+  },
+  {
+    href: "/leads",
+    title: "Leads",
+    description: "Prospects staff found in the field, ready for the owner to review",
+    icon: MapPinned,
+    tone: "blue",
+    action: { label: "New lead", href: "/leads/new" },
+    roles: rolesFor("/leads"),
   },
   {
     href: "/quotations",
@@ -205,7 +215,7 @@ const byHref = (href: string) => sections.find((s) => s.href === href)!;
 /** The sidebar's groups; when the sidebar is narrowed, each named group shows as its own icon with its pages beside it. */
 export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
   { items: [home] },
-  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/quotations", "/purchases"].map(byHref) },
+  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/leads", "/quotations", "/purchases"].map(byHref) },
   { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },

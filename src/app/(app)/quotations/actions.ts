@@ -57,9 +57,10 @@ export async function updateQuotationAction(id: string, input: QuotationInput) {
   }
 }
 
-/** Called once the PDF has gone to WhatsApp (or been handed to the share sheet). */
+/** Called once the PDF has gone to WhatsApp (or been handed to the share sheet). Sending is the owner's call alone. */
 export async function quotationSentOnWhatsAppAction(id: string) {
-  if (!(await allowed())) return { ok: false as const, error: "Not allowed." };
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return { ok: false as const, error: "Only the owner can send a quotation. Others can save it as a draft for the owner to send." };
   try {
     await markQuotationSentOnWhatsApp(id);
     refresh(id);
@@ -69,8 +70,10 @@ export async function quotationSentOnWhatsAppAction(id: string) {
   }
 }
 
+/** Putting it in the client's portal account is also sending it to them; the owner's call alone. */
 export async function quotationInPortalAction(id: string, show: boolean) {
-  if (!(await allowed())) return { ok: false as const, error: "Not allowed." };
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return { ok: false as const, error: "Only the owner can share a quotation with the client." };
   try {
     await setQuotationInPortal(id, show);
     refresh(id);

@@ -1,7 +1,8 @@
 /**
  * The staff side's background: welded steel reinforcement mesh, the ribbed TMT bars laid on the diagonal, filling the
- * whole panel as a quiet texture (so it never sits on top of the words). A band of light sweeps slowly across it, as
- * light runs along steel. With motion turned off the band waits off-screen and the mesh is simply still.
+ * whole panel as a quiet texture on the light panel (so it never sits on top of the words). A band of light sweeps
+ * slowly across it, as light runs along steel. With motion turned off the band waits off-screen and the mesh is
+ * simply still.
  */
 const TILE = 76;
 
@@ -24,10 +25,10 @@ export function SteelMesh({ className }: { className?: string }) {
     <svg className={className} aria-hidden="true">
       <defs>
         <pattern id="ska-mesh" width={TILE} height={TILE} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <Bars stroke="#93c5fd" opacity={0.09} />
+          <Bars stroke="#2747b5" opacity={0.05} />
         </pattern>
         <pattern id="ska-mesh-lit" width={TILE} height={TILE} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <Bars stroke="#e0f2fe" opacity={0.5} />
+          <Bars stroke="#1f3b9a" opacity={0.16} />
         </pattern>
         <linearGradient id="ska-sheen">
           <stop offset="0" stopColor="#000" />
