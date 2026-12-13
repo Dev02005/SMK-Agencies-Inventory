@@ -17,16 +17,16 @@ export function ConfirmOrderButton({ orderId }: { orderId: string }) {
     const result = await updateOrderStatusAction(orderId, "confirmed");
     setLoading(false);
     if (!result.ok) {
-      toast(result.error ?? "Failed to confirm order", "error");
+      toast(result.error ?? "Couldn't approve the order", "error");
       return;
     }
-    toast("Order confirmed and godown notified to set stock aside");
+    toast("Order approved; the godown is told to set the stock aside");
     router.refresh();
   }
 
   return (
     <Button disabled={loading} onClick={handleConfirm}>
-      {loading ? "Confirming…" : "Confirm order"}
+      {loading ? "Approving…" : "Approve order"}
     </Button>
   );
 }

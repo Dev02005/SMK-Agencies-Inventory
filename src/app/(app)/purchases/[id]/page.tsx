@@ -11,7 +11,8 @@ import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { describeDamaged } from "@/lib/damaged-bags";
 import { lineQty } from "@/lib/quantities";
 import { toMT } from "@/lib/sales";
-import { DeletePurchaseButton } from "./delete-purchase-button";
+import { ApprovePurchaseButton, DeletePurchaseButton } from "./delete-purchase-button";
+import { Chip } from "@/components/ui/chip";
 
 export const metadata: Metadata = { title: "Purchase receipt" };
 
@@ -44,20 +45,31 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
             <Link href={`/parties/${purchase.companyId}`} className="text-link hover:underline">
               {purchase.companyName}
             </Link>
+            {purchase.status === "pending_approval" && (
+              <>
+                {" "}
+                <Chip tone="warning">Waiting approval: no stock in yet</Chip>
+              </>
+            )}
           </>
         }
         actions={
           <div className="flex items-center gap-2">
+            {purchase.status === "pending_approval" && user.role === "owner" && (
+              <ApprovePurchaseButton purchaseId={purchase.id} what={`Purchase Receipt #${purchase.purchaseNo}`} />
+            )}
             {canEdit && (
               <ButtonLink href={`/purchases/${purchase.id}/edit`} variant="secondary" icon={Pencil}>
                 Edit
               </ButtonLink>
             )}
-            <DeletePurchaseButton
-              purchaseId={purchase.id}
-              what={`Purchase Receipt #${purchase.purchaseNo}`}
-              compact
-            />
+            {canEdit && (
+              <DeletePurchaseButton
+                purchaseId={purchase.id}
+                what={`Purchase Receipt #${purchase.purchaseNo}`}
+                compact
+              />
+            )}
           </div>
         }
       />
@@ -99,12 +111,14 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
               { label: "Unloaded at", value: godowns.find((g) => g.id === purchase.godownId)?.name },
             ]}
           />
-          <div className="mt-4 pt-3 border-t border-hairline/60">
-            <DeletePurchaseButton
-              purchaseId={purchase.id}
-              what={`Purchase Receipt #${purchase.purchaseNo}`}
-            />
-          </div>
+          {canEdit && (
+            <div className="mt-4 pt-3 border-t border-hairline/60">
+              <DeletePurchaseButton
+                purchaseId={purchase.id}
+                what={`Purchase Receipt #${purchase.purchaseNo}`}
+              />
+            </div>
+          )}
         </SectionCard>
       </div>
     </>

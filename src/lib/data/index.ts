@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -536,7 +536,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
       }),
     );
   localPurchases()
-    .filter((p) => p.companyId === partyId)
+    .filter((p) => p.companyId === partyId && p.status !== "pending_approval")
     .forEach((p) =>
       rows.push({
         date: p.invoiceDate,
@@ -1355,7 +1355,7 @@ export type AddPurchaseInput = {
   damaged?: { productId: string; torn: number; clotted: number }[];
 };
 
-export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
+export async function addPurchase(input: AddPurchaseInput, by?: { pending?: boolean; createdBy?: string }): Promise<Purchase> {
   return saving(() => {
     const all = localPurchases();
     const maxNo = all.reduce((max, p) => Math.max(max, p.purchaseNo || 0), 0);
@@ -1385,11 +1385,14 @@ export async function addPurchase(input: AddPurchaseInput): Promise<Purchase> {
       lines,
       total: input.total,
       ...(input.damaged?.length ? { damaged: input.damaged } : {}),
+      ...(by?.createdBy ? { createdBy: by.createdBy } : {}),
+      ...(by?.pending ? { status: "pending_approval" as const } : {}),
     };
 
     saveLocalPurchase(purchase);
 
-    if (input.godownId && !input.onLorry) {
+    // Staff purchases wait for an admin: their stock comes in only when approved (approvePurchase).
+    if (input.godownId && !input.onLorry && !by?.pending) {
       saveLocalStockMovements(
         purchaseInward(
           lines,
@@ -1463,7 +1466,8 @@ export async function updatePurchase(id: string, input: AddPurchaseInput): Promi
     };
     saveLocalPurchase(purchase);
 
-    if (!old.onLorry) {
+    // A purchase still waiting for approval has no stock in yet, so there is none to redo.
+    if (!old.onLorry && old.status !== "pending_approval") {
       const stamp = Date.now();
       updateLocalStockMovements((movements) => {
         const kept = movements.filter((m) => !(m.kind === "inward" && isPurchaseRef(m.ref, old.purchaseNo)));
@@ -1501,11 +1505,12 @@ export async function getNextPurchaseReceiptNo(): Promise<number> {
 
 export type PurchaseWithCompany = Purchase & { companyName: string };
 
-export async function getPurchases(): Promise<PurchaseWithCompany[]> {
+/** Approved purchases (what stock, accounts and reports count); `pending: true` adds the ones waiting for approval. */
+export async function getPurchases({ pending = false }: { pending?: boolean } = {}): Promise<PurchaseWithCompany[]> {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedPurchases();
-  const combined = localPurchases().filter((p) => !deleted.includes(p.id));
+  const combined = localPurchases().filter((p) => !deleted.includes(p.id) && (pending || p.status !== "pending_approval"));
   return combined
     .filter((p) => canSee(visible, p.godownId))
     .map((p) => ({ ...p, companyName: partyName(p.companyId) }))
@@ -1522,14 +1527,42 @@ export async function getPurchase(id: string) {
   return purchase && { ...purchase, companyName: partyName(purchase.companyId) };
 }
 
+/**
+ * An admin approves a purchase staff saved: from now on it counts in the company's account, and its stock comes in
+ * (good bags, and torn and clotted as their own lines), dated the day it was received.
+ */
+export async function approvePurchase(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: "Only an admin can approve purchases." };
+  return saving(() => {
+    const p = localPurchases().find((x) => x.id === id);
+    if (!p) return { ok: false as const, problem: "This purchase is no longer there. Reload the page." };
+    if (p.status !== "pending_approval") return { ok: true as const };
+    const { status: _waiting, ...rest } = p;
+    void _waiting;
+    saveLocalPurchase({ ...rest, approvedBy: me.id });
+    if (p.godownId && !p.onLorry) {
+      saveLocalStockMovements(
+        purchaseInward(
+          p.lines,
+          p.damaged,
+          { date: p.receivedDate || p.invoiceDate, godownId: p.godownId, kind: "inward", ref: `Purchase Receipt #${p.purchaseNo} (${p.invoiceNo})` },
+          `sm-pur-${Date.now()}`,
+        ),
+      );
+    }
+    return { ok: true as const };
+  });
+}
+
 export async function deletePurchase(id: string): Promise<boolean> {
   return saving(() => {
     const all = localPurchases();
     const purchase = all.find((p) => p.id === id);
     if (!purchase) return false;
 
-    // Remove inward stock movements or deduct from stock
-    if (purchase.godownId && purchase.lines?.length) {
+    // Remove inward stock movements or deduct from stock (a purchase still waiting for approval never added any)
+    if (purchase.godownId && purchase.lines?.length && purchase.status !== "pending_approval") {
       updateLocalStockMovements((movements) => {
         const before = movements.length;
         const filtered = movements.filter((m) => !(m.kind === "inward" && isPurchaseRef(m.ref, purchase.purchaseNo)));
@@ -1738,6 +1771,8 @@ export async function getDashboard({ samples = false }: { samples?: boolean } = 
     const credit = party && checkCredit(party.creditLimit, party.balance, s.total);
     return {
       id: s.id,
+      /** Godown or lorry sale: the home card shows them under their own titles. */
+      source: s.source,
       /** The godown the goods go out from: the home card groups approvals under it. */
       godown: s.godownId ? godownName(s.godownId) : "Godown not set",
       title: `${s.samplePartyName ? `${s.samplePartyName} (sample)` : (party?.name ?? "Customer")} · ${billName(s)}`,
@@ -2638,7 +2673,8 @@ export async function getOrders() {
       return {
         ...o,
         partyName: partyName(o.partyId),
-        takenByName: staffName(o.takenBy),
+        // A customer's own order shows their name; a staff order the staff member who placed it.
+        takenByName: o.source === "customer" ? `${partyName(o.partyId)} (customer)` : staffName(o.takenBy),
         bills: bills.map((b) => ({ id: b.id, billNo: b.billNo, date: b.billDate, total: b.total })),
         lines: o.lines.map((l) => ({ ...l, dispatched: dispatchedQty(l.productId) })),
       };
@@ -2666,8 +2702,8 @@ export async function updateOrder(id: string, input: Omit<Order, "id" | "orderNo
     const old = localOrders().find((o) => o.id === id);
     if (!old) throw new Error("This order is no longer there. Reload the page.");
     // Only the form's fields change; its number, date, who took it, its bills and status stay.
-    const { partyId, source, deliverBy, destination, godownId, lines, remarks } = input;
-    return saveLocalOrder({ ...old, partyId, source, deliverBy, destination, godownId, lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })), remarks });
+    const { partyId, deliverBy, destination, godownId, lines, remarks, charges } = input;
+    return saveLocalOrder({ ...old, partyId, deliverBy, destination, godownId, lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })), remarks, charges: charges?.length ? charges : undefined });
   });
 }
 
@@ -2679,6 +2715,63 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
     const updated: Order = { ...found, status };
     saveLocalOrder(updated);
     return updated;
+  });
+}
+
+/** Deletes an order (owner only); the bills sent against it stay. */
+export async function deleteOrder(id: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false as const, problem: "Only the owner can delete orders." };
+  return saving(() => (removeLocalOrder(id) ? { ok: true as const } : { ok: false as const, problem: "This order is no longer there. Reload the page." }));
+}
+
+/** A customer's own orders in the portal, newest first, with each item's name and how much has been sent. */
+export async function getCustomerOrders(partyId: string) {
+  await live();
+  return localOrders()
+    .filter((o) => o.partyId === partyId)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.orderNo - a.orderNo)
+    .map((o) => {
+      const bills = o.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
+      return {
+        id: o.id,
+        orderNo: o.orderNo,
+        date: o.date,
+        status: o.status,
+        deliverBy: o.deliverBy,
+        destination: o.destination,
+        lines: o.lines.map((l) => {
+          const p = base.products.find((x) => x.id === l.productId);
+          const sent = bills.flatMap((b) => b.lines).filter((x) => x.productId === l.productId).reduce((s, x) => s + x.qty, 0);
+          return { productId: l.productId, name: p?.name ?? "Item", unit: p?.unit ?? "bag", qty: l.qty, sent };
+        }),
+      };
+    });
+}
+
+export type CustomerOrderInput = { lines: { productId: string; qty: number }[]; deliverBy?: string; destination?: string; remarks?: string };
+
+/** The customer places an order in the portal: it waits for the admin's approval like a staff member's order. */
+export async function addCustomerOrder(partyId: string, input: CustomerOrderInput): Promise<Order> {
+  await live();
+  return saving(() => {
+    const orderNo = localOrders().reduce((max, o) => Math.max(max, o.orderNo), 0) + 1;
+    const order: Order = {
+      id: `ord-${Date.now()}`,
+      orderNo,
+      partyId,
+      date: today,
+      source: "customer",
+      takenBy: partyId,
+      deliverBy: input.deliverBy || undefined,
+      destination: input.destination || undefined,
+      lines: input.lines,
+      saleIds: [],
+      status: "new",
+      remarks: input.remarks || undefined,
+    };
+    saveLocalOrder(order);
+    return order;
   });
 }
 
@@ -2701,7 +2794,7 @@ export async function getLead(id: string) {
   return (await getLeads()).find((l) => l.id === id);
 }
 
-export type AddLeadInput = { name: string; place?: string; mobile?: string; kind?: string; notes?: string; photo?: string; lat: number; lng: number };
+export type AddLeadInput = { name: string; place?: string; mobile?: string; kind?: string; notes?: string; photo?: string; lat: number; lng: number; interests?: string[] };
 
 /** Leads › New lead: a staff member's find from the field, saved straight away for the owner to review. */
 export async function addLead(input: AddLeadInput): Promise<Lead> {
@@ -2777,7 +2870,7 @@ export async function getGodownHome() {
       items: balances.filter((b) => b.godownId === g.id).map((b) => ({ ...b, product: products.find((p) => p.id === b.productId)! })),
     })),
     lorriesToday: localPurchases()
-      .filter((p) => p.receivedDate === today && !p.onLorry && canSee(visible, p.godownId))
+      .filter((p) => p.receivedDate === today && !p.onLorry && p.status !== "pending_approval" && canSee(visible, p.godownId))
       .map((p) => ({ ...p, companyName: partyName(p.companyId), godownName: godowns.find((g) => g.id === p.godownId)?.name })),
     toLoad: localSales()
       .filter((s) => s.billDate === today && s.status === "saved" && s.source === "godown" && canSee(visible, s.godownId))
@@ -3286,6 +3379,90 @@ export async function getSysAdminOverview() {
     staffList,
     customerList,
   };
+}
+
+// ── Dispatched today / yesterday / this month (owner's dashboard) ────────────
+
+/** Goods that left in one period: tonnes for bags, kg and the like, and a count per unit for the rest (pieces…). */
+export type DispatchQty = { mt: number; other: Record<string, number> };
+export type DispatchCategory = { key: string; label: string; today: DispatchQty; yesterday: DispatchQty; month: DispatchQty };
+
+/**
+ * What went out, per product category (cement, steel and any category a product is added under later): godown bills
+ * that aren't cancelled (waiting ones too: the goods have left), lorry sale bills, and suspense loads not billed yet.
+ * Sample records are left out. Owner only.
+ */
+export async function getDispatchSummary(): Promise<{ today: string; yesterday: string; monthFrom: string; categories: DispatchCategory[] }> {
+  const [me, sales, lorries, loads, products, now] = await Promise.all([
+    getCurrentUser(),
+    getSales({ samples: false }),
+    getLorries(),
+    getVehicleLoads({ samples: false }),
+    getProducts(),
+    getToday(),
+  ]);
+  const yesterday = new Date(Date.UTC(+now.slice(0, 4), +now.slice(5, 7) - 1, +now.slice(8, 10) - 1)).toISOString().slice(0, 10);
+  const monthFrom = `${now.slice(0, 7)}-01`;
+  if (me.role !== "owner") return { today: now, yesterday, monthFrom, categories: [] };
+
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const empty = (): DispatchQty => ({ mt: 0, other: {} });
+  const byCat = new Map<string, DispatchCategory>();
+  const catOf = (key: string) => {
+    let c = byCat.get(key);
+    if (!c) {
+      const label = key === "cement" ? "Cement" : key === "steel" ? "Steel" : key ? key.charAt(0).toUpperCase() + key.slice(1) : "Other";
+      c = { key, label, today: empty(), yesterday: empty(), month: empty() };
+      byCat.set(key, c);
+    }
+    return c;
+  };
+  // Every category a product is saved under shows, even on a day nothing of it went out.
+  for (const p of products) catOf(p.category || "other");
+
+  const add = (date: string | undefined, lines: { productId: string; qty: number }[]) => {
+    const day = (date ?? "").slice(0, 10);
+    if (!day || day < monthFrom || day > now) return;
+    for (const l of lines) {
+      const prod = productById.get(l.productId);
+      const unit = prod?.unit ?? "bag";
+      const c = catOf(prod?.category || "other");
+      const periods = [c.month, ...(day === now ? [c.today] : []), ...(day === yesterday ? [c.yesterday] : [])];
+      const mt = toMT(l.qty, unit);
+      for (const q of periods) {
+        if (mt > 0) q.mt += mt;
+        else q.other[unit] = (q.other[unit] ?? 0) + l.qty;
+      }
+    }
+  };
+  // Yesterday can fall in last month (on the 1st), so it is counted on its own as well.
+  const addYesterdayOnly = (date: string | undefined, lines: { productId: string; qty: number }[]) => {
+    const day = (date ?? "").slice(0, 10);
+    if (day !== yesterday || day >= monthFrom) return;
+    for (const l of lines) {
+      const prod = productById.get(l.productId);
+      const unit = prod?.unit ?? "bag";
+      const q = catOf(prod?.category || "other").yesterday;
+      const mt = toMT(l.qty, unit);
+      if (mt > 0) q.mt += mt;
+      else q.other[unit] = (q.other[unit] ?? 0) + l.qty;
+    }
+  };
+  const count = (date: string | undefined, lines: { productId: string; qty: number }[]) => {
+    add(date, lines);
+    addYesterdayOnly(date, lines);
+  };
+
+  for (const s of sales) if (!s.sample && s.status !== "cancelled" && s.source !== "lorry") count(s.billDate, s.lines);
+  for (const l of lorries) for (const b of l.sale?.bills ?? []) count(b.date ?? l.sale?.updatedOn ?? l.invoiceDate, b.lines);
+  for (const v of loads) if (!v.sample && !v.cancelled && !v.assigned) count(v.date, v.lines);
+
+  const round = (q: DispatchQty) => ({ mt: Math.round(q.mt * 100) / 100, other: q.other });
+  const rank = (k: string) => (k === "cement" ? 0 : k === "steel" ? 1 : 2);
+  const categories = [...byCat.values()]
+    .sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label))
+    .map((c) => ({ ...c, today: round(c.today), yesterday: round(c.yesterday), month: round(c.month) }));
+  return { today: now, yesterday, monthFrom, categories };
 }
 
 // ── ERP Insights & Analytics (`/analytics`) ──────────────────────────────────

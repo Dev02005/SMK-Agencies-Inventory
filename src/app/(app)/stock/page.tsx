@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Godown stock" };
 /** Proposed low-stock levels until the owner sets them per product in Settings. */
 
 // Movements start on the last 7 days; there is one for every bill, purchase and transfer.
-const movementDates: DatePreset[] = ["7d", "today", "month", "all"];
+const movementDates: DatePreset[] = ["7d", "today", "yesterday", "month"];
 
 export default function StockPage({ searchParams }: PageProps<"/stock">) {
   return (

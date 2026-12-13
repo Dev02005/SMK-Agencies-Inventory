@@ -3,8 +3,8 @@
 import { useId, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { filledLines, ItemLines, toNumber, type ItemLine } from "@/components/forms/item-lines";
+import { filledCharges, OtherCharges, toChargeRows, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
-import { Segmented } from "@/components/ui/segmented";
 import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
@@ -51,7 +51,6 @@ export function OrderForm({
   const [draft, setDraft] = useState({ name: "", mobile: "" });
   const [cashName, setCashName] = useState(initialCash.cashName);
   const [cashMobile, setCashMobile] = useState(initialCash.cashMobile);
-  const [source, setSource] = useState<"staff" | "phone" | "sub_dealer">(initial?.source ?? "phone");
   const [deliverBy, setDeliverBy] = useState(initial ? (initial.deliverBy ?? "") : today);
   const [destination, setDestination] = useState(initial?.destination ?? "");
   const [godownId, setGodownId] = useState(initial?.godownId ?? (godowns.length === 1 ? godowns[0].id : ""));
@@ -75,6 +74,7 @@ export function OrderForm({
   // No item picked for you: "Add item" asks the category, brand and item.
   const [lines, setLines] = useState<ItemLine[]>(() => (initial?.lines ?? []).map((l, i) => ({ key: i + 1, productId: l.productId, qty: String(l.qty), rate: "" })));
   const [remarks, setRemarks] = useState(initialCash.remarks);
+  const [charges, setCharges] = useState<OtherCharge[]>(() => toChargeRows(initial?.charges));
 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -111,7 +111,9 @@ export function OrderForm({
           ? "Choose the godown it is loaded from."
           : filledLines(lines).length === 0
             ? "Enter a quantity."
-            : null;
+            : unnamedCharge(charges)
+              ? "Give each additional charge a name."
+              : null;
 
   async function save() {
     if (missing || saving) return;
@@ -125,7 +127,8 @@ export function OrderForm({
       const result = await updateOrderAction(initial.id, {
         partyId,
         date: initial.date,
-        source,
+        // Who placed it never changes on edit (the server keeps it).
+        source: initial.source,
         takenBy: initial.takenBy,
         deliverBy: deliverBy || undefined,
         destination: destination || undefined,
@@ -133,6 +136,7 @@ export function OrderForm({
         lines: validLines,
         saleIds: initial.saleIds,
         remarks: combinedRemarks,
+        charges: filledCharges(charges),
       });
       setSaving(false);
       if (!result.ok) {
@@ -147,8 +151,9 @@ export function OrderForm({
     const result = await createOrderAction({
       partyId,
       date: today,
-      source,
-      takenBy: "u-owner",
+      // The server records who placed the order from the person signed in, and whether it waits for approval.
+      source: "staff",
+      takenBy: "",
       deliverBy: deliverBy || undefined,
       destination: destination || undefined,
       godownId: godownId || undefined,
@@ -156,6 +161,7 @@ export function OrderForm({
       saleIds: [],
       status: "new",
       remarks: combinedRemarks,
+      charges: filledCharges(charges),
     });
     setSaving(false);
     if (!result.ok) {
@@ -222,16 +228,6 @@ export function OrderForm({
             </Field>
           </div>
         )}
-        <Segmented
-          label="Order came"
-          value={source}
-          onChange={setSource}
-          options={[
-            { value: "phone", label: "By phone" },
-            { value: "staff", label: "Via staff" },
-            { value: "sub_dealer", label: "Sub-dealer" },
-          ]}
-        />
         <Field label="Load from" htmlFor={`${id}-godown`} hint="Only this godown's in-charges see the order">
           <Select id={`${id}-godown`} label="Load from" placeholder="Choose a godown" value={godownId} onChange={setGodownId} options={godowns.map((g) => ({ value: g.id, label: g.name }))} />
         </Field>
@@ -248,6 +244,7 @@ export function OrderForm({
       <section className="surface p-5">
         <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">Items</h2>
         <ItemLines lines={lines} onChange={setLines} products={allowedProducts} withRate={false} />
+        <OtherCharges value={charges} onChange={setCharges} title="Additional charges" hint="Optional. Name each one, like Hamali, Loading or Transport." />
       </section>
 
       <section className="surface p-5">

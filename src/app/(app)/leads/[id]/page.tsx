@@ -9,6 +9,7 @@ import { ConvertLeadForm } from "./convert-form";
 import { getCurrentUser, getLead, getPartyTypes, getProfiles } from "@/lib/data";
 import { formatDate } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
+import { categoryLabel } from "@/lib/product-options";
 
 export const metadata: Metadata = { title: "Lead" };
 
@@ -52,6 +53,7 @@ async function LeadDetail({ params }: { params: PageProps<"/leads/[id]">["params
               { label: "Place", value: lead.place },
               { label: "Mobile", value: lead.mobile },
               { label: "Looks like", value: lead.kind ? partyKindLabel(lead.kind) : undefined },
+              { label: "Interested in", value: lead.interests?.length ? lead.interests.map(categoryLabel).join(", ") : undefined },
               { label: "Notes", value: lead.notes },
               {
                 label: "Location",

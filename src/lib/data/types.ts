@@ -208,6 +208,14 @@ export type Purchase = {
   /** Optional: cement bags that came torn or clotted, per item (a note; the stock counts every bag). */
   damaged?: { productId: string; torn: number; clotted: number }[];
   total: number;
+  /**
+   * pending_approval: saved by staff, waiting for an admin; it adds no stock and doesn't count in the company's
+   * account until approved. Left out once approved (older purchases never had it).
+   */
+  status?: "pending_approval";
+  /** Who saved it, and the admin who approved it. */
+  createdBy?: string;
+  approvedBy?: string;
 };
 
 export type QuotationStatus = "draft" | "sent" | "accepted" | "expired";
@@ -516,7 +524,9 @@ export type Order = {
   orderNo: number;
   partyId: string;
   date: string;
-  source: "staff" | "phone" | "sub_dealer";
+  /** customer: placed by the customer in the portal (takenBy is then their party id). */
+  source: "staff" | "phone" | "sub_dealer" | "customer";
+  /** Who placed it: the signed-in staff member's id, or the customer's party id for a portal order. */
   takenBy: string;
   deliverBy?: string;
   destination?: string;
@@ -525,6 +535,8 @@ export type Order = {
   lines: { productId: string; qty: number }[];
   /** Bills raised against this order, in the order they were dispatched. */
   saleIds: string[];
+  /** Extra charges named on the order (Hamali, Loading…), carried to the bill when it is made. */
+  charges?: BillCharge[];
   status: OrderStatus;
   remarks?: string;
 };
@@ -546,6 +558,8 @@ export type Lead = {
   /** Where they stood when they punched it, a required step before the lead can be saved. */
   lat: number;
   lng: number;
+  /** The product categories they are interested in (cement, steel, any category added later). */
+  interests?: string[];
   status: "open" | "converted";
   /** Set once the owner converts it to a real party. */
   convertedPartyId?: string;

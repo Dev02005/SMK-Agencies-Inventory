@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { canUserOpen } from "@/lib/access";
-import { addLead, convertLead, getCurrentUser, removeLead, type AddLeadInput } from "@/lib/data";
+import { addLead, convertLead, getCurrentUser, getProducts, removeLead, type AddLeadInput } from "@/lib/data";
 import type { Party } from "@/lib/data/types";
 
 async function requireLeadsAccess(): Promise<string | undefined> {
@@ -39,8 +39,12 @@ export async function createLeadAction(input: AddLeadInput): Promise<{ ok: true 
   if (!isLat(input.lat) || !isLng(input.lng)) return { ok: false, problem: "Punch your location before saving." };
   const photo = checkPhoto(input.photo);
   if (photo === "bad") return { ok: false, problem: "Choose a smaller photo (JPG)." };
+  // Only categories products are saved under count.
+  const categories = new Set((await getProducts()).map((p) => p.category).filter(Boolean));
+  const interests = [...new Set((Array.isArray(input.interests) ? input.interests : []).filter((c): c is string => typeof c === "string" && categories.has(c)))];
   await addLead({
     name,
+    interests: interests.length > 0 ? interests : undefined,
     place: text(input.place, 60) || undefined,
     mobile: mobile || undefined,
     kind: text(input.kind, 30) || undefined,

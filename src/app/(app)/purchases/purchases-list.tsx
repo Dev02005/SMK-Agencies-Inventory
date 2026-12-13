@@ -1,8 +1,13 @@
 "use client";
 
 import { ChevronDown, Warehouse } from "lucide-react";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { useToast } from "@/components/ui/toast";
+import { useViewAs } from "@/lib/roles";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilterControl } from "@/components/ui/date-filter";
@@ -16,7 +21,7 @@ import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { describeDamaged } from "@/lib/damaged-bags";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { describeQuantities, lineQty, sumQuantities } from "@/lib/quantities";
-import { deletePurchaseAction } from "./actions";
+import { approvePurchaseAction, deletePurchaseAction } from "./actions";
 
 type GodownSort = "none" | "asc" | "desc";
 type SortChoice = "newest" | "oldest" | "amount" | "godown-asc" | "godown-desc";
@@ -52,8 +57,23 @@ export function PurchasesList({
   const firmName = (id?: string) => (firms.find((f) => f.id === id) ?? firms.find((f) => f.primary))?.name ?? "–";
   const godownOf = (p: PurchaseWithCompany) => (p.godownId ? (godownNames[p.godownId] ?? "Godown not set") : "Godown not set");
   const q = query.trim().toLowerCase();
+  const [role] = useViewAs();
+  const isPending = (p: PurchaseWithCompany) => p.status === "pending_approval";
   const inPeriod = purchases.filter((p) => inDateFilter(p.receivedDate, dates));
-  const periodQty = sumQuantities(inPeriod.flatMap((p) => p.lines), products);
+  // Only approved purchases count in the figures; the waiting ones are counted on their own.
+  const approved = inPeriod.filter((p) => !isPending(p));
+  const waiting = purchases.filter(isPending).length;
+  const periodQty = sumQuantities(approved.flatMap((p) => p.lines), products);
+  // Waiting: a tag, an admin's Approve, and Edit / Delete for the owner and office (as on every row).
+  const rowActions = (p: PurchaseWithCompany) => (
+    <span className="inline-flex items-center justify-end gap-2">
+      {isPending(p) && <Chip tone="warning">Waiting approval</Chip>}
+      {isPending(p) && role === "owner" && <ApprovePurchaseButton id={p.id} what={`Purchase #${p.purchaseNo}`} />}
+      {(role === "owner" || role === "office") && (
+        <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />
+      )}
+    </span>
+  );
   const filtered = inPeriod.filter(
     (p) =>
       (!damagedOnly || Boolean(p.damaged?.length)) &&
@@ -91,14 +111,16 @@ export function PurchasesList({
     const qty = sumQuantities(purchases.filter((p) => godownOf(p) === name && p.receivedDate.slice(0, 10) === inDay).flatMap((p) => p.lines), products);
     return Math.round((qty.cementMT + qty.steelMT) * 100) / 100;
   };
-  const toggle = (name: string) => setOpened((all) => (all.includes(name) ? all.filter((n) => n !== name) : [...all, name]));
+  // One godown open at a time: opening one closes the one that was open.
+  const toggle = (name: string) => setOpened((all) => (all.includes(name) ? [] : [name]));
 
   return (
     <div className="space-y-4">
       <StatRow>
-        <StatCard label="Purchased" value={formatINR(inPeriod.reduce((s, p) => s + p.total, 0))} hint={`${inPeriod.length} lorries`} />
+        <StatCard label="Purchased" value={formatINR(approved.reduce((s, p) => s + p.total, 0))} hint={`${approved.length} ${approved.length === 1 ? "lorry" : "lorries"}`} />
         <StatCard label="Cement" value={`${formatNumber(periodQty.bags)} bags`} hint={`${formatNumber(periodQty.cementMT)} MT`} />
         <StatCard label="Steel" value={`${formatNumber(periodQty.steelMT)} MT`} hint={`${formatNumber(periodQty.kg)} kg`} />
+        <StatCard label="Waiting approval" value={waiting} tone={waiting > 0 ? "warning" : undefined} hint={waiting === 1 ? "purchase, any date" : "purchases, any date"} />
       </StatRow>
       <DataTools
         title="Purchases"
@@ -183,7 +205,7 @@ export function PurchasesList({
                   title: p.companyName,
                   subtitle: `Receipt #${p.purchaseNo} · ${formatShortDate(p.invoiceDate)} · ${describeQuantities(p.lines, products)}`,
                   value: formatINR(p.total),
-                  meta: <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />,
+                  meta: rowActions(p),
                 })}
                 columns={[
                   {
@@ -227,9 +249,9 @@ export function PurchasesList({
                   {
                     key: "actions",
                     header: "",
-                    srHeader: "Edit or delete",
-                    className: "w-[88px] text-right",
-                    cell: (p) => <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />,
+                    srHeader: "Approve, edit or delete",
+                    className: "w-[150px] whitespace-nowrap text-right",
+                    cell: rowActions,
                   },
                 ]}
               />
@@ -238,5 +260,33 @@ export function PurchasesList({
         );
       })}
     </div>
+  );
+}
+
+/** An admin's Approve on a waiting purchase: its stock comes in and it counts in the company's account. */
+function ApprovePurchaseButton({ id, what }: { id: string; what: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      size="sm"
+      disabled={pending}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        start(async () => {
+          const result = await approvePurchaseAction(id);
+          if (!result.ok) {
+            toast(result.error, "error");
+            return;
+          }
+          toast(`${what} approved; its stock is in`);
+          router.refresh();
+        });
+      }}
+    >
+      {pending ? "Approving…" : "Approve"}
+    </Button>
   );
 }

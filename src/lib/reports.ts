@@ -61,7 +61,7 @@ export const reports: ReportDef[] = [
     title: "Daybook",
     description: "Every sale, receipt, payment, purchase and expense, in order",
     group: "Money",
-    periods: ["today", "7d", "month"],
+    periods: ["today", "yesterday", "7d", "month"],
     async run(dates) {
       const inRange = (date: string) => inDateFilter(date, dates);
       const [sales, receipts, payments, expenses, purchases] = await Promise.all([getSales(), getReceipts(), getPayments(), getExpenses(), getPurchases()]);
@@ -93,7 +93,7 @@ export const reports: ReportDef[] = [
     title: "Sales summary",
     description: "Sales by party, product, staff member or day, with bags and MT",
     group: "Sales",
-    periods: ["month", "7d", "today", "all"],
+    periods: ["month", "7d", "today", "yesterday"],
     groupings: [
       { key: "party", label: "By party" },
       { key: "product", label: "By product" },
@@ -163,7 +163,7 @@ export const reports: ReportDef[] = [
     title: "Discounts",
     description: "Bills with a discount, and the reason given",
     group: "Sales",
-    periods: ["month", "7d", "all"],
+    periods: ["month", "7d"],
     async run(dates) {
       const inRange = (date: string) => inDateFilter(date, dates);
       const [sales, profiles] = await Promise.all([getSales(), getProfiles()]);
@@ -231,7 +231,7 @@ export const reports: ReportDef[] = [
     title: "Collections",
     description: "Money received, by staff member or by payment mode",
     group: "Money",
-    periods: ["month", "7d", "today", "all"],
+    periods: ["month", "7d", "today", "yesterday"],
     groupings: [
       { key: "staff", label: "By staff" },
       { key: "mode", label: "By mode" },
@@ -263,7 +263,7 @@ export const reports: ReportDef[] = [
     title: "Expenses",
     description: "Spending by head, or by the vehicle, staff member or godown it was for",
     group: "Money",
-    periods: ["month", "7d", "all"],
+    periods: ["month", "7d"],
     groupings: [
       { key: "head", label: "By head" },
       { key: "tag", label: "By vehicle / staff / godown" },
@@ -293,7 +293,7 @@ export const reports: ReportDef[] = [
     title: "Stock summary",
     description: "Opening, in, out and closing stock for each godown and product",
     group: "Stock",
-    periods: ["month", "7d", "today"],
+    periods: ["month", "7d", "today", "yesterday"],
     async run(dates) {
       const [movements, godowns, products] = await Promise.all([getAllStockMovements(), getGodowns(), getProducts()]);
       const rows = godowns.flatMap((g) =>
@@ -335,7 +335,7 @@ export const reports: ReportDef[] = [
     title: "Vehicle costs",
     description: "Fuel, repairs and freight earned for each vehicle",
     group: "Vehicles",
-    periods: ["month", "7d", "all"],
+    periods: ["month", "7d"],
     async run(dates) {
       const inRange = (date: string) => inDateFilter(date, dates);
       const [vehicles, trips] = await Promise.all([getVehicles(), getTrips()]);
@@ -370,7 +370,7 @@ export const reports: ReportDef[] = [
     title: "Activity log",
     description: "Who entered what and when, across bills, receipts, expenses and orders",
     group: "Activity",
-    periods: ["today", "7d", "month"],
+    periods: ["today", "yesterday", "7d", "month"],
     async run(dates) {
       const inRange = (date: string) => inDateFilter(date, dates);
       const [sales, receipts, expenses, orders, profiles] = await Promise.all([getSales(), getReceipts(), getExpenses(), getOrders(), getProfiles()]);

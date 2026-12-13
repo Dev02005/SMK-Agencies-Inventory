@@ -113,7 +113,11 @@ export function PurchaseForm({
       router.refresh();
       return;
     }
-    toast(`Purchase Receipt #${result.purchase.purchaseNo} saved successfully`);
+    toast(
+      result.purchase.status === "pending_approval"
+        ? `Purchase Receipt #${result.purchase.purchaseNo} sent to the admin for approval; the stock comes in once approved`
+        : `Purchase Receipt #${result.purchase.purchaseNo} saved`,
+    );
     setInvoiceNo("");
     setLorryNo("");
     setDriverMobile("");

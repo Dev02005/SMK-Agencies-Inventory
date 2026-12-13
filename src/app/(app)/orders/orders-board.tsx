@@ -8,12 +8,15 @@ import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
+import { RowActions } from "@/components/ui/row-actions";
+import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Order, OrderStatus, Product } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
 import { describeQuantities } from "@/lib/quantities";
+import { deleteOrderAction } from "./actions";
 
 type Row = Omit<Order, "lines"> & { partyName: string; takenByName: string; lines: { productId: string; qty: number; dispatched: number }[] };
 type View = "pending" | OrderStatus | "all";
@@ -23,6 +26,15 @@ const sortLabels: Record<Sort, string> = { newest: "Newest first", oldest: "Olde
 const isPending = (o: Row) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched";
 
 export function OrdersBoard({ orders, products, today }: { orders: Row[]; products: Product[]; today: string }) {
+  const [role] = useViewAs();
+  // Edit for everyone who takes orders; Delete for an admin (the owner role).
+  const actions = (o: Row) => (
+    <RowActions
+      what={`Order #${o.orderNo}`}
+      editHref={o.status === "dispatched" || o.status === "cancelled" ? undefined : `/orders/${o.id}/edit`}
+      onDelete={role === "owner" ? () => deleteOrderAction(o.id) : undefined}
+    />
+  );
   const [view, setView] = useState<View>("pending");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("oldest");
@@ -89,7 +101,12 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
         mobile={(o) => ({
           title: o.partyName,
           subtitle: `#${o.orderNo} · ${formatShortDate(o.date)} · ${describeQuantities(o.lines, products)}${o.deliverBy ? ` · by ${formatShortDate(o.deliverBy)}` : ""}`,
-          meta: <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>,
+          meta: (
+            <span className="flex items-center gap-2">
+              <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>
+              {actions(o)}
+            </span>
+          ),
         })}
         columns={[
           { key: "no", header: "Order", cell: (o) => `#${o.orderNo}` },
@@ -103,8 +120,9 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
               o.deliverBy ? <span className={isPending(o) && o.deliverBy < today ? "text-danger" : "text-ink-secondary"}>{formatShortDate(o.deliverBy)}</span> : "–",
             className: "whitespace-nowrap",
           },
-          { key: "taken", header: "Taken by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
+          { key: "taken", header: "Placed by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
           { key: "status", header: "", cell: (o) => <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip> },
+          { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: (o) => actions(o) },
         ]}
       />
     </div>

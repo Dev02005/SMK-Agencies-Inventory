@@ -119,11 +119,24 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
     text(fit(ctx, firm.name.slice(0, 4).toUpperCase(), 46), X + 28, y + 34, { size: 17, weight: 700, color: "#ffffff", align: "center" });
     textX = X + 72;
   }
-  const textMax = 420 - (textX - X);
-  ctx.font = font(22, 700);
-  text(fit(ctx, firm.name.toUpperCase(), textMax), textX, y + 24, { size: 22, weight: 700 });
-  ctx.font = font(12);
-  text(fit(ctx, `Wholesale dealers in cement & iron${firm.address ? ` · ${firm.address}` : ""}`, textMax), textX, y + 44, { size: 12, color: GREY });
+  // The name and address get all the room up to the GSTIN / cell / proprietor block on the right: the name shrinks
+  // (down to 15px) rather than being cut, and the address wraps onto a second line.
+  ctx.font = font(12, 600);
+  const rightWidth = Math.max(
+    firm.gstin ? ctx.measureText(`GSTIN ${firm.gstin}`).width : 0,
+    firm.phone ? ctx.measureText(`Cell ${firm.phone}`).width : 0,
+    owner ? ctx.measureText(`${owner}, Proprietor`).width : 0,
+  );
+  const textMax = W - X - rightWidth - 20 - textX;
+  let nameSize = 22;
+  ctx.font = font(nameSize, 700);
+  while (nameSize > 15 && ctx.measureText(firm.name.toUpperCase()).width > textMax) ctx.font = font(--nameSize, 700);
+  text(fit(ctx, firm.name.toUpperCase(), textMax), textX, y + 24, { size: nameSize, weight: 700 });
+  ctx.font = font(11.5);
+  const aboutLines = wrap(ctx, `Wholesale dealers in cement & iron${firm.address ? ` · ${firm.address}` : ""}`, textMax);
+  // At most two lines; anything past that goes on the second line, cut only if it still doesn't fit.
+  const about = aboutLines.length > 2 ? [aboutLines[0], fit(ctx, aboutLines.slice(1).join(" "), textMax)] : aboutLines;
+  about.forEach((line, i) => text(line, textX, y + 42 + i * 14, { size: 11.5, color: GREY }));
   const right = W - X;
   if (firm.gstin) text(`GSTIN ${firm.gstin}`, right, y + 14, { size: 12, align: "right" });
   if (firm.phone) text(`Cell ${firm.phone}`, right, y + 32, { size: 12, align: "right" });
@@ -141,9 +154,11 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
 
   // Details box
   const labelW = 140;
+  // As on the firm's own quotations: the client's GSTIN on a line of its own under the name.
   const rows: [string, string, string?][] = [
     ["Quote no.", q.quoteNo, formatDate(q.date)],
-    ["Client's name", [q.clientName, q.clientGstin].filter(Boolean).join("  ·  GSTIN ")],
+    ["Client's name", q.clientName],
+    ["GSTIN", q.clientGstin ?? ""],
     ["Site address", q.site ?? ""],
     ["Contact no.", q.contact ?? ""],
     ["E-mail", q.email ?? ""],
@@ -154,8 +169,8 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
   shown.forEach(([label, value, extra], i) => {
     const ry = top + i * rowH;
     text(label, X + 12, ry + 21, { size: 13, color: GREY });
-    ctx.font = font(13, label === "Client's name" || label === "Quote no." ? 600 : 400);
-    text(fit(ctx, value, INNER - labelW - (extra ? 150 : 24)), X + labelW + 12, ry + 21, { size: 13, weight: label === "Client's name" || label === "Quote no." ? 600 : 400 });
+    ctx.font = font(13, label === "Client's name" || label === "GSTIN" || label === "Quote no." ? 600 : 400);
+    text(fit(ctx, value, INNER - labelW - (extra ? 150 : 24)), X + labelW + 12, ry + 21, { size: 13, weight: label === "Client's name" || label === "GSTIN" || label === "Quote no." ? 600 : 400 });
     if (extra) text(extra, right - 12, ry + 21, { size: 13, align: "right" });
     if (i > 0) rule(X, ry, right, ry);
   });
@@ -249,12 +264,13 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
     y += 16;
   }
 
-  // Sign-off
-  room(110);
+  // Sign-off, then the firm's line, as on its own quotations
+  room(150);
   text("Thanking you.", X, y);
   text("Yours truly", X, y + 20);
   text(`For ${firm.name.toUpperCase()}`, X, y + 64, { weight: 600 });
   if (firm.phone) text(`Contact number: ${firm.phone}`, X, y + 84);
+  text("ASSURING THE BEST OF OUR SERVICES", W / 2, y + 128, { size: 13, weight: 700, italic: true, color: "#c41230", align: "center" });
 
   // Footer and page numbers on every page
   const jpegs = [];
@@ -265,7 +281,7 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
     c.font = font(11);
     c.fillStyle = GREY;
     c.textAlign = "center";
-    c.fillText("Assuring the best of our services · Wholesale dealers in cement & iron merchants", W / 2, H - FOOT / 2 + 4);
+    c.fillText("Wholesale dealers in: CEMENT & IRON MERCHANTS", W / 2, H - FOOT / 2 + 4);
     if (pages.length > 1) {
       c.textAlign = "right";
       c.fillText(`Page ${i + 1} of ${pages.length}`, W - X, H - FOOT / 2 + 4);

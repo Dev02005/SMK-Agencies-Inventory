@@ -28,7 +28,7 @@ export default function PurchasesPage() {
 }
 
 async function PurchasesTable() {
-  const [all, products, godowns, firms] = await Promise.all([getPurchases(), getProducts(), getGodowns(), getFirms()]);
+  const [all, products, godowns, firms] = await Promise.all([getPurchases({ pending: true }), getProducts(), getGodowns(), getFirms()]);
   // Lorries sold straight off the truck are under Lorry purchases.
   const purchases = all.filter((p) => !p.onLorry);
   const godownNames = Object.fromEntries(godowns.map((g) => [g.id, g.name]));

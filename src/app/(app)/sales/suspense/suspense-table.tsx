@@ -67,7 +67,8 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
             {l.sample && <Chip tone="accent">Sample</Chip>}
           </span>
         ),
-        subtitle: [formatShortDate(l.date), l.godownName, itemsText(l)].join(" · "),
+        // The godown is the group's heading, so it isn't repeated on each load.
+        subtitle: [formatShortDate(l.date), itemsText(l)].join(" · "),
         meta: (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <StatusChip load={l} />
@@ -100,7 +101,6 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
             </>
           ),
         },
-        { key: "godown", header: "From", className: "text-ink-secondary", cell: (l) => l.godownName },
         {
           key: "items",
           header: "Items",

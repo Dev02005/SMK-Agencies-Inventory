@@ -1,11 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addOrder, getCurrentUser, updateOrder, updateOrderStatus, type Order, type OrderStatus } from "@/lib/data";
+import { cleanCharges } from "@/lib/sales";
+import { addOrder, deleteOrder, getCurrentUser, updateOrder, updateOrderStatus, type Order, type OrderStatus } from "@/lib/data";
 
+/**
+ * New order: placed by the person signed in, whose name the order shows. The owner's own orders are approved at
+ * once; anyone else's wait for the owner's approval.
+ */
 export async function createOrderAction(input: Omit<Order, "id" | "orderNo">) {
+  const me = await getCurrentUser();
+  if (me.role === "driver") return { ok: false as const, error: "You can't place orders." };
   try {
-    const order = await addOrder(input);
+    const order = await addOrder({ ...input, charges: cleanCharges(input.charges), source: "staff", takenBy: me.id, status: me.role === "owner" ? "confirmed" : "new", saleIds: [] });
     revalidatePath("/orders");
     revalidatePath("/");
     return { ok: true as const, order };
@@ -15,6 +22,11 @@ export async function createOrderAction(input: Omit<Order, "id" | "orderNo">) {
 }
 
 export async function updateOrderStatusAction(orderId: string, status: OrderStatus) {
+  const me = await getCurrentUser();
+  // Approving is the owner's (admins'); cancelling the owner's or the office's.
+  if (status === "confirmed" && me.role !== "owner") return { ok: false as const, error: "Only an admin can approve orders." };
+  if (status === "cancelled" && me.role !== "owner" && me.role !== "office") return { ok: false as const, error: "Only an admin or the office can cancel orders." };
+  if (status !== "confirmed" && status !== "cancelled" && me.role !== "owner") return { ok: false as const, error: "Only an admin can change this." };
   try {
     const order = await updateOrderStatus(orderId, status);
     revalidatePath("/orders");
@@ -26,12 +38,22 @@ export async function updateOrderStatusAction(orderId: string, status: OrderStat
   }
 }
 
+/** Deletes an order (owner only); its bills stay. */
+export async function deleteOrderAction(id: string) {
+  const result = await deleteOrder(id);
+  if (result.ok) {
+    revalidatePath("/orders", "layout");
+    revalidatePath("/");
+  }
+  return result;
+}
+
 /** Changes an order's party, godown, items, delivery date, destination and remarks (not the driver: drivers don't take orders). */
 export async function updateOrderAction(id: string, input: Omit<Order, "id" | "orderNo" | "status">) {
   if ((await getCurrentUser()).role === "driver") return { ok: false as const, error: "You can't change orders." };
   if (!input.partyId || !input.lines?.length) return { ok: false as const, error: "Choose the party and enter a quantity." };
   try {
-    const order = await updateOrder(id, input);
+    const order = await updateOrder(id, { ...input, charges: cleanCharges(input.charges) });
     revalidatePath("/orders", "layout");
     revalidatePath("/");
     return { ok: true as const, order };

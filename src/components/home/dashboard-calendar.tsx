@@ -9,7 +9,7 @@ import { useToast } from "@/components/ui/toast";
 import { MONTH_NAMES, WEEKDAYS_SHORT, daysInMonth, isoOf, monthGrid, moveCalendarFocus, partsOf, shiftCalendarMonths } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import type { Activity, OrderStatus, QuickNote } from "@/lib/data";
-import { salesPresets } from "@/lib/date-filter";
+import { dashboardPresets } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
 import { NOTES_CHANGE_EVENT, notifyNotesChanged } from "@/lib/notes-events";
@@ -90,7 +90,7 @@ function LiveDashboardCalendar({
   const autoId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
-  const { filter, go } = useDateFilterControl(salesPresets, true);
+  const { filter, go } = useDateFilterControl(dashboardPresets, true);
 
   const anchor = filter.to || filter.from || today;
   const [prevAnchor, setPrevAnchor] = useState(anchor);

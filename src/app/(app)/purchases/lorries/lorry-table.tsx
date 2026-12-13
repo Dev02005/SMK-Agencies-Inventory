@@ -94,7 +94,7 @@ export function LorryTable({ lorries, products, firms, empty }: { lorries: Lorry
           cell: (l) => (l.invoiceValue ? <span className="font-medium tabular-nums">{formatINR(l.invoiceValue)}</span> : <span className="text-[13px] font-medium text-danger">Not added</span>),
         },
         { key: "status", header: "", srHeader: "Status", cell: (l) => <LorryStateChip lorry={l} /> },
-        { key: "actions", header: "", srHeader: "Edit, sale or delete", className: "w-[88px] text-right", cell: actions },
+        { key: "actions", header: "", srHeader: "Edit, sale or delete", className: "w-[148px] whitespace-nowrap text-right", cell: actions },
       ]}
       footer={
         lorries.length > 1 ? (

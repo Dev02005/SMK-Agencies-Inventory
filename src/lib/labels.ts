@@ -52,14 +52,14 @@ export const expenseHeadLabel = (head: string, labels: Record<string, string> = 
   labels[head] ?? expenseHeadLabels[head] ?? head;
 
 export const orderStatus: Record<OrderStatus, { label: string; tone: ChipTone }> = {
-  new: { label: "New", tone: "accent" },
-  confirmed: { label: "Confirmed", tone: "warning" },
+  new: { label: "Waiting approval", tone: "warning" },
+  confirmed: { label: "Approved", tone: "accent" },
   partly_dispatched: { label: "Part sent", tone: "warning" },
   dispatched: { label: "Dispatched", tone: "good" },
   cancelled: { label: "Cancelled", tone: "danger" },
 };
 
-export const orderSourceLabels = { staff: "By staff", phone: "By phone", sub_dealer: "Sub-dealer app" } as const;
+export const orderSourceLabels = { staff: "By staff", phone: "By phone", sub_dealer: "Sub-dealer app", customer: "Customer, online" } as const;
 
 export const quotationStatus: Record<QuotationStatus, { label: string; tone: ChipTone }> = {
   draft: { label: "Draft", tone: "neutral" },

@@ -8,7 +8,7 @@ import { useDateFilter } from "@/components/ui/date-filter";
 import { FilterChips } from "@/components/ui/filters";
 import { cn } from "@/lib/cn";
 import type { Activity, ActivityKind } from "@/lib/data";
-import { inDateFilter, salesPresets } from "@/lib/date-filter";
+import { inDateFilter, dashboardPresets } from "@/lib/date-filter";
 import { formatDate, formatINR } from "@/lib/format";
 
 const kindInfo: Record<ActivityKind, { label: string; tone: ChipTone }> = {
@@ -48,7 +48,7 @@ export function DashboardActivity({ activity, className }: { activity: Activity[
 }
 
 function LiveDashboardActivity({ activity, className }: { activity: Activity[]; className?: string }) {
-  const filter = useDateFilter(salesPresets);
+  const filter = useDateFilter(dashboardPresets);
   const items = useMemo(() => activity.filter((a) => inDateFilter(a.date, filter)), [activity, filter]);
   const [show, setShow] = useState<Show>("all");
   const [limit, setLimit] = useState(PAGE);

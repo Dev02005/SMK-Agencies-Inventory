@@ -550,3 +550,26 @@ textarea:focus-visible {
     transform: rotateY(-32deg);
   }
 }
+
+/* Godown sales' Emergency button: a bright red glow that pulses while any bill waits for approval. Reduced motion
+   keeps the glow steady. */
+@keyframes emergency-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(229 25 45 / 0.55), 0 0 10px 2px rgb(255 40 60 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(229 25 45 / 0), 0 0 22px 6px rgb(255 40 60 / 0.75);
+  }
+}
+.emergency-glow {
+  background-color: #e5192d;
+  border-color: #e5192d;
+  animation: emergency-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .emergency-glow {
+    animation: none;
+    box-shadow: 0 0 14px 3px rgb(255 40 60 / 0.6);
+  }
+}

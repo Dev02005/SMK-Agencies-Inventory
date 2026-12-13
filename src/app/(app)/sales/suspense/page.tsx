@@ -5,9 +5,13 @@ import { ButtonLink } from "@/components/ui/button";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
-import { getVehicleLoads, type VehicleLoadView } from "@/lib/data";
+import { GodownGroup } from "@/components/ui/godown-group";
+import { getProducts, getVehicleLoads, type VehicleLoadView } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
-import { formatDate } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
+import { variantOf } from "@/lib/product-options";
+import { lineQty } from "@/lib/quantities";
+import { toMT } from "@/lib/sales";
 import { pageDateFilter } from "@/lib/page-dates";
 import { itemsText, stateOf, SuspenseTable, type State } from "./suspense-table";
 
@@ -29,7 +33,7 @@ export default function SuspenseLoadsPage({ searchParams }: PageProps<"/sales/su
 }
 
 async function Loads({ searchParams }: { searchParams: PageProps<"/sales/suspense">["searchParams"] }) {
-  const [all, dates, params] = await Promise.all([getVehicleLoads({ samples: true }), pageDateFilter(searchParams), searchParams]);
+  const [all, dates, params, products] = await Promise.all([getVehicleLoads({ samples: true }), pageDateFilter(searchParams), searchParams, getProducts()]);
 
   if (all.length === 0) {
     return (
@@ -94,7 +98,40 @@ async function Loads({ searchParams }: { searchParams: PageProps<"/sales/suspens
           l.note ?? "",
         ])}
       />
-      <SuspenseTable loads={loads} />
+      {loads.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No suspense loads for these filters.</div>}
+      {/* One table per godown, A to Z, as on Godown sales; a godown with loads still without a buyer starts open. */}
+      {[...new Set(loads.map((l) => l.godownName))]
+        .sort((a, b) => a.localeCompare(b))
+        .map((name) => {
+          const rows = loads.filter((l) => l.godownName === name);
+          const out = rows.filter((l) => stateOf(l) !== "cancelled");
+          const qty = new Map<string, number>();
+          for (const i of out.flatMap((l) => l.items)) qty.set(i.productId, (qty.get(i.productId) ?? 0) + i.qty);
+          const product = (id: string) => products.find((p) => p.id === id);
+          const mt = [...qty].reduce((sum, [id, n]) => sum + toMT(n, product(id)?.unit ?? "bag"), 0);
+          const top = [...qty]
+            .sort(([a, x], [b, y]) => toMT(y, product(b)?.unit ?? "bag") - toMT(x, product(a)?.unit ?? "bag") || y - x)
+            .slice(0, 3)
+            .map(([id, n]) => {
+              const p = product(id);
+              return { label: p ? variantOf(p) : (out.flatMap((l) => l.items).find((i) => i.productId === id)?.name ?? "Item"), qty: lineQty(n, p) };
+            });
+          const waitingHere = rows.filter((l) => stateOf(l) === "waiting").length;
+          return (
+            <GodownGroup
+              key={name}
+              name={name}
+              top={top}
+              line={`${rows.length} ${rows.length === 1 ? "load" : "loads"}`}
+              warning={waitingHere > 0 ? `${waitingHere} without a buyer` : undefined}
+              value={`${formatNumber(Math.round(mt * 100) / 100)} MT`}
+              valueLabel="loaded"
+              defaultOpen={waitingHere > 0}
+            >
+              <SuspenseTable loads={rows} />
+            </GodownGroup>
+          );
+        })}
     </div>
   );
 }

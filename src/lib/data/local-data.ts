@@ -761,6 +761,14 @@ export const localOrders = () => orders;
 function writeOrders() {
   writeRecord("orders.json", { about: "Orders recorded in the app.", orders });
 }
+/** Takes an order off the list (the owner's Delete); its bills stay. */
+export function removeLocalOrder(id: string): boolean {
+  const before = orders.length;
+  orders = orders.filter((o) => o.id !== id);
+  if (orders.length === before) return false;
+  writeOrders();
+  return true;
+}
 export function saveLocalOrder(order: Order): Order {
   const at = orders.findIndex((o) => o.id === order.id);
   if (at >= 0) orders[at] = order;

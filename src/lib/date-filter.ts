@@ -3,19 +3,32 @@ import { addDaysISO, formatDate, formatMonth } from "@/lib/format";
 /**
  * The date filter every list shares. It lives in the page address so server pages and browser lists read the same
  * thing, and a filtered list can be shared or reopened:
- *   ?dates=today | 7d | month | all   a quick choice, counted from today
+ *   ?dates=today | yesterday | 7d | month | all   a quick choice, counted from today
  *   ?on=2026-10-30                    one day
  *   ?from=2026-10-01&to=2026-10-15    day A to day B (either end may be left open)
- * With none of these, the page's first quick choice applies ("all" unless the page says otherwise).
+ * With none of these, the page's first quick choice applies. Lists offer no "All dates" (the owner's choice); an old
+ * link that asks for it (?dates=all) still works.
  */
-export type DatePreset = "all" | "today" | "7d" | "month";
+export type DatePreset = "all" | "today" | "yesterday" | "7d" | "month";
 
-/** For the sales lists: same quick choices as everywhere else, starting on All dates unless another is picked. */
-export const salesPresets: DatePreset[] = ["all", "today", "7d", "month"];
+/** Godown and lorry sales: today's bills unless another day is picked. */
+export const salesPresets: DatePreset[] = ["today", "yesterday", "7d", "month"];
 
-export const presetLabels: Record<DatePreset, string> = { all: "All dates", today: "Today", "7d": "Last 7 days", month: "This month" };
+/** The dashboard calendar and its activity keep All dates. */
+export const dashboardPresets: DatePreset[] = ["all", "today", "7d", "month"];
 
-export const defaultPresets: DatePreset[] = ["all", "today", "7d", "month"];
+export const presetLabels: Record<DatePreset, string> = {
+  all: "All dates",
+  today: "Today",
+  yesterday: "Yesterday",
+  "7d": "Last 7 days",
+  month: "This month",
+};
+
+/** Every other list: this month unless another choice is picked. */
+export const defaultPresets: DatePreset[] = ["month", "today", "yesterday", "7d"];
+
+const knownPresets = Object.keys(presetLabels) as DatePreset[];
 
 export type DateFilter = {
   kind: DatePreset | "day" | "range";
@@ -43,6 +56,10 @@ function dateParam(params: Params, key: string) {
 
 function presetFilter(preset: DatePreset, today: string): DateFilter {
   if (preset === "today") return { kind: preset, from: today, to: today, label: `Today, ${formatDate(today)}` };
+  if (preset === "yesterday") {
+    const day = addDaysISO(today, -1);
+    return { kind: preset, from: day, to: day, label: `Yesterday, ${formatDate(day)}` };
+  }
   if (preset === "7d") {
     const from = addDaysISO(today, -6);
     return { kind: preset, from, to: today, label: `${formatDate(from)} – ${formatDate(today)}` };
@@ -69,7 +86,8 @@ export function resolveDateFilter(params: Params, today: string, presets: DatePr
     return { kind: "range", from, to, label: rangeLabel(from, to) };
   }
   const asked = read(params, "dates");
-  return presetFilter(presets.find((p) => p === asked) ?? presets[0] ?? "all", today);
+  // Any known quick choice in the address counts, even one this page doesn't offer (e.g. a link with ?dates=all).
+  return presetFilter(knownPresets.find((p) => p === asked) ?? presets[0] ?? "all", today);
 }
 
 /** Calendar day in India for a "YYYY-MM-DD" date or a full timestamp. */

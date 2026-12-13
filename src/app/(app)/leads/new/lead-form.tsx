@@ -33,7 +33,7 @@ async function shrinkPhoto(file: File): Promise<string> {
 
 type Fix = { lat: number; lng: number } | null;
 
-export function LeadForm({ kinds }: { kinds: PartyType[] }) {
+export function LeadForm({ kinds, categories = [] }: { kinds: PartyType[]; categories?: { value: string; label: string }[] }) {
   const id = useId();
   const toast = useToast();
   const router = useRouter();
@@ -43,6 +43,8 @@ export function LeadForm({ kinds }: { kinds: PartyType[] }) {
   const [mobile, setMobile] = useState("");
   const [kind, setKind] = useState(kinds[0]?.value ?? "");
   const [notes, setNotes] = useState("");
+  const [interests, setInterests] = useState<string[]>([]);
+  const toggleInterest = (v: string) => setInterests((all) => (all.includes(v) ? all.filter((x) => x !== v) : [...all, v]));
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [fix, setFix] = useState<Fix>(null);
@@ -89,7 +91,7 @@ export function LeadForm({ kinds }: { kinds: PartyType[] }) {
   async function save() {
     if (missing || saving || !fix) return;
     setSaving(true);
-    const result = await createLeadAction({ name, place, mobile, kind, notes, photo: photo ?? undefined, lat: fix.lat, lng: fix.lng });
+    const result = await createLeadAction({ name, place, mobile, kind, notes, interests, photo: photo ?? undefined, lat: fix.lat, lng: fix.lng });
     setSaving(false);
     if (!result.ok) {
       toast(result.problem, "error");
@@ -132,6 +134,31 @@ export function LeadForm({ kinds }: { kinds: PartyType[] }) {
           <Field label="Looks like" htmlFor={`${id}-kind`} hint="What kind of party this might become; the owner can change it when converting">
             <Select id={`${id}-kind`} label="Looks like" value={kind} onChange={setKind} options={kinds} />
           </Field>
+        )}
+        {categories.length > 0 && (
+          <div>
+            <p className="text-[14px] font-medium text-ink">Interested in</p>
+            <p className="text-[13px] text-ink-secondary">Tap every item they want; tap again to take it off.</p>
+            <div role="group" aria-label="Interested in" className="mt-2 flex flex-wrap gap-2">
+              {categories.map((c) => {
+                const on = interests.includes(c.value);
+                return (
+                  <button
+                    key={c.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleInterest(c.value)}
+                    className={cn(
+                      "h-10 cursor-pointer rounded-full border px-4 text-[14px] font-medium transition-colors",
+                      on ? "border-accent bg-accent text-white" : "border-divider bg-card text-ink hover:border-ink-tertiary",
+                    )}
+                  >
+                    {c.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         )}
         <Field label="Notes" htmlFor={`${id}-notes`}>
           <textarea id={`${id}-notes`} rows={3} className={cn(inputClass, "h-auto py-3")} placeholder="What they want, when to follow up…" value={notes} onChange={(e) => setNotes(e.target.value)} />

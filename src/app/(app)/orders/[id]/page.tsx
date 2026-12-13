@@ -7,10 +7,11 @@ import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
+import { RoleGuard } from "@/components/ui/sub-nav";
 import { ConfirmOrderButton, CancelOrderButton } from "./order-status-buttons";
 import { getGodowns, getOrder, getProducts } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
-import { orderSourceLabels, orderStatus } from "@/lib/labels";
+import { orderStatus } from "@/lib/labels";
 import { lineQty } from "@/lib/quantities";
 
 export const metadata: Metadata = { title: "Order" };
@@ -48,8 +49,11 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
         }
         actions={
           <>
+            {/* Orders from staff and customers wait here until an admin approves them. */}
             {order.status === "new" && (
-              <ConfirmOrderButton orderId={order.id} />
+              <RoleGuard roles={["owner"]} fallback={<></>}>
+                <ConfirmOrderButton orderId={order.id} />
+              </RoleGuard>
             )}
             {open && (
               <ButtonLink href={`/orders/${order.id}/edit`} variant="secondary" icon={Pencil}>
@@ -79,6 +83,17 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
               );
             })}
           </ul>
+          {order.charges && order.charges.length > 0 && (
+            <div className="mt-3 border-t border-hairline pt-3">
+              <p className="mb-1 text-[13px] text-ink-secondary">Additional charges</p>
+              {order.charges.map((c, i) => (
+                <p key={`${c.name}-${i}`} className="flex justify-between py-1 text-[15px] text-ink">
+                  <span>{c.name}</span>
+                  <span className="tabular-nums">{formatINR(c.amount)}</span>
+                </p>
+              ))}
+            </div>
+          )}
           {order.bills.length > 0 && (
             <div className="mt-3 border-t border-hairline pt-3">
               <p className="mb-1 text-[13px] text-ink-secondary">Bills against this order</p>
@@ -96,8 +111,7 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
         <SectionCard title="Details">
           <DetailList
             items={[
-              { label: "Taken by", value: order.takenByName },
-              { label: "How", value: orderSourceLabels[order.source] },
+              { label: "Placed by", value: order.takenByName },
               { label: "Load from", value: godowns.find((g) => g.id === order.godownId)?.name },
               { label: "Deliver by", value: order.deliverBy && formatDate(order.deliverBy) },
               { label: "Destination", value: order.destination },
@@ -105,7 +119,9 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
             ]}
           />
           {open && (
-            <CancelOrderButton orderId={order.id} />
+            <RoleGuard roles={["owner", "office"]} fallback={<></>}>
+              <CancelOrderButton orderId={order.id} />
+            </RoleGuard>
           )}
         </SectionCard>
       </div>

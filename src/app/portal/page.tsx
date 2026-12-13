@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, LogOut, MessageCircle, Phone } from "lucide-react";
+import { ChevronRight, FileText, LogOut, MessageCircle, Package, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -6,16 +6,27 @@ import { Suspense } from "react";
 import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
-import { getAppName, getCustomerAccount, getCustomerQuotations, getFirm } from "@/lib/data";
+import { getAppName, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getProducts } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
+import { lineQty } from "@/lib/quantities";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { customerSignOut } from "./actions";
+import { PlaceOrder } from "./place-order";
 import { SetPinDialog } from "./set-pin-dialog";
 import { StatementView } from "./statement-view";
 
 export const metadata: Metadata = { title: "Your account", robots: { index: false, follow: false } };
+
+/** How an order stands, in the customer's words. */
+const customerOrderState: Record<string, { label: string; tone: string }> = {
+  new: { label: "Waiting for us to confirm", tone: "bg-warning-soft text-warning" },
+  confirmed: { label: "Confirmed", tone: "bg-accent-soft text-accent" },
+  partly_dispatched: { label: "Part sent", tone: "bg-accent-soft text-accent" },
+  dispatched: { label: "Sent", tone: "bg-good-soft text-good" },
+  cancelled: { label: "Cancelled", tone: "bg-danger-soft text-danger" },
+};
 
 export default function PortalPage() {
   return (
@@ -27,7 +38,16 @@ export default function PortalPage() {
 
 async function Account() {
   const { partyId } = await requireCustomer();
-  const [account, firm, app, wa, quotations] = await Promise.all([getCustomerAccount(partyId), getFirm(), getAppName(), getWhatsAppConfig(), getCustomerQuotations(partyId)]);
+  const [account, firm, app, wa, quotations, orders, products] = await Promise.all([
+    getCustomerAccount(partyId),
+    getFirm(),
+    getAppName(),
+    getWhatsAppConfig(),
+    getCustomerQuotations(partyId),
+    getCustomerOrders(partyId),
+    getProducts(),
+  ]);
+  const orderable = products.filter((p) => p.active);
 
   if (!account) {
     return (
@@ -159,6 +179,45 @@ async function Account() {
                 </a>
               </div>
             )}
+          </section>
+        )}
+
+        {orderable.length > 0 && <PlaceOrder products={orderable} />}
+
+        {orders.length > 0 && (
+          <section aria-labelledby="orders-title" className="surface p-5 md:p-6" data-export-skip>
+            <h2 id="orders-title" className="text-[17px] font-semibold tracking-[-0.3px] text-ink">
+              Your orders
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-secondary">Each order and how far it has got.</p>
+            <ul className="mt-3 divide-y divide-hairline">
+              {orders.slice(0, 20).map((o) => {
+                const state = customerOrderState[o.status];
+                return (
+                  <li key={o.id} className="flex items-start gap-3 py-3">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
+                      <Package size={17} strokeWidth={2} aria-hidden />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ink">Order #{o.orderNo}</span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-medium ${state.tone}`}>{state.label}</span>
+                      </span>
+                      <span className="block text-[13px] text-ink-secondary">
+                        {formatDate(o.date)}
+                        {o.deliverBy ? ` · needed by ${formatDate(o.deliverBy)}` : ""}
+                        {o.destination ? ` · to ${o.destination}` : ""}
+                      </span>
+                      <span className="block text-[13px] text-ink">
+                        {o.lines
+                          .map((l) => `${l.name} ${lineQty(l.qty, { unit: l.unit } as never)}${l.sent > 0 && l.sent < l.qty ? ` (${lineQty(l.sent, { unit: l.unit } as never)} sent)` : ""}`)
+                          .join(", ")}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </section>
         )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Warehouse } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Siren, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -18,10 +18,13 @@ import { cn } from "@/lib/cn";
 import { inDateFilter, salesPresets } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { billName, saleStatus, transportLabels } from "@/lib/labels";
+import { variantOf } from "@/lib/product-options";
 import { lineQty, sumQuantities } from "@/lib/quantities";
+import { toMT } from "@/lib/sales";
 import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
 import { SaleRowMenu } from "./sale-row-menu";
+import { editGlow } from "@/components/ui/row-actions";
 import { approveSaleAction } from "./actions";
 
 /** A waiting sale's items, prepared on the server, so the owner can price it right in its row. */
@@ -106,6 +109,20 @@ export function SalesList({
     } else setGodownSort(choice === "godown-asc" ? "asc" : "desc");
   }
   const activeFilters = [dates.kind !== salesPresets[0], status !== "all", godown !== "all", sortChoice !== "oldest"].filter(Boolean).length;
+  // Emergency: every bill still waiting for approval, whatever its date. Tapping it again goes back to today's bills.
+  const waitingAll = sales.filter((s) => s.status === "pending_approval").length;
+  const emergency = status === "pending_approval" && dates.kind === "all";
+  function toggleEmergency() {
+    if (emergency) {
+      setStatus("all");
+      dateControl.go({ preset: salesPresets[0] });
+    } else {
+      setStatus("pending_approval");
+      setGodown("all");
+      setQuery("");
+      dateControl.go({ preset: "all" });
+    }
+  }
   function clearAll() {
     setStatus("all");
     setGodown("all");
@@ -118,13 +135,26 @@ export function SalesList({
     .sort((a, b) => Number(a === "Godown not set") - Number(b === "Godown not set") || (godownSort === "desc" ? -1 : 1) * a.localeCompare(b))
     .map((name) => ({ name, rows: rows.filter((s) => godownOf(s) === name) }));
   const [opened, setOpened] = useState<string[]>([]);
-  // Each godown's tonnes out on one day: the day picked in the dates filter, or today. Every bill that isn't cancelled.
-  const outDay = dates.from && dates.from === dates.to ? dates.from : dateControl.today;
-  const tonnesOut = (name: string) => {
-    const q = sumQuantities(sales.filter((s) => godownOf(s) === name && s.status !== "cancelled" && s.billDate.slice(0, 10) === outDay).flatMap((s) => s.lines), products);
+  // Each godown's tonnes out and its top three items, from the bills on screen (they follow dates, status, search
+  // and sort); cancelled bills never left.
+  const goneOut = (rows: SaleWithParty[]) => rows.filter((s) => s.status !== "cancelled");
+  const tonnesOut = (rows: SaleWithParty[]) => {
+    const q = sumQuantities(goneOut(rows).flatMap((s) => s.lines), products);
     return Math.round((q.cementMT + q.steelMT) * 100) / 100;
   };
-  const toggle = (name: string) => setOpened((all) => (all.includes(name) ? all.filter((n) => n !== name) : [...all, name]));
+  const topItems = (rows: SaleWithParty[]) => {
+    const qty = new Map<string, number>();
+    for (const l of goneOut(rows).flatMap((s) => s.lines)) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.qty);
+    const top = [...qty]
+      .map(([id, n]) => ({ id, n, p: products.find((x) => x.id === id) }))
+      .sort((a, b) => toMT(b.n, b.p?.unit ?? "bag") - toMT(a.n, a.p?.unit ?? "bag") || b.n - a.n)
+      .slice(0, 3);
+    // "PPC" alone, unless two brands' PPC are both in the top three.
+    const short = top.map((t) => (t.p ? variantOf(t.p) : productName(t.id)));
+    return top.map((t, i) => ({ id: t.id, label: short.filter((x) => x === short[i]).length > 1 ? productName(t.id) : short[i], qty: lineQty(t.n, t.p) }));
+  };
+  // One godown open at a time: opening one closes the one that was open.
+  const toggle = (name: string) => setOpened((all) => (all.includes(name) ? [] : [name]));
 
   const saved = rows.filter((s) => s.status === "saved");
   const qty = sumQuantities(saved.flatMap((s) => s.lines), products);
@@ -189,6 +219,7 @@ export function SalesList({
         presets={salesPresets}
         compact
         filters={
+          <>
           <FilterSortButton active={activeFilters} onClear={clearAll} result={`Show ${rows.length} ${rows.length === 1 ? "bill" : "bills"}`}>
             <DatesSection presets={salesPresets} />
             <FilterSection title="Sort by" summary={sortLabels[sortChoice]} changed={sortChoice !== "oldest"}>
@@ -222,6 +253,28 @@ export function SalesList({
               </FilterSection>
             )}
           </FilterSortButton>
+          {/* Glows red while any bill, from any date, waits for approval. */}
+          <button
+            type="button"
+            onClick={toggleEmergency}
+            aria-pressed={emergency}
+            title={emergency ? "Back to today's bills" : "Every bill waiting for approval, from any date"}
+            className={cn(
+              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[14px] font-semibold transition-colors",
+              emergency
+                ? "border-danger bg-danger text-white hover:opacity-90"
+                : waitingAll > 0
+                  ? "emergency-glow border-danger bg-danger text-white"
+                  : "border-divider bg-card text-ink-secondary hover:border-ink-tertiary",
+            )}
+          >
+            <Siren size={16} strokeWidth={2.1} aria-hidden />
+            Emergency
+            {waitingAll > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[12px] font-semibold tabular-nums text-danger">{waitingAll}</span>
+            )}
+          </button>
+          </>
         }
       >
         <SearchInput value={query} onChange={setQuery} placeholder="Search party, bill, cement or godown" className="min-w-0 flex-1 md:w-80 md:flex-none" />
@@ -240,6 +293,7 @@ export function SalesList({
         const open = opened.includes(g.name);
         const waitingHere = g.rows.filter((s) => s.status === "pending_approval").length;
         const billed = g.rows.filter((s) => s.status === "saved");
+        const top = topItems(g.rows);
         return (
           <section key={g.name} aria-label={g.name} className="space-y-2">
             <button
@@ -251,7 +305,19 @@ export function SalesList({
               <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
               <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px] font-semibold text-ink">{g.name}</span>
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                  <span className="min-w-0 truncate text-[16px] font-semibold text-ink">{g.name}</span>
+                  {top.length > 0 && (
+                    <span className="text-[13px] font-medium tabular-nums text-ink-secondary">
+                      {top.map((t, i) => (
+                        <span key={t.id}>
+                          {i > 0 && <span className="px-1.5 text-ink-tertiary">|</span>}
+                          {t.label}: <span className="text-ink">{t.qty}</span>
+                        </span>
+                      ))}
+                    </span>
+                  )}
+                </span>
                 <span className="block text-[13px] text-ink-secondary">
                   {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"}
                   {billed.length > 0 && ` · ${formatINR(billed.reduce((sum, x) => sum + x.total, 0))}`}
@@ -269,8 +335,8 @@ export function SalesList({
                 </span>
               )}
               <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
-                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.name))} MT</span>
-                out {outDay === dateControl.today ? "today" : formatShortDate(outDay)}
+                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.rows))} MT</span>
+                out{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
               </span>
             </button>
             {open && (
@@ -433,7 +499,8 @@ export function SalesList({
                     key: "actions",
                     header: "",
                     srHeader: "Edit, share or delete",
-                    className: "w-[88px] text-right",
+                    // Room for all three buttons (edit, WhatsApp, delete) side by side.
+                    className: "w-[148px] whitespace-nowrap text-right",
                     cell: (s) => (
                       <div onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-1">
                         {canEdit(s) && <EditBillLink saleId={s.id} what={billName(s)} />}
@@ -464,7 +531,7 @@ function EditBillLink({ saleId, what }: { saleId: string; what: string }) {
       }}
       aria-label={`Edit ${what}`}
       title={`Edit ${what}`}
-      className="cursor-pointer rounded-lg p-1.5 text-stone-400 transition hover:bg-stone-100 hover:text-accent"
+      className={cn("grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-stone-500 transition duration-150", editGlow)}
     >
       <Pencil size={16} strokeWidth={1.9} aria-hidden />
     </button>
