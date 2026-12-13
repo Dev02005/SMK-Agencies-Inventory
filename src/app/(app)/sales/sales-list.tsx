@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, Pencil, Siren, Warehouse } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Pencil, Warehouse } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
@@ -24,6 +24,7 @@ import { toMT } from "@/lib/sales";
 import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
 import { SaleRowMenu } from "./sale-row-menu";
+import { EmergencyButton } from "@/components/ui/emergency-button";
 import { editGlow } from "@/components/ui/row-actions";
 import { approveSaleAction } from "./actions";
 
@@ -254,26 +255,7 @@ export function SalesList({
             )}
           </FilterSortButton>
           {/* Glows red while any bill, from any date, waits for approval. */}
-          <button
-            type="button"
-            onClick={toggleEmergency}
-            aria-pressed={emergency}
-            title={emergency ? "Back to today's bills" : "Every bill waiting for approval, from any date"}
-            className={cn(
-              "inline-flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-full border px-3.5 text-[14px] font-semibold transition-colors",
-              emergency
-                ? "border-danger bg-danger text-white hover:opacity-90"
-                : waitingAll > 0
-                  ? "emergency-glow border-danger bg-danger text-white"
-                  : "border-divider bg-card text-ink-secondary hover:border-ink-tertiary",
-            )}
-          >
-            <Siren size={16} strokeWidth={2.1} aria-hidden />
-            Emergency
-            {waitingAll > 0 && (
-              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-white px-1 text-[12px] font-semibold tabular-nums text-danger">{waitingAll}</span>
-            )}
-          </button>
+          <EmergencyButton count={waitingAll} active={emergency} onClick={toggleEmergency} what={waitingAll === 1 ? "bill" : "bills"} />
           </>
         }
       >

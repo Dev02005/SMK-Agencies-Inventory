@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Landmark } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -8,6 +9,7 @@ import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { EditButton } from "@/components/ui/edit-button";
+import { GodownGroup } from "@/components/ui/godown-group";
 import { SearchInput } from "@/components/ui/filters";
 import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
@@ -102,6 +104,83 @@ export function MoneyLists({
   const monthTotal = (rows: { date: string; amount: number }[]) => rows.filter((r) => r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0);
   const cashWithStaff = receipts.filter((r) => r.mode === "cash" && r.collectedBy && fieldStaff.includes(r.collectedBy));
 
+  const receiptsTable = (rows: typeof receipts, empty: ReactNode) => (
+    <DataTable
+            rows={rows}
+            rowKey={(r) => r.id}
+            rowHref={(r) => `/parties/${r.partyId}`}
+            empty={empty}
+            mobile={(r) => ({
+              title: r.partyName,
+              subtitle: [`Receipt ${r.receiptNo}`, formatShortDate(r.date), bankText(r), r.collectedBy ? staff[r.collectedBy] : undefined].filter(Boolean).join(" · "),
+              value: formatINR(r.amount),
+              meta: (
+                <span className="flex items-center gap-1">
+                  <Chip>{paymentModeLabels[r.mode]}</Chip>
+                  {canEdit && <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />}
+                </span>
+              ),
+            })}
+            columns={[
+              { key: "party", header: "Party", cell: (r) => r.partyName },
+              { key: "no", header: "Receipt", cell: (r) => `#${r.receiptNo}`, className: "text-ink-secondary" },
+              { key: "date", header: "Date", cell: (r) => formatDate(r.date), className: "whitespace-nowrap text-ink-secondary" },
+              ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (r: (typeof receipts)[number]) => <Chip>{paymentModeLabels[r.mode]}</Chip> }] : []),
+              ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (r: (typeof receipts)[number]) => bankCell(r), className: "hidden lg:table-cell" }] : []),
+              { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
+              { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
+              { key: "amount", header: "Amount", align: "right", cell: (r) => formatINR(r.amount) },
+              ...(canEdit ? [{ key: "edit", header: "", cell: (r: (typeof receipts)[number]) => <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />, className: "w-10" }] : []),
+            ]}
+          />
+  );
+  const paymentsTable = (rows: typeof payments, empty: ReactNode) => (
+    <DataTable
+            rows={rows}
+            rowKey={(p) => p.id}
+            rowHref={(p) => `/parties/${p.partyId}`}
+            empty={empty}
+            mobile={(p) => ({
+              title: p.partyName,
+              subtitle: [`Payment ${p.paymentNo}`, formatShortDate(p.date), bankText(p)].filter(Boolean).join(" · "),
+              value: formatINR(p.amount),
+              meta: (
+                <span className="flex items-center gap-1">
+                  <Chip>{paymentModeLabels[p.mode]}</Chip>
+                  {canEdit && <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />}
+                </span>
+              ),
+            })}
+            columns={[
+              { key: "party", header: "Paid to", cell: (p) => p.partyName },
+              { key: "no", header: "Payment", cell: (p) => `#${p.paymentNo}`, className: "text-ink-secondary" },
+              { key: "date", header: "Date", cell: (p) => formatDate(p.date), className: "whitespace-nowrap text-ink-secondary" },
+              ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (p: (typeof payments)[number]) => <Chip>{paymentModeLabels[p.mode]}</Chip> }] : []),
+              ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (p: (typeof payments)[number]) => bankCell(p), className: "hidden lg:table-cell" }] : []),
+              { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
+              { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
+              ...(canEdit ? [{ key: "edit", header: "", cell: (p: (typeof payments)[number]) => <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />, className: "w-10" }] : []),
+            ]}
+          />
+  );
+  // Bank view: one group per business bank account (the one picked in Filter & sort, or all), then any entries
+  // whose bank wasn't chosen.
+  const shownRows: { bankAccountId?: string; amount: number }[] = tab === "receipts" ? filter(receipts) : filter(payments);
+  const bankGroups = [
+    ...banks
+      .filter((b) => bankId === "all" || b.id === bankId)
+      .map((b) => ({
+        key: b.id,
+        name: b.name || b.bank,
+        line: [b.name && b.bank !== b.name ? b.bank : undefined, b.accountNo && `A/c ${b.accountNo}`, b.ifsc && `IFSC ${b.ifsc}`, b.firmName].filter(Boolean).join(" · "),
+        rows: shownRows.filter((r) => r.bankAccountId === b.id),
+      })),
+    ...(bankId === "all"
+      ? [{ key: "none", name: "Bank not set", line: "Entries saved without choosing a bank", rows: shownRows.filter((r) => !r.bankAccountId || !banks.some((b) => b.id === r.bankAccountId)) }].filter((g) => g.rows.length > 0)
+      : []),
+  ];
+  const firstWithRows = Math.max(0, bankGroups.findIndex((g) => g.rows.length > 0));
+
   return (
     <div className="space-y-4">
       <StatRow>
@@ -189,63 +268,27 @@ export function MoneyLists({
         <SearchInput value={query} onChange={setQuery} placeholder="Search party, reference, bank or IFSC" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </DataTools>
 
-      {tab === "receipts" ? (
-        <DataTable
-          rows={filter(receipts)}
-          rowKey={(r) => r.id}
-          rowHref={(r) => `/parties/${r.partyId}`}
-          empty="No receipts match."
-          mobile={(r) => ({
-            title: r.partyName,
-            subtitle: [`Receipt ${r.receiptNo}`, formatShortDate(r.date), bankText(r), r.collectedBy ? staff[r.collectedBy] : undefined].filter(Boolean).join(" · "),
-            value: formatINR(r.amount),
-            meta: (
-              <span className="flex items-center gap-1">
-                <Chip>{paymentModeLabels[r.mode]}</Chip>
-                {canEdit && <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />}
-              </span>
-            ),
-          })}
-          columns={[
-            { key: "party", header: "Party", cell: (r) => r.partyName },
-            { key: "no", header: "Receipt", cell: (r) => `#${r.receiptNo}`, className: "text-ink-secondary" },
-            { key: "date", header: "Date", cell: (r) => formatDate(r.date), className: "whitespace-nowrap text-ink-secondary" },
-            ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (r: (typeof receipts)[number]) => <Chip>{paymentModeLabels[r.mode]}</Chip> }] : []),
-            ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (r: (typeof receipts)[number]) => bankCell(r), className: "hidden lg:table-cell" }] : []),
-            { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
-            { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
-            { key: "amount", header: "Amount", align: "right", cell: (r) => formatINR(r.amount) },
-            ...(canEdit ? [{ key: "edit", header: "", cell: (r: (typeof receipts)[number]) => <EditButton href={`/money/receipts/${r.id}/edit`} label={`Edit receipt ${r.receiptNo}`} />, className: "w-10" }] : []),
-          ]}
-        />
+      {kind === "bank" ? (
+        // Bank: every bank account under its own heading (even with nothing yet), so each bank's statement shows apart.
+        <div className="space-y-3">
+          {bankGroups.map((g, i) => (
+            <GodownGroup
+              key={g.key}
+              name={g.name}
+              icon={Landmark}
+              line={g.line}
+              value={formatINR(g.rows.reduce((sum, r) => sum + r.amount, 0))}
+              valueLabel={`${g.rows.length} ${tab === "receipts" ? (g.rows.length === 1 ? "receipt" : "receipts") : g.rows.length === 1 ? "payment" : "payments"}`}
+              defaultOpen={i === firstWithRows}
+            >
+              {tab === "receipts" ? receiptsTable(g.rows as typeof receipts, "Nothing received into this bank for these filters.") : paymentsTable(g.rows as typeof payments, "Nothing paid from this bank for these filters.")}
+            </GodownGroup>
+          ))}
+        </div>
+      ) : tab === "receipts" ? (
+        receiptsTable(filter(receipts), "No receipts match.")
       ) : (
-        <DataTable
-          rows={filter(payments)}
-          rowKey={(p) => p.id}
-          rowHref={(p) => `/parties/${p.partyId}`}
-          empty="No payments match."
-          mobile={(p) => ({
-            title: p.partyName,
-            subtitle: [`Payment ${p.paymentNo}`, formatShortDate(p.date), bankText(p)].filter(Boolean).join(" · "),
-            value: formatINR(p.amount),
-            meta: (
-              <span className="flex items-center gap-1">
-                <Chip>{paymentModeLabels[p.mode]}</Chip>
-                {canEdit && <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />}
-              </span>
-            ),
-          })}
-          columns={[
-            { key: "party", header: "Paid to", cell: (p) => p.partyName },
-            { key: "no", header: "Payment", cell: (p) => `#${p.paymentNo}`, className: "text-ink-secondary" },
-            { key: "date", header: "Date", cell: (p) => formatDate(p.date), className: "whitespace-nowrap text-ink-secondary" },
-            ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (p: (typeof payments)[number]) => <Chip>{paymentModeLabels[p.mode]}</Chip> }] : []),
-            ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (p: (typeof payments)[number]) => bankCell(p), className: "hidden lg:table-cell" }] : []),
-            { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
-            { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
-            ...(canEdit ? [{ key: "edit", header: "", cell: (p: (typeof payments)[number]) => <EditButton href={`/money/payments/${p.id}/edit`} label={`Edit payment ${p.paymentNo}`} />, className: "w-10" }] : []),
-          ]}
-        />
+        paymentsTable(filter(payments), "No payments match.")
       )}
     </div>
   );

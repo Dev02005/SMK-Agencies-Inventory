@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -2727,6 +2727,45 @@ export async function deleteOrder(id: string) {
   const me = await getCurrentUser();
   if (me.role !== "owner") return { ok: false as const, problem: "Only the owner can delete orders." };
   return saving(() => (removeLocalOrder(id) ? { ok: true as const } : { ok: false as const, problem: "This order is no longer there. Reload the page." }));
+}
+
+// ── Customer portal banners (Settings › Customer banners) ───────────────────────
+
+export type { Banner };
+
+/** The banners, newest first; `shown` keeps only the ones switched on (what customers see). */
+export async function getBanners({ shown = false }: { shown?: boolean } = {}): Promise<Banner[]> {
+  await live();
+  return localBanners().filter((b) => !shown || b.active);
+}
+
+/** Adds a banner (admins only); the caller has checked the picture, title and link. */
+export async function addBanner(input: { image: string; title?: string; link?: string }) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false as const, problem: "Only an admin can add banners." };
+  return saving(() => {
+    saveLocalBanner({ id: `ban-${Date.now().toString(36)}`, image: input.image, title: input.title, link: input.link, active: true, createdAt: today });
+    return { ok: true as const };
+  });
+}
+
+/** Shows or hides a banner on the portal (admins only). */
+export async function setBannerShown(id: string, active: boolean) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false as const, problem: "Only an admin can change banners." };
+  return saving(() => {
+    const b = localBanners().find((x) => x.id === id);
+    if (!b) return { ok: false as const, problem: "This banner is no longer there. Reload the page." };
+    saveLocalBanner({ ...b, active });
+    return { ok: true as const };
+  });
+}
+
+/** Deletes a banner (admins only). */
+export async function deleteBanner(id: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false as const, problem: "Only an admin can delete banners." };
+  return saving(() => (removeLocalBanner(id) ? { ok: true as const } : { ok: false as const, problem: "This banner is no longer there. Reload the page." }));
 }
 
 /** A customer's own orders in the portal, newest first, with each item's name and how much has been sent. */

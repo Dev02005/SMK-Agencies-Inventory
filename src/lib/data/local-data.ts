@@ -777,6 +777,28 @@ export function saveLocalOrder(order: Order): Order {
   return order;
 }
 
+/** An advertisement banner on the customer portal (Settings › Customer banners): a picture, an optional title and link. */
+export type Banner = { id: string; image: string; title?: string; link?: string; active: boolean; createdAt: string };
+let banners: Banner[] = [];
+export const localBanners = () => banners;
+function writeBanners() {
+  writeRecord("banners.json", { about: "Advertisement banners on the customer portal (Settings › Customer banners).", banners });
+}
+export function saveLocalBanner(banner: Banner): Banner {
+  const at = banners.findIndex((b) => b.id === banner.id);
+  if (at >= 0) banners[at] = banner;
+  else banners.unshift(banner);
+  writeBanners();
+  return banner;
+}
+export function removeLocalBanner(id: string): boolean {
+  const before = banners.length;
+  banners = banners.filter((b) => b.id !== id);
+  if (banners.length === before) return false;
+  writeBanners();
+  return true;
+}
+
 let leads: Lead[] = [];
 export const localLeads = () => leads;
 function writeLeads() {
@@ -1421,6 +1443,7 @@ export function loadLocal() {
   expenses = (listIn("expenses.json", "expenses") as Expense[]).filter((e) => e && isText(e.id));
   quotations = (listIn("quotations.json", "quotations") as Quotation[]).filter((q) => q && isText(q.id));
   orders = (listIn("orders.json", "orders") as Order[]).filter((o) => o && isText(o.id));
+  banners = (listIn("banners.json", "banners") as Banner[]).filter((b) => b && isText(b.id) && isText(b.image));
   vehicleLoads = (listIn("suspense-loads.json", "loads") as VehicleLoad[]).filter((l) => l && isText(l.id) && Array.isArray(l.lines));
   leads = (listIn("leads.json", "leads") as Lead[]).filter((l) => l && isText(l.id));
   targets = (listIn("targets.json", "targets") as StaffTarget[]).filter((t) => t && isText(t.profileId) && isText(t.month));

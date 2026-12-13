@@ -1,4 +1,4 @@
-import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, Landmark, MapPin, MessageSquare, Package, ReceiptText, UserCog, Warehouse } from "lucide-react";
+import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, Landmark, MapPin, Megaphone, MessageSquare, Package, ReceiptText, UserCog, Warehouse } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
@@ -17,6 +17,7 @@ const masters: Item[] = [
   { href: "/settings/godowns", title: "Godowns", description: "Locations where stock is kept", icon: Warehouse, live: true, tone: "amber" },
   { href: "/settings/products", title: "Products", description: "Brands, types and units", icon: Package, live: true, tone: "teal" },
   { href: "/settings/lists", title: "Lists", description: "Party types, destinations and rent drivers: add or delete", icon: MapPin, live: true, tone: "green" },
+  { href: "/settings/banners", title: "Customer banners", description: "Advertisement banners on the customer, dealer and sub-dealer portal", icon: Megaphone, live: true, tone: "amber", ownerOnly: true },
   { href: "/settings/users", title: "Users & roles", description: "Who can log in and what they see", icon: UserCog, live: true, tone: "blue", ownerOnly: true },
   { href: "/settings/expense-heads", title: "Expense heads", description: "Rent, driver payments, salaries…: add, rename or remove", icon: ReceiptText, live: true, tone: "purple" },
   { href: "/settings/whatsapp", title: "WhatsApp Bot & Reminders", description: "Automated payment receipts, balance reminders & 2-way Telugu bot", icon: MessageSquare, live: true, tone: "green" },

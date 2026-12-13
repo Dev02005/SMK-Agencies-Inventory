@@ -5,7 +5,8 @@ import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
-import { useDateFilter } from "@/components/ui/date-filter";
+import { useDateFilterControl } from "@/components/ui/date-filter";
+import { EmergencyButton } from "@/components/ui/emergency-button";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import { RowActions } from "@/components/ui/row-actions";
@@ -39,7 +40,21 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
   const [view, setView] = useState<View>("pending");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<Sort>("oldest");
-  const dates = useDateFilter();
+  const dateControl = useDateFilterControl(defaultPresets);
+  const dates = dateControl.filter;
+  // Emergency: every order waiting for an admin's approval, from any date; tap again to go back.
+  const waitingCount = orders.filter((o) => o.status === "new").length;
+  const emergency = view === "new" && dates.kind === "all";
+  const toggleEmergency = () => {
+    if (emergency) {
+      setView("pending");
+      dateControl.go({ preset: defaultPresets[0] });
+    } else {
+      setView("new");
+      setQuery("");
+      dateControl.go({ preset: "all" });
+    }
+  };
   const q = query.trim().toLowerCase();
   const rows = orders.filter(
     (o) =>
@@ -53,7 +68,7 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
   );
   const viewOptions: { value: View; label: string }[] = [
     { value: "pending", label: `Pending (${orders.filter(isPending).length})` },
-    { value: "new", label: `New (${orders.filter((o) => o.status === "new").length})` },
+    { value: "new", label: `Waiting approval (${orders.filter((o) => o.status === "new").length})` },
     { value: "confirmed", label: `Confirmed (${orders.filter((o) => o.status === "confirmed").length})` },
     { value: "dispatched", label: "Dispatched" },
     { value: "all", label: "All orders" },
@@ -73,6 +88,7 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
       <DataTools
         title="Orders"
         filters={
+          <>
           <ListFilterSort
             presets={defaultPresets}
             active={(view !== "pending" ? 1 : 0) + (sort !== "oldest" ? 1 : 0)}
@@ -89,6 +105,8 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
               <Choices<View> label="Show" value={view} onChange={setView} options={viewOptions} />
             </FilterSection>
           </ListFilterSort>
+          <EmergencyButton count={waitingCount} active={emergency} onClick={toggleEmergency} what={waitingCount === 1 ? "order" : "orders"} />
+          </>
         }
       >
         <SearchInput value={query} onChange={setQuery} placeholder="Search party, order no. or place" className="min-w-0 flex-1 md:w-80 md:flex-none" />

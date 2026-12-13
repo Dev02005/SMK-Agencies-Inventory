@@ -6,13 +6,14 @@ import { Suspense } from "react";
 import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
-import { getAppName, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getProducts } from "@/lib/data";
+import { getAppName, getBanners, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getProducts } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { lineQty } from "@/lib/quantities";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { customerSignOut } from "./actions";
+import { BannerPanel } from "./banner-panel";
 import { PlaceOrder } from "./place-order";
 import { SetPinDialog } from "./set-pin-dialog";
 import { StatementView } from "./statement-view";
@@ -38,7 +39,7 @@ export default function PortalPage() {
 
 async function Account() {
   const { partyId } = await requireCustomer();
-  const [account, firm, app, wa, quotations, orders, products] = await Promise.all([
+  const [account, firm, app, wa, quotations, orders, products, banners] = await Promise.all([
     getCustomerAccount(partyId),
     getFirm(),
     getAppName(),
@@ -46,6 +47,7 @@ async function Account() {
     getCustomerQuotations(partyId),
     getCustomerOrders(partyId),
     getProducts(),
+    getBanners({ shown: true }),
   ]);
   const orderable = products.filter((p) => p.active);
 
@@ -146,6 +148,8 @@ async function Account() {
       </header>
 
       <main id="main" data-firm={firm.name} data-short={app.shortName} tabIndex={-1} className="mx-auto w-full max-w-[960px] space-y-6 px-4 pb-16 pt-6 focus:outline-none md:px-8">
+        {/* The admin's advertisements (Settings › Customer banners), first thing under the header. */}
+        <BannerPanel banners={banners} />
         {(payLines.length > 0 || firm.phone) && (
           <section aria-labelledby="pay-title" className="surface p-5 md:p-6" data-export-skip>
             <h2 id="pay-title" className="text-[17px] font-semibold tracking-[-0.3px] text-ink">

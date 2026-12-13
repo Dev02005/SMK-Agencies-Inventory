@@ -32,6 +32,7 @@ const access: [path: string, roles: Role[]][] = [
   ["/personal", ["owner"]],
   ["/settings/users", ["owner"]],
   ["/settings/backups", ["owner"]],
+  ["/settings/banners", ["owner"]],
   ["/api/settings/backups", ["owner"]],
   ["/settings/firm", ["owner", "office"]],
   ["/settings/godowns", ["owner", "office"]],

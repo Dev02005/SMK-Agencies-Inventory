@@ -1,7 +1,8 @@
 "use client";
 
+import { ChartColumn, ChartLine, ChartPie } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { formatINR } from "@/lib/format";
 
 export type TrendPoint = {
@@ -352,5 +353,266 @@ export function DonutChart({
         )}
       </div>
     </div>
+  );
+}
+
+// ── One chart, three ways: Bar, Pie or Line (the switch at each chart's top right) ──────────────────────────────
+
+export type ChartView = "bar" | "pie" | "line";
+
+const viewOptions: { value: ChartView; label: string; Icon: typeof ChartColumn }[] = [
+  { value: "bar", label: "Bar chart", Icon: ChartColumn },
+  { value: "pie", label: "Pie chart", Icon: ChartPie },
+  { value: "line", label: "Line chart", Icon: ChartLine },
+];
+
+/** Three small icon buttons that pick how one chart is drawn; the figures stay the same. */
+export function ChartViewSwitch({ value, onChange, label }: { value: ChartView; onChange: (v: ChartView) => void; label: string }) {
+  return (
+    <div role="group" aria-label={`Show ${label} as`} className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-card-subtle p-0.5">
+      {viewOptions.map(({ value: v, label: l, Icon }) => (
+        <button
+          key={v}
+          type="button"
+          aria-pressed={value === v}
+          aria-label={l}
+          title={l}
+          onClick={() => onChange(v)}
+          className={`grid size-7 cursor-pointer place-items-center rounded-md transition-colors ${
+            value === v ? "bg-card text-accent shadow-[0_1px_2px_rgba(15,23,42,0.12)]" : "text-ink-tertiary hover:text-ink"
+          }`}
+        >
+          <Icon size={15} strokeWidth={2} aria-hidden />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const pctOf = (v: number, total: number) => {
+  const p = total > 0 ? (v / total) * 100 : 0;
+  return p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`;
+};
+
+/** Bar view of slices: one bar per name in the order given, in the slice's colour, with figure and share. */
+export function SliceBars({ slices, format = inr, empty }: { slices: Slice[]; format?: (n: number) => string; empty: string }) {
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  if (total <= 0) return <p className="py-2 text-[14px] text-ink-secondary">{empty}</p>;
+  const max = Math.max(...slices.map((x) => x.value), 1);
+  return (
+    <ul className="space-y-3">
+      {slices.map((s) => (
+        <li key={s.key}>
+          <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
+            <span className="min-w-0 truncate font-medium text-ink" title={s.label}>
+              {s.label}
+            </span>
+            <span className="shrink-0 font-medium tabular-nums text-ink">
+              {format(s.value)}
+              <span className="ml-1.5 text-[12px] text-ink-tertiary">{pctOf(s.value, total)}</span>
+            </span>
+          </div>
+          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-hairline">
+            <div className="h-full rounded-full" style={{ width: `${Math.max(3, (s.value / max) * 100)}%`, background: s.color }} />
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Line view of slices: a point per name, joined in the order given; hover or tap a point to read it. */
+export function SliceLine({ slices, format = inr, label, empty }: { slices: Slice[]; format?: (n: number) => string; label: string; empty: string }) {
+  const [active, setActive] = useState<string | null>(null);
+  const total = slices.reduce((s, x) => s + x.value, 0);
+  if (total <= 0) return <p className="py-2 text-[14px] text-ink-secondary">{empty}</p>;
+  const width = 600;
+  const height = 200;
+  const padL = 12;
+  const padR = 12;
+  const padT = 16;
+  const padB = 30;
+  const peak = Math.max(...slices.map((x) => x.value), 1);
+  const step = slices.length > 1 ? (width - padL - padR) / (slices.length - 1) : 0;
+  const pts = slices.map((s, i) => ({
+    ...s,
+    x: slices.length > 1 ? padL + i * step : width / 2,
+    y: padT + (height - padT - padB) * (1 - s.value / peak),
+  }));
+  const shown = pts.find((p) => p.key === active) ?? pts.reduce((a, b) => (b.value > a.value ? b : a));
+  const short = (t: string) => (t.length > 12 ? `${t.slice(0, 11)}…` : t);
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card-subtle px-3 py-2 text-[13px]">
+        <span className="inline-flex min-w-0 items-center gap-2 font-medium text-ink">
+          <span className="size-2.5 shrink-0 rounded-[3px]" style={{ background: shown.color }} aria-hidden />
+          <span className="truncate">{shown.label}</span>
+        </span>
+        <span className="tabular-nums text-ink">
+          <strong>{format(shown.value)}</strong> <span className="text-ink-tertiary">{pctOf(shown.value, total)}</span>
+        </span>
+      </div>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="h-[190px] w-full"
+        role="img"
+        aria-label={`${label}: ${slices.map((s) => `${s.label} ${format(s.value)}`).join(", ")}`}
+        onMouseLeave={() => setActive(null)}
+      >
+        <line x1={padL} x2={width - padR} y1={height - padB} y2={height - padB} stroke="var(--divider)" />
+        <polyline points={pts.map((p) => `${p.x},${p.y}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        {pts.map((p) => (
+          <g key={p.key} className="cursor-pointer" onMouseEnter={() => setActive(p.key)} onClick={() => setActive(p.key)}>
+            <rect x={p.x - Math.max(step, 40) / 2} y={0} width={Math.max(step, 40)} height={height} fill="transparent" />
+            <circle cx={p.x} cy={p.y} r={shown.key === p.key ? 6.5 : 5} fill={p.color} stroke="var(--card)" strokeWidth={2} />
+            <text x={p.x} y={height - 10} textAnchor={p.x < 40 ? "start" : p.x > width - 40 ? "end" : "middle"} fontSize="11" fill={shown.key === p.key ? "var(--text)" : "var(--text-tertiary)"}>
+              {short(p.label)}
+            </text>
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * A chart with its own Bar / Pie / Line switch at the top right: the title on the left, the switch on the right, and
+ * the same slices drawn the chosen way. `bar` can stand in for the plain bar view (e.g. a list whose rows link).
+ */
+export function SwitchableChart({
+  title,
+  slices,
+  label,
+  empty,
+  format = inr,
+  center,
+  size = 156,
+  defaultView = "pie",
+  bar,
+  legend = true,
+}: {
+  title: string;
+  slices: Slice[];
+  label: string;
+  empty: string;
+  format?: (n: number) => string;
+  center?: (n: number) => string;
+  size?: number;
+  defaultView?: ChartView;
+  bar?: ReactNode;
+  /** The pie's own list of names; off where the card lists them already. */
+  legend?: boolean;
+}) {
+  const [view, setView] = useState<ChartView>(defaultView);
+  return (
+    <div>
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <p className="text-[13px] font-semibold text-ink-secondary">{title}</p>
+        <ChartViewSwitch value={view} onChange={setView} label={title} />
+      </div>
+      {view === "pie" ? (
+        <DonutChart slices={slices} label={label} empty={empty} format={format} center={center} size={size} legend={legend} />
+      ) : view === "bar" ? (
+        (bar ?? <SliceBars slices={slices} format={format} empty={empty} />)
+      ) : (
+        <SliceLine slices={slices} format={format} label={label} empty={empty} />
+      )}
+    </div>
+  );
+}
+
+const TREND_COLORS = { sales: "#2747b5", spend: "#e07b0a", receipts: "#16794a" };
+
+/** The trend as lines: sales, purchases & expenses, and receipts per day (or month); hover a day to read it. */
+export function TrendLine({ points }: { points: TrendPoint[] }) {
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  if (points.length === 0) {
+    return <p className="py-10 text-center text-[14px] text-ink-secondary">No sales, purchase, or expense entries in this period yet.</p>;
+  }
+  const shown = points.slice(-14);
+  const peak = Math.max(...shown.flatMap((p) => [p.sales, p.spend, p.receipts]), 1);
+  const selected = shown.find((p) => p.key === activeKey) ?? shown.at(-1)!;
+  const width = 640;
+  const height = 210;
+  const padLeft = 52;
+  const padRight = 16;
+  const padTop = 14;
+  const padBottom = 28;
+  const innerW = width - padLeft - padRight;
+  const innerH = height - padTop - padBottom;
+  const xAt = (i: number) => (shown.length > 1 ? padLeft + (innerW * i) / (shown.length - 1) : padLeft + innerW / 2);
+  const yAt = (v: number) => padTop + innerH * (1 - v / peak);
+  const series = (["sales", "spend", "receipts"] as const).map((k) => ({ k, d: shown.map((p, i) => `${xAt(i)},${yAt(p[k])}`).join(" ") }));
+  const labelEvery = shown.length > 10 ? 2 : 1;
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-card-subtle px-3.5 py-2.5 text-[13px]">
+        <span className="font-semibold text-ink">{selected.label}</span>
+        <div className="flex flex-wrap items-center gap-4 tabular-nums">
+          <span className="text-ink-secondary">
+            Sales: <strong className="text-accent">{formatINR(selected.sales)}</strong>
+          </span>
+          <span className="text-ink-secondary">
+            Purchases &amp; expenses: <strong className="text-gold-600">{formatINR(selected.spend)}</strong>
+          </span>
+          <span className="text-ink-secondary">
+            Receipts: <strong className="text-good">{formatINR(selected.receipts)}</strong>
+          </span>
+        </div>
+      </div>
+      <div className="w-full overflow-x-auto">
+        <svg viewBox={`0 0 ${width} ${height}`} className="h-[220px] w-full min-w-[440px]" role="img" aria-label="Sales, purchases and expenses, and receipts over time">
+          {[1, 0.5, 0].map((ratio) => {
+            const y = padTop + innerH * (1 - ratio);
+            return (
+              <g key={ratio}>
+                <line x1={padLeft} x2={width - padRight} y1={y} y2={y} stroke="var(--divider)" strokeDasharray={ratio === 0 ? undefined : "3 3"} />
+                <text x={padLeft - 8} y={y + 4} textAnchor="end" fontSize="10.5" fill="var(--text-tertiary)">
+                  {compactINR(peak * ratio)}
+                </text>
+              </g>
+            );
+          })}
+          {shown.map((p, i) => p.key === selected.key && <line key="cross" x1={xAt(i)} x2={xAt(i)} y1={padTop} y2={padTop + innerH} stroke="var(--divider)" />)}
+          {series.map(({ k, d }) => (
+            <polyline key={k} points={d} fill="none" stroke={TREND_COLORS[k]} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {shown.map((p, i) => (
+            <g key={p.key} className="cursor-pointer" onMouseEnter={() => setActiveKey(p.key)} onClick={() => setActiveKey(p.key)}>
+              <rect x={xAt(i) - innerW / Math.max(shown.length, 1) / 2} y={padTop} width={innerW / Math.max(shown.length, 1)} height={innerH} fill="transparent" />
+              {(["sales", "spend", "receipts"] as const).map((k) => (
+                <circle key={k} cx={xAt(i)} cy={yAt(p[k])} r={p.key === selected.key ? 4.5 : 3} fill={TREND_COLORS[k]} stroke="var(--card)" strokeWidth={1.5} />
+              ))}
+              {(i % labelEvery === 0 || i === shown.length - 1) && (
+                <text x={xAt(i)} y={height - 8} textAnchor="middle" fontSize="10.5" fontWeight={p.key === selected.key ? 600 : 400} fill={p.key === selected.key ? "var(--text)" : "var(--text-tertiary)"}>
+                  {p.label}
+                </text>
+              )}
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="flex flex-wrap items-center gap-4 text-[12.5px] text-ink-secondary">
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: TREND_COLORS.sales }} aria-hidden /> Sales billed</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: TREND_COLORS.spend }} aria-hidden /> Purchases &amp; expenses</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: TREND_COLORS.receipts }} aria-hidden /> Receipts</span>
+      </div>
+    </div>
+  );
+}
+
+/** The trend as a pie: the period's sales, purchases & expenses and receipts side by side as shares. */
+export function TrendPie({ points }: { points: TrendPoint[] }) {
+  const sum = (k: "sales" | "spend" | "receipts") => points.reduce((s, p) => s + p[k], 0);
+  return (
+    <DonutChart
+      slices={[
+        { key: "sales", label: "Sales billed", value: sum("sales"), color: TREND_COLORS.sales },
+        { key: "spend", label: "Purchases & expenses", value: sum("spend"), color: TREND_COLORS.spend },
+        { key: "receipts", label: "Receipts", value: sum("receipts"), color: TREND_COLORS.receipts },
+      ].filter((s) => s.value > 0)}
+      label="Sales, purchases and expenses, and receipts in this period"
+      empty="No sales, purchase, or expense entries in this period yet."
+    />
   );
 }

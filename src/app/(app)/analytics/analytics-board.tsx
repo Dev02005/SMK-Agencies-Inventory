@@ -24,8 +24,13 @@ import { inDateFilter, resolveDateFilter, type DatePreset } from "@/lib/date-fil
 import { formatINR, formatMonth, formatNumber, formatShortDate } from "@/lib/format";
 import { paymentModeLabels } from "@/lib/labels";
 import {
-  DonutChart,
+  ChartViewSwitch,
   OTHER_COLOR,
+  SLICE_COLORS,
+  SwitchableChart,
+  TrendLine,
+  TrendPie,
+  type ChartView,
   ProportionList,
   TrendChart,
   pieSlices,
@@ -38,15 +43,16 @@ const modeLabel = (mode: string) => paymentModeLabels[mode as keyof typeof payme
 const mtText = (n: number) => `${formatNumber(n, 1)} MT`;
 
 const bucketMeta = [
-  { key: "0-7", label: "0–7 days", color: "bg-good" },
-  { key: "8-30", label: "8–30 days", color: "bg-accent" },
-  { key: "31-60", label: "31–60 days", color: "bg-warning" },
-  { key: "61-90", label: "61–90 days", color: "bg-[#e07b0a]" },
-  { key: "90+", label: "90+ days", color: "bg-danger" },
+  { key: "0-7", label: "0–7 days", color: "bg-good", hex: "#16794a" },
+  { key: "8-30", label: "8–30 days", color: "bg-accent", hex: "#2747b5" },
+  { key: "31-60", label: "31–60 days", color: "bg-warning", hex: "#a34f00" },
+  { key: "61-90", label: "61–90 days", color: "bg-[#e07b0a]", hex: "#e07b0a" },
+  { key: "90+", label: "90+ days", color: "bg-danger", hex: "#c41230" },
 ] as const;
 
 export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
   const [period, setPeriod] = useState<DatePreset>("month");
+  const [trendView, setTrendView] = useState<ChartView>("bar");
   const filter = useMemo(() => resolveDateFilter({ dates: period }, data.today), [period, data.today]);
 
   // Totals over all dates: they fix each slice's colour and place, so a period switch never repaints one.
@@ -272,9 +278,14 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
           icon={TrendingUp}
           iconTone="sky"
           className="lg:col-span-2"
-          action={<Chip>{period === "all" ? "Monthly" : "Daily"}</Chip>}
+          action={
+            <div className="flex items-center gap-2">
+              <Chip>{period === "all" ? "Monthly" : "Daily"}</Chip>
+              <ChartViewSwitch value={trendView} onChange={setTrendView} label="Sales vs purchases & expenses" />
+            </div>
+          }
         >
-          <TrendChart points={metrics.trend} />
+          {trendView === "bar" ? <TrendChart points={metrics.trend} /> : trendView === "line" ? <TrendLine points={metrics.trend} /> : <TrendPie points={metrics.trend} />}
         </SectionCard>
 
         <SectionCard title="Attention & ERP alerts" icon={AlertTriangle} iconTone={alerts.length > 0 ? "warning" : "good"}>
@@ -324,10 +335,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
               ["By godown or lorry", metrics.pies.godowns],
             ] as const
           ).map(([title, slices]) => (
-            <div key={title}>
-              <p className="mb-3 text-[13px] font-semibold text-ink-secondary">{title}</p>
-              <DonutChart slices={[...slices]} label={`Sales ${title.toLowerCase()}`} empty="No saved sales in this period." />
-            </div>
+            <SwitchableChart key={title} title={title} slices={[...slices]} label={`Sales ${title.toLowerCase()}`} empty="No saved sales in this period." />
           ))}
         </div>
       </SectionCard>
@@ -364,14 +372,8 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
           </div>
 
           <div className="mt-5 grid gap-6 xl:grid-cols-2">
-            <div>
-              <p className="mb-2 text-[13px] font-semibold text-ink-secondary">Receipts by mode</p>
-              <DonutChart slices={metrics.pies.modes} label="Receipts by mode" empty="No receipts in period." size={136} />
-            </div>
-            <div>
-              <p className="mb-2 text-[13px] font-semibold text-ink-secondary">Top expense heads</p>
-              <DonutChart slices={metrics.pies.heads} label="Expenses by head" empty="No expenses in period." size={136} />
-            </div>
+            <SwitchableChart title="Receipts by mode" slices={metrics.pies.modes} label="Receipts by mode" empty="No receipts in period." size={136} />
+            <SwitchableChart title="Top expense heads" slices={metrics.pies.heads} label="Expenses by head" empty="No expenses in period." size={136} />
           </div>
         </SectionCard>
 
@@ -397,17 +399,16 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
             )}
           </div>
 
-          {totalAgeing > 0 ? (
-            <div className="flex h-3 overflow-hidden rounded-full bg-hairline">
-              {bucketMeta.map((b) => {
-                const amount = data.receivables.buckets[b.key];
-                const widthPct = (amount / totalAgeing) * 100;
-                return widthPct > 0 ? <div key={b.key} className={b.color} style={{ width: `${widthPct}%` }} title={`${b.label}: ${formatINR(amount)}`} /> : null;
-              })}
-            </div>
-          ) : (
-            <div className="h-3 rounded-full bg-hairline" />
-          )}
+          {/* Oldest to newest kept in order in every view. */}
+          <SwitchableChart
+            title="Unpaid by age"
+            slices={bucketMeta.map((b) => ({ key: b.key, label: b.label, value: data.receivables.buckets[b.key], color: b.hex })).filter((s) => s.value > 0)}
+            label="Unpaid by age"
+            empty="No customer balances pending."
+            defaultView="bar"
+            legend={false}
+            size={140}
+          />
 
           <ul className="mt-4 divide-y divide-hairline">
             {bucketMeta.map((b) => {
@@ -442,8 +443,8 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
           }
         >
           {data.stock.godowns.length > 0 && (
-            <div className="mb-2 flex justify-center">
-              <DonutChart slices={stockPie} label="Good stock by godown" empty="No stock in any godown." format={mtText} center={mtText} legend={false} size={148} />
+            <div className="mb-2">
+              <SwitchableChart title="Tonnes by godown" slices={stockPie} label="Good stock by godown" empty="No stock in any godown." format={mtText} center={mtText} legend={false} size={148} />
             </div>
           )}
           {data.stock.godowns.length === 0 ? (
@@ -519,7 +520,14 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
             </ButtonLink>
           }
         >
-          <ProportionList items={metrics.topBuyers} total={metrics.totalSales} barColor="bg-accent" empty="No saved sales in this period." />
+          <SwitchableChart
+            title="Biggest buyers"
+            slices={metrics.topBuyers.map((b, i) => ({ key: b.key, label: b.label, value: b.value, color: SLICE_COLORS[i % SLICE_COLORS.length] }))}
+            label="Top customers"
+            empty="No saved sales in this period."
+            defaultView="bar"
+            bar={<ProportionList items={metrics.topBuyers} total={metrics.totalSales} barColor="bg-accent" empty="No saved sales in this period." />}
+          />
         </SectionCard>
 
         <SectionCard

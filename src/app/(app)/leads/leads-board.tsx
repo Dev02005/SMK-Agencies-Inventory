@@ -9,7 +9,6 @@ import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { GodownGroup } from "@/components/ui/godown-group";
-import { Segmented } from "@/components/ui/segmented";
 import { SearchInput } from "@/components/ui/filters";
 import type { Lead } from "@/lib/data/types";
 import { formatShortDate } from "@/lib/format";
@@ -45,8 +44,27 @@ export function LeadsBoard({ leads, canConvert }: { leads: Row[]; canConvert: bo
       </StatRow>
 
       <div className="flex flex-wrap items-center gap-3">
-        {/* Dates (as on every list) and the order; the counts above stay for all leads. */}
-        <ListFilterSort presets={defaultPresets} active={sort !== "newest" ? 1 : 0} onClear={() => setSort("newest")}>
+        {/* Dates (as on every list), which leads to show, and the order; the counts above stay for all leads. */}
+        <ListFilterSort
+          presets={defaultPresets}
+          active={(sort !== "newest" ? 1 : 0) + (view !== "open" ? 1 : 0)}
+          onClear={() => {
+            setSort("newest");
+            setView("open");
+          }}
+        >
+          <FilterSection title="Show" changed={view !== "open"}>
+            <Choices
+              label="Show"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "open", label: `Open (${open.length})` },
+                { value: "converted", label: `Converted (${leads.length - open.length})` },
+                { value: "all", label: `All (${leads.length})` },
+              ]}
+            />
+          </FilterSection>
           <FilterSection title="Sort by" changed={sort !== "newest"}>
             <Choices
               label="Sort by"
@@ -59,16 +77,6 @@ export function LeadsBoard({ leads, canConvert }: { leads: Row[]; canConvert: bo
             />
           </FilterSection>
         </ListFilterSort>
-        <Segmented
-          label="Show"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "open", label: `Open (${open.length})` },
-            { value: "converted", label: "Converted" },
-            { value: "all", label: "All" },
-          ]}
-        />
         <SearchInput value={query} onChange={setQuery} placeholder="Search name, place or mobile" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </div>
 

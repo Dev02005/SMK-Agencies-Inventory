@@ -37,6 +37,8 @@ async function BankLinesForOwner() {
   const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office") return null;
   const [lines, parties, profiles] = await Promise.all([getBankLines(), getParties(), getProfiles()]);
+  // Shown only while imported lines wait to be assigned; with nothing waiting the page is just the banks.
+  if (lines.length === 0) return null;
   const person = (p: (typeof parties)[number]) => ({ id: p.id, name: p.name, hint: p.place, mobile: p.mobile });
   return (
     <BankLinesPanel

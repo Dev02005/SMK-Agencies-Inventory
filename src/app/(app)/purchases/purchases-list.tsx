@@ -13,6 +13,7 @@ import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilterControl } from "@/components/ui/date-filter";
 import { Choices, DatesSection, FilterSection, FilterSortButton } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
+import { EmergencyButton } from "@/components/ui/emergency-button";
 import { RowActions } from "@/components/ui/row-actions";
 import type { PurchaseWithCompany } from "@/lib/data";
 import type { Product } from "@/lib/data/types";
@@ -53,6 +54,8 @@ export function PurchasesList({
   const [dateOrder, setDateOrder] = useState<"newest" | "oldest" | "amount">("oldest");
   const [godownSort, setGodownSort] = useState<GodownSort>("none");
   const [opened, setOpened] = useState<string[]>([]);
+  // Emergency: only the purchases waiting for approval, from any date.
+  const [waitingOnly, setWaitingOnly] = useState(false);
 
   const firmName = (id?: string) => (firms.find((f) => f.id === id) ?? firms.find((f) => f.primary))?.name ?? "–";
   const godownOf = (p: PurchaseWithCompany) => (p.godownId ? (godownNames[p.godownId] ?? "Godown not set") : "Godown not set");
@@ -81,6 +84,7 @@ export function PurchasesList({
   );
   const filtered = inPeriod.filter(
     (p) =>
+      (!waitingOnly || p.status === "pending_approval") &&
       (!damagedOnly || Boolean(p.damaged?.length)) &&
       (godown === "all" || godownOf(p) === godown) &&
       (!q || `${p.companyName} ${p.purchaseNo} ${p.invoiceNo ?? ""} ${p.lorryNo ?? ""} ${godownOf(p)}`.toLowerCase().includes(q)),
@@ -98,7 +102,20 @@ export function PurchasesList({
     }
   }
   const activeFilters = [dates.kind !== defaultPresets[0], godown !== "all", damagedOnly, sortChoice !== "oldest"].filter(Boolean).length;
+  const emergency = waitingOnly && dates.kind === "all";
+  function toggleEmergency() {
+    if (emergency) {
+      setWaitingOnly(false);
+      dateControl.go({ preset: defaultPresets[0] });
+    } else {
+      setWaitingOnly(true);
+      setGodown("all");
+      setQuery("");
+      dateControl.go({ preset: "all" });
+    }
+  }
   function clearAll() {
+    setWaitingOnly(false);
     setGodown("all");
     setDamagedOnly(false);
     setGodownSort("none");
@@ -132,6 +149,7 @@ export function PurchasesList({
         presets={defaultPresets}
         compact
         filters={
+          <>
           <FilterSortButton active={activeFilters} onClear={clearAll} result={`Show ${rows.length} ${rows.length === 1 ? "purchase" : "purchases"}`}>
             <DatesSection presets={defaultPresets} />
             <FilterSection title="Sort by" summary={sortLabels[sortChoice]} changed={sortChoice !== "oldest"}>
@@ -162,6 +180,8 @@ export function PurchasesList({
               </FilterSection>
             )}
           </FilterSortButton>
+          <EmergencyButton count={waiting} active={emergency} onClick={toggleEmergency} what={waiting === 1 ? "purchase" : "purchases"} />
+          </>
         }
       >
         <SearchInput value={query} onChange={setQuery} placeholder="Search company, receipt or lorry no." className="min-w-0 flex-1 md:w-80 md:flex-none" />

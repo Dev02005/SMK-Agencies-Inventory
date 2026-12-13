@@ -16,11 +16,11 @@ const linkIcons = { truck: Truck, open: ExternalLink };
 const iconButton =
   "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-stone-500 transition duration-150 disabled:cursor-not-allowed disabled:text-stone-300 disabled:hover:bg-transparent disabled:hover:shadow-none";
 
-/** On hover each button lights up in its own colour: edit blue, WhatsApp green, delete red, links grey. */
-export const editGlow = "hover:bg-accent-soft hover:text-accent hover:shadow-[0_0_12px_rgba(39,71,181,0.45)]";
-const shareGlow = "hover:bg-[#e6f6ec] hover:text-[#1e9e55] hover:shadow-[0_0_12px_rgba(30,158,85,0.5)]";
-const deleteGlow = "hover:bg-danger-soft hover:text-danger hover:shadow-[0_0_12px_rgba(196,18,48,0.45)]";
-const linkGlow = "hover:bg-stone-100 hover:text-ink";
+/** On hover only the icon lights up, in its own colour with a soft glow (no box behind it): edit blue, WhatsApp green, delete red. */
+export const editGlow = "hover:text-accent hover:drop-shadow-[0_0_5px_rgba(39,71,181,0.7)]";
+const shareGlow = "hover:text-[#1e9e55] hover:drop-shadow-[0_0_5px_rgba(30,158,85,0.75)]";
+const deleteGlow = "hover:text-danger hover:drop-shadow-[0_0_5px_rgba(196,18,48,0.7)]";
+const linkGlow = "hover:text-ink";
 
 /**
  * The end of a table row, the same on every list: every action in view as its own small button, no menu to open.
