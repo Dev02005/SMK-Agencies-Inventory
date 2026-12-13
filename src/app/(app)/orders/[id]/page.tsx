@@ -56,9 +56,11 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
               </RoleGuard>
             )}
             {open && (
-              <ButtonLink href={`/orders/${order.id}/edit`} variant="secondary" icon={Pencil}>
-                Edit
-              </ButtonLink>
+              <RoleGuard roles={order.status === "new" ? ["owner", "office", "field", "godown"] : ["owner"]} fallback={<></>}>
+                <ButtonLink href={`/orders/${order.id}/edit`} variant="secondary" icon={Pencil}>
+                  Edit
+                </ButtonLink>
+              </RoleGuard>
             )}
             {open && <ButtonLink href="/sales/new">Make bill and send</ButtonLink>}
           </>

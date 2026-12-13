@@ -1441,10 +1441,12 @@ const isPurchaseRef = (ref: string | undefined, no: number) => ref === `Purchase
  * Changes a godown purchase: everything on the form, keeping its receipt no. Its stock is redone: the old receipt's
  * inward movements are taken out (or counted back when they can't be found) and the new items come in.
  */
-export async function updatePurchase(id: string, input: AddPurchaseInput): Promise<Purchase> {
+export async function updatePurchase(id: string, input: AddPurchaseInput, by: { admin: boolean } = { admin: false }): Promise<Purchase> {
   return saving(() => {
     const old = localPurchases().find((p) => p.id === id);
     if (!old) throw new Error("This purchase is no longer there. Reload the page.");
+    // An approved purchase's stock is in; only an admin can change it now. Staff fix theirs while it still waits.
+    if (!by.admin && old.status !== "pending_approval") throw new Error("This purchase is approved; only an admin can change it now.");
     const totalQty = input.lines.reduce((s, l) => s + (l.qty || 0), 0);
     const avgRate = totalQty > 0 ? Math.round(input.total / totalQty) : 0;
     const lines = input.lines.map((l) => ({ productId: l.productId, qty: l.qty, rate: l.rate ?? avgRate }));
@@ -2697,10 +2699,12 @@ export async function addOrder(input: Omit<Order, "id" | "orderNo">): Promise<Or
 }
 
 /** Changes an order's details; it keeps its id, number and status (and what has been sent against it). */
-export async function updateOrder(id: string, input: Omit<Order, "id" | "orderNo" | "status">): Promise<Order> {
+export async function updateOrder(id: string, input: Omit<Order, "id" | "orderNo" | "status">, by: { admin: boolean } = { admin: false }): Promise<Order> {
   return saving(() => {
     const old = localOrders().find((o) => o.id === id);
     if (!old) throw new Error("This order is no longer there. Reload the page.");
+    // Once approved, an order changes only by an admin, so nobody can alter what was approved.
+    if (!by.admin && old.status !== "new") throw new Error("This order is approved; only an admin can change it now.");
     // Only the form's fields change; its number, date, who took it, its bills and status stay.
     const { partyId, deliverBy, destination, godownId, lines, remarks, charges } = input;
     return saveLocalOrder({ ...old, partyId, deliverBy, destination, godownId, lines: lines.map((l) => ({ productId: l.productId, qty: l.qty })), remarks, charges: charges?.length ? charges : undefined });

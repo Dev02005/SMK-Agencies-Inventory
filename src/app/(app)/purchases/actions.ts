@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addPurchase, approvePurchase, deletePurchase, getCurrentUser, getProducts, updatePurchase, type AddPurchaseInput } from "@/lib/data";
+import { addPurchase, approvePurchase, deletePurchase, getCurrentUser, getProducts, getPurchase, updatePurchase, type AddPurchaseInput } from "@/lib/data";
 import { checkDamaged } from "@/lib/damaged-bags";
 
 async function checkedDamaged(input: AddPurchaseInput) {
@@ -43,6 +43,10 @@ export async function deletePurchaseAction(purchaseId: string) {
   try {
     const user = await getCurrentUser();
     if (user.role !== "owner" && user.role !== "office") return { ok: false as const, error: "Only the owner and the office can delete a purchase." };
+    // The office can delete a purchase only while it waits; an approved one (its stock is in) only an admin deletes.
+    if (user.role !== "owner" && (await getPurchase(purchaseId))?.status !== "pending_approval") {
+      return { ok: false as const, error: "This purchase is approved; only an admin can delete it now." };
+    }
     const success = await deletePurchase(purchaseId);
     if (!success) {
       return { ok: false as const, error: "Purchase not found" };
@@ -82,7 +86,8 @@ export async function updatePurchaseAction(purchaseId: string, input: AddPurchas
     if (!input.invoiceNo.trim() || !input.lines.length || !(input.total > 0)) return { ok: false as const, error: "Fill in the invoice no., items and total." };
     const damaged = await checkedDamaged(input);
     if (typeof damaged === "string") return { ok: false as const, error: damaged };
-    const purchase = await updatePurchase(purchaseId, { ...input, damaged });
+    // The office can fix a purchase only while it waits for approval; an approved one only an admin can change.
+    const purchase = await updatePurchase(purchaseId, { ...input, damaged }, { admin: user.role === "owner" });
     revalidatePath("/purchases", "layout");
     revalidatePath("/stock");
     revalidatePath("/reports");

@@ -31,7 +31,8 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
   const actions = (o: Row) => (
     <RowActions
       what={`Order #${o.orderNo}`}
-      editHref={o.status === "dispatched" || o.status === "cancelled" ? undefined : `/orders/${o.id}/edit`}
+      // Staff change an order only while it waits for approval; an admin while it is still open.
+      editHref={o.status === "dispatched" || o.status === "cancelled" || (role !== "owner" && o.status !== "new") ? undefined : `/orders/${o.id}/edit`}
       onDelete={role === "owner" ? () => deleteOrderAction(o.id) : undefined}
     />
   );

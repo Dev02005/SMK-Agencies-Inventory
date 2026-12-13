@@ -33,6 +33,8 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
   if (!purchase) notFound();
   const [products, godowns, firms, user] = await Promise.all([getProducts(), getGodowns(), getFirms(), getCurrentUser()]);
   const canEdit = user.role === "owner" || user.role === "office";
+  // Deleting an approved purchase (its stock is in) is an admin's; the office only while it waits.
+  const canDelete = user.role === "owner" || (user.role === "office" && purchase.status === "pending_approval");
   const firm = firms.find((f) => f.id === purchase.firmId) ?? firms.find((f) => f.primary);
 
   return (
@@ -58,12 +60,12 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
             {purchase.status === "pending_approval" && user.role === "owner" && (
               <ApprovePurchaseButton purchaseId={purchase.id} what={`Purchase Receipt #${purchase.purchaseNo}`} />
             )}
-            {canEdit && (
+            {(user.role === "owner" || (canEdit && purchase.status === "pending_approval")) && (
               <ButtonLink href={`/purchases/${purchase.id}/edit`} variant="secondary" icon={Pencil}>
                 Edit
               </ButtonLink>
             )}
-            {canEdit && (
+            {canDelete && (
               <DeletePurchaseButton
                 purchaseId={purchase.id}
                 what={`Purchase Receipt #${purchase.purchaseNo}`}
@@ -111,7 +113,7 @@ async function PurchaseDetail({ params }: { params: PageProps<"/purchases/[id]">
               { label: "Unloaded at", value: godowns.find((g) => g.id === purchase.godownId)?.name },
             ]}
           />
-          {canEdit && (
+          {canDelete && (
             <div className="mt-4 pt-3 border-t border-hairline/60">
               <DeletePurchaseButton
                 purchaseId={purchase.id}

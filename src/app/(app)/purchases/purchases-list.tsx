@@ -70,7 +70,12 @@ export function PurchasesList({
       {isPending(p) && <Chip tone="warning">Waiting approval</Chip>}
       {isPending(p) && role === "owner" && <ApprovePurchaseButton id={p.id} what={`Purchase #${p.purchaseNo}`} />}
       {(role === "owner" || role === "office") && (
-        <RowActions what={`Purchase #${p.purchaseNo}`} editHref={`/purchases/${p.id}/edit`} onDelete={deletePurchaseAction.bind(null, p.id)} />
+        <RowActions
+          what={`Purchase #${p.purchaseNo}`}
+          // The office fixes a purchase only while it waits; an approved one only an admin changes.
+          editHref={role === "owner" || isPending(p) ? `/purchases/${p.id}/edit` : undefined}
+          onDelete={role === "owner" || isPending(p) ? deletePurchaseAction.bind(null, p.id) : undefined}
+        />
       )}
     </span>
   );

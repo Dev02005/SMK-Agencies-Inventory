@@ -50,10 +50,12 @@ export async function deleteOrderAction(id: string) {
 
 /** Changes an order's party, godown, items, delivery date, destination and remarks (not the driver: drivers don't take orders). */
 export async function updateOrderAction(id: string, input: Omit<Order, "id" | "orderNo" | "status">) {
-  if ((await getCurrentUser()).role === "driver") return { ok: false as const, error: "You can't change orders." };
+  const me = await getCurrentUser();
+  if (me.role === "driver") return { ok: false as const, error: "You can't change orders." };
   if (!input.partyId || !input.lines?.length) return { ok: false as const, error: "Choose the party and enter a quantity." };
   try {
-    const order = await updateOrder(id, { ...input, charges: cleanCharges(input.charges) });
+    // Staff can change an order only while it waits for approval; an admin can change it any time.
+    const order = await updateOrder(id, { ...input, charges: cleanCharges(input.charges) }, { admin: me.role === "owner" });
     revalidatePath("/orders", "layout");
     revalidatePath("/");
     return { ok: true as const, order };
