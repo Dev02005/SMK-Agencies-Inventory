@@ -14,7 +14,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
@@ -23,6 +23,8 @@ import type { AnalyticsData } from "@/lib/data";
 import { inDateFilter, resolveDateFilter, type DatePreset } from "@/lib/date-filter";
 import { formatINR, formatMonth, formatNumber, formatShortDate } from "@/lib/format";
 import { paymentModeLabels } from "@/lib/labels";
+import type { TableData } from "@/lib/export/table";
+import { AnalyticsDownload } from "./analytics-download";
 import {
   ChartViewSwitch,
   OTHER_COLOR,
@@ -53,6 +55,7 @@ const bucketMeta = [
 export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
   const [period, setPeriod] = useState<DatePreset>("month");
   const [trendView, setTrendView] = useState<ChartView>("bar");
+  const boardRef = useRef<HTMLDivElement>(null);
   const filter = useMemo(() => resolveDateFilter({ dates: period }, data.today), [period, data.today]);
 
   // Totals over all dates: they fix each slice's colour and place, so a period switch never repaints one.
@@ -220,25 +223,67 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
     });
   }
 
+  // Excel: the same figures the board shows, one sheet section per card.
+  const exportTables = (): TableData[] => {
+    const money = (label: string) => ({ label, kind: "inr" as const });
+    const slicesTable = (title: string, slices: { label: string; value: number }[], kind: "inr" | "number" = "inr") => ({
+      title,
+      columns: [{ label: "Name" }, { label: kind === "inr" ? "Amount" : "Tonnes", kind }],
+      rows: slices.map((x) => [x.label, x.value]),
+    });
+    return [
+      {
+        title: "Summary",
+        columns: [{ label: "Figure" }, money("Amount")],
+        rows: [
+          ["Sales billed", metrics.totalSales],
+          ["Purchases", metrics.totalPurchases],
+          ["Money received", metrics.totalReceipts],
+          ["Paid and spent", metrics.totalOutflow],
+          ["Net cash flow", metrics.netCashFlow],
+          ["Customer receivables", data.receivables.total],
+          ["Overdue 30+ days", data.receivables.overdue30],
+        ],
+      },
+      {
+        title: "Sales vs purchases & expenses",
+        columns: [{ label: period === "all" ? "Month" : "Day" }, money("Sales"), money("Purchases & expenses"), money("Receipts")],
+        rows: metrics.trend.map((p) => [p.label, p.sales, p.spend, p.receipts]),
+      },
+      slicesTable("Sales by product", metrics.pies.products),
+      slicesTable("Sales by region", metrics.pies.regions),
+      slicesTable("Sales by party type", metrics.pies.types),
+      slicesTable("Sales by godown or lorry", metrics.pies.godowns),
+      slicesTable("Receipts by mode", metrics.pies.modes),
+      slicesTable("Expenses by head", metrics.pies.heads),
+      slicesTable("Unpaid by age", bucketMeta.map((b) => ({ label: b.label, value: data.receivables.buckets[b.key] }))),
+      slicesTable("Good stock by godown (MT)", data.stock.godowns.map((g) => ({ label: g.name, value: g.totalMT })), "number"),
+      slicesTable("Top customers", metrics.topBuyers.map((b) => ({ label: b.label, value: b.value }))),
+    ];
+  };
+
   return (
-    <div className="space-y-5">
+    <div ref={boardRef} className="space-y-5">
       {/* Period switcher */}
       <div className="surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div>
           <p className="text-[12px] font-medium text-ink-tertiary">Period</p>
           <p className="text-[15px] font-semibold text-ink">{filter.label}</p>
         </div>
-        <Segmented<DatePreset>
-          label="Analytics period"
-          value={period}
-          onChange={setPeriod}
-          options={[
-            { value: "month", label: "This month" },
-            { value: "7d", label: "7 days" },
-            { value: "today", label: "Today" },
-            { value: "all", label: "All dates" },
-          ]}
-        />
+        <div className="flex flex-wrap items-center gap-2" data-export-skip>
+          <Segmented<DatePreset>
+            label="Analytics period"
+            value={period}
+            onChange={setPeriod}
+            options={[
+              { value: "month", label: "This month" },
+              { value: "7d", label: "7 days" },
+              { value: "yesterday", label: "Yesterday" },
+              { value: "today", label: "Today" },
+            ]}
+          />
+          <AnalyticsDownload target={boardRef} subtitle={filter.label} tables={exportTables} />
+        </div>
       </div>
 
       {/* Executive ERP KPI cards */}

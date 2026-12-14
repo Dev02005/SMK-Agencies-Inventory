@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarDays } from "lucide-react";
 import { useState } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
@@ -7,6 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilterControl } from "@/components/ui/date-filter";
 import { EmergencyButton } from "@/components/ui/emergency-button";
+import { GodownGroup } from "@/components/ui/godown-group";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import { RowActions } from "@/components/ui/row-actions";
@@ -16,7 +18,8 @@ import type { Order, OrderStatus, Product } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
-import { describeQuantities } from "@/lib/quantities";
+import { describeQuantities, lineQty } from "@/lib/quantities";
+import { variantOf } from "@/lib/product-options";
 import { deleteOrderAction } from "./actions";
 
 type Row = Omit<Order, "lines"> & { partyName: string; takenByName: string; lines: { productId: string; qty: number; dispatched: number }[] };
@@ -66,6 +69,19 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
       ? (a.deliverBy ?? "9999").localeCompare(b.deliverBy ?? "9999") || a.date.localeCompare(b.date)
       : (sort === "oldest" ? 1 : -1) * (a.date.localeCompare(b.date) || a.orderNo - b.orderNo),
   );
+  // Grouped by the day the order was placed, the days in the list's own order (oldest or newest first).
+  const days = [...new Set(rows.map((o) => o.date))].map((date) => ({ date, list: rows.filter((o) => o.date === date) }));
+  const topItems = (list: Row[]) => {
+    const qty = new Map<string, number>();
+    for (const l of list.flatMap((o) => o.lines)) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.qty);
+    return [...qty]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 3)
+      .map(([id, n]) => {
+        const p = products.find((x) => x.id === id);
+        return { label: p ? variantOf(p) : "Item", qty: lineQty(n, p) };
+      });
+  };
   const viewOptions: { value: View; label: string }[] = [
     { value: "pending", label: `Pending (${orders.filter(isPending).length})` },
     { value: "new", label: `Waiting approval (${orders.filter((o) => o.status === "new").length})` },
@@ -112,38 +128,56 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
         <SearchInput value={query} onChange={setQuery} placeholder="Search party, order no. or place" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </DataTools>
 
-      <DataTable
-        rows={rows}
-        rowKey={(o) => o.id}
-        rowHref={(o) => `/orders/${o.id}`}
-        empty="No orders here."
-        mobile={(o) => ({
-          title: o.partyName,
-          subtitle: `#${o.orderNo} · ${formatShortDate(o.date)} · ${describeQuantities(o.lines, products)}${o.deliverBy ? ` · by ${formatShortDate(o.deliverBy)}` : ""}`,
-          meta: (
-            <span className="flex items-center gap-2">
-              <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>
-              {actions(o)}
-            </span>
-          ),
-        })}
-        columns={[
-          { key: "no", header: "Order", cell: (o) => `#${o.orderNo}` },
-          { key: "date", header: "Date", cell: (o) => formatDate(o.date), className: "whitespace-nowrap text-ink-secondary" },
-          { key: "party", header: "Party", cell: (o) => o.partyName },
-          { key: "qty", header: "Quantity", cell: (o) => describeQuantities(o.lines, products), className: "whitespace-nowrap text-ink-secondary" },
-          {
-            key: "by",
-            header: "Deliver by",
-            cell: (o) =>
-              o.deliverBy ? <span className={isPending(o) && o.deliverBy < today ? "text-danger" : "text-ink-secondary"}>{formatShortDate(o.deliverBy)}</span> : "–",
-            className: "whitespace-nowrap",
-          },
-          { key: "taken", header: "Placed by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
-          { key: "status", header: "", cell: (o) => <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip> },
-          { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: (o) => actions(o) },
-        ]}
-      />
+      {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No orders here.</div>}
+      {/* One table per day, as godowns on Godown sales: only days with orders, in the chosen order; one open at a time. */}
+      {days.map(({ date, list }, i) => {
+        const waitingHere = list.filter((o) => o.status === "new").length;
+        return (
+          <GodownGroup
+            key={date}
+            name={formatDate(date)}
+            icon={CalendarDays}
+            top={topItems(list)}
+            line={`${list.length} ${list.length === 1 ? "order" : "orders"}`}
+            warning={waitingHere > 0 ? `${waitingHere} waiting approval` : undefined}
+            value={describeQuantities(list.flatMap((o) => o.lines), products) || "–"}
+            valueLabel="ordered"
+            defaultOpen={i === 0}
+          >
+            <DataTable
+              rows={list}
+              rowKey={(o) => o.id}
+              rowHref={(o) => `/orders/${o.id}`}
+              empty="No orders here."
+              mobile={(o) => ({
+                title: o.partyName,
+                subtitle: `#${o.orderNo} · ${describeQuantities(o.lines, products)}${o.deliverBy ? ` · by ${formatShortDate(o.deliverBy)}` : ""}`,
+                meta: (
+                  <span className="flex items-center gap-2">
+                    <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>
+                    {actions(o)}
+                  </span>
+                ),
+              })}
+              columns={[
+                { key: "no", header: "Order", cell: (o) => `#${o.orderNo}` },
+                { key: "party", header: "Party", cell: (o) => o.partyName },
+                { key: "qty", header: "Quantity", cell: (o) => describeQuantities(o.lines, products), className: "whitespace-nowrap text-ink-secondary" },
+                {
+                  key: "by",
+                  header: "Deliver by",
+                  cell: (o) =>
+                    o.deliverBy ? <span className={isPending(o) && o.deliverBy < today ? "text-danger" : "text-ink-secondary"}>{formatShortDate(o.deliverBy)}</span> : "–",
+                  className: "whitespace-nowrap",
+                },
+                { key: "taken", header: "Placed by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
+                { key: "status", header: "", cell: (o) => <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip> },
+                { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: (o) => actions(o) },
+              ]}
+            />
+          </GodownGroup>
+        );
+      })}
     </div>
   );
 }

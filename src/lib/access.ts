@@ -64,7 +64,7 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/stock", label: "Stock", group: "Records", hint: "Godown stock & movements" },
   { path: "/stock/lorries", label: "Lorry stock", group: "Records", hint: "Unsold stock on lorries" },
   { path: "/people", label: "People", group: "Records", hint: "Staff, roles, access & activity" },
-  { path: "/fleet", label: "Vehicles & trips", group: "Records", hint: "Fleet, drivers, trips & GPS" },
+  { path: "/fleet", label: "Fleet", group: "Records", hint: "Drivers, rented vehicles, trips, freight & GPS" },
   { path: "/analytics", label: "Analytics", group: "Insights & Private", hint: "ERP charts & KPI insights" },
   { path: "/reports", label: "Reports", group: "Insights & Private", hint: "Daybook, sales, ageing & exports" },
   { path: "/personal", label: "Personal", group: "Insights & Private", hint: "Chits, rents, personal banks" },

@@ -3220,6 +3220,7 @@ export async function getDrivers() {
       return {
         id: p.id,
         name: p.fullName,
+        mobile: p.mobile,
         kind: "own" as const,
         vehicle: base.vehicles.find((v) => v.driverId === p.id),
         withDriver: cash.find((c) => c.holder === p.id)?.closing ?? 0,

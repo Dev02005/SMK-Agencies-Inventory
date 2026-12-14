@@ -3,11 +3,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { canUserOpen } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
-import { activeHref, sidebarGroups } from "@/lib/sections";
+import { activeHref, sidebarGroups, toneClasses, toneDot, toneText } from "@/lib/sections";
 import { SidebarFlyout } from "./sidebar-flyout";
 
 export function Sidebar({
@@ -40,29 +40,17 @@ export function Sidebar({
     groups.flatMap((g) => g.items.map((s) => s.href)),
   );
 
-  // Collapsible section accordions (Sales, Money, Records, Insights, Private)
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("ska_sidebar_sections");
-      if (saved) {
-        queueMicrotask(() => {
-          setCollapsedGroups(JSON.parse(saved));
-        });
-      }
-    } catch {}
-  }, []);
-
-  function toggleGroup(label: string) {
-    setCollapsedGroups((prev) => {
-      const next = { ...prev, [label]: !prev[label] };
-      try {
-        localStorage.setItem("ska_sidebar_sections", JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+  // One section open at a time (Sales, Money, Records, Insights, Private): the one holding the page you're on.
+  // Tapping another opens it and closes the one that was open; tapping the open one closes it.
+  const activeGroup = groups.find((g) => g.label && g.items.some((s) => s.href === active))?.label ?? null;
+  const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
+  // Going to a page in another section opens that section (and closes the rest).
+  const [seenGroup, setSeenGroup] = useState<string | null>(activeGroup);
+  if (activeGroup !== seenGroup) {
+    setSeenGroup(activeGroup);
+    setOpenGroup(activeGroup);
   }
+  const toggleGroup = (label: string) => setOpenGroup((open) => (open === label ? null : label));
 
   return (
     <aside
@@ -110,8 +98,7 @@ export function Sidebar({
       <nav aria-label="Main" className="flex flex-col">
         {groups.map((group, i) => {
           // The group holding the open page stays open, so the person always sees where they are.
-          const containsActive = group.items.some((s) => s.href === active);
-          const isGroupCollapsed = Boolean(group.label && collapsedGroups[group.label] && !containsActive);
+          const isGroupCollapsed = Boolean(group.label && openGroup !== group.label);
 
           return (
             <div key={group.label ?? i} className={cn("first:mt-0", collapsed ? "mt-1" : "mt-4")}>
@@ -123,6 +110,8 @@ export function Sidebar({
                   className="group/hdr mb-0.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1 text-[12px] font-semibold text-ink-secondary transition-colors hover:text-ink"
                 >
                   <span className="flex items-center gap-1.5">
+                    {/* The category's colour (Sales blue, Money green, Records saffron…). */}
+                    <span className={cn("size-1.5 rounded-full", toneDot[group.items[0].tone])} aria-hidden />
                     <span>{group.label}</span>
                   </span>
                   <ChevronDown
@@ -151,12 +140,12 @@ export function Sidebar({
                         className={cn(
                           "relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-[14px] transition-colors duration-150",
                           collapsed && "justify-center px-0",
-                          isActive ? "bg-accent-soft font-semibold text-accent" : "font-medium text-ink-secondary hover:bg-black/[0.05] hover:text-ink",
+                          isActive ? cn(toneClasses[section.tone], "font-semibold") : "font-medium text-ink-secondary hover:bg-black/[0.05] hover:text-ink",
                         )}
                       >
                         {/* The saffron of the SKA logo marks the open page. */}
                         {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand" aria-hidden="true" />}
-                        <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} className="shrink-0" aria-hidden />
+                        <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} className={cn("shrink-0", toneText[section.tone])} aria-hidden />
                         {!collapsed && <span className="truncate">{section.title}</span>}
                       </Link>
                     );

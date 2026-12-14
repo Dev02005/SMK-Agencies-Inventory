@@ -146,7 +146,7 @@ const sections: Section[] = [
     title: "Parties",
     description: "Customers, sub-dealers, companies and ledgers",
     icon: Users,
-    tone: "blue",
+    tone: "amber",
     roles: rolesFor("/parties"),
     action: { label: "New party", href: "/parties/new" },
   },
@@ -164,15 +164,15 @@ const sections: Section[] = [
     title: "People",
     description: "Staff, tours, targets and salary",
     icon: IdCard,
-    tone: "blue",
+    tone: "amber",
     roles: rolesFor("/people"),
   },
   {
     href: "/fleet",
-    title: "Vehicles",
-    description: "Vans, lorries, renewals, freight and GPS",
+    title: "Fleet",
+    description: "Our and rented drivers with their trips, then vans, lorries, renewals and GPS",
     icon: Truck,
-    tone: "teal",
+    tone: "amber",
     roles: rolesFor("/fleet"),
   },
   {
@@ -180,7 +180,7 @@ const sections: Section[] = [
     title: "Analytics",
     description: "Sales trends, collections, stock and ERP insights",
     icon: ChartSpline,
-    tone: "blue",
+    tone: "purple",
     roles: rolesFor("/analytics"),
   },
   {
@@ -188,7 +188,7 @@ const sections: Section[] = [
     title: "Reports",
     description: "Daybook, ledgers, ageing and Excel exports",
     icon: ChartColumn,
-    tone: "blue",
+    tone: "purple",
     roles: rolesFor("/reports"),
   },
   {
@@ -196,7 +196,7 @@ const sections: Section[] = [
     title: "Personal",
     description: "Chits, rents, insurance, banks and notes",
     icon: Lock,
-    tone: "purple",
+    tone: "teal",
     roles: rolesFor("/personal"),
   },
   {
@@ -263,7 +263,7 @@ export const quickAddItems: { label: string; href: string; icon: LucideIcon; ton
   { label: "Payment", href: "/money/payments/new", icon: HandCoins, tone: "green", roles: ["owner", "office"] },
   { label: "Quotation", href: "/quotations/new", icon: FileText, tone: "blue", roles: ["owner", "office", "field"] },
   { label: "Purchase", href: "/purchases/new", icon: ShoppingCart, tone: "blue", roles: ["owner", "office", "godown"] },
-  { label: "New party", href: "/parties/new", icon: Users, tone: "blue", roles: ["owner", "office", "field"] },
+  { label: "New party", href: "/parties/new", icon: Users, tone: "amber", roles: ["owner", "office", "field"] },
   { label: "Expense", href: "/money/expenses/new", icon: Fuel, tone: "green", roles: ["owner", "office"] },
   { label: "Order", href: "/orders/new", icon: ClipboardList, tone: "blue", roles: ["owner", "office", "field"] },
 ];
@@ -294,6 +294,21 @@ export function activeHref(pathname: string, hrefs: string[]): string | undefine
     .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/")))
     .sort((a, b) => b.length - a.length)[0];
 }
+
+/**
+ * One colour per sidebar category: Home and Sales blue, Money green, Records (Parties, Stock, People, Fleet) saffron,
+ * Insights (Analytics, Reports) purple, Private teal, Settings grey. Red stays for warnings only.
+ */
+/** Just the colour of a category, for icons and dots (the sidebar). */
+export const toneText: Record<Tone, string> = {
+  blue: "text-accent",
+  green: "text-good",
+  amber: "text-warning",
+  teal: "text-teal",
+  purple: "text-purple",
+  grey: "text-ink-secondary",
+};
+export const toneDot: Record<Tone, string> = { blue: "bg-accent", green: "bg-good", amber: "bg-warning", teal: "bg-teal", purple: "bg-purple", grey: "bg-ink-tertiary" };
 
 export const toneClasses: Record<Tone, string> = {
   blue: "bg-accent-soft text-accent",

@@ -16,7 +16,7 @@ function VehiclePageContent({ params }: PageProps<"/fleet/[id]">) {
 
 async function VehicleDetail({ params }: { params: PageProps<"/fleet/[id]">["params"] }) {
   const { id } = await params;
-  return <VehicleDetailView id={id} backHref="/fleet" backLabel="Vehicles" only="fleet" />;
+  return <VehicleDetailView id={id} backHref="/fleet/vehicles" backLabel="Vehicles" only="fleet" />;
 }
 
 export default function VehiclePage(props: PageProps<"/fleet/[id]">) {

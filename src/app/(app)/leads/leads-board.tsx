@@ -1,17 +1,20 @@
 "use client";
 
-import { MapPin, UserRound } from "lucide-react";
+import { Copy, MapPin, MessageCircle, UserRound } from "lucide-react";
 import { useState } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
+import { editGlow } from "@/components/ui/row-actions";
+import { useToast } from "@/components/ui/toast";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { GodownGroup } from "@/components/ui/godown-group";
 import { SearchInput } from "@/components/ui/filters";
 import type { Lead } from "@/lib/data/types";
-import { formatShortDate } from "@/lib/format";
+import { formatDate, formatShortDate } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { categoryLabel } from "@/lib/product-options";
 
@@ -107,8 +110,20 @@ export function LeadsBoard({ leads, canConvert }: { leads: Row[]; canConvert: bo
           subtitle: `${formatShortDate(l.date)}${l.place ? ` · ${l.place}` : ""}${l.lat != null && l.lng != null ? ` · ${l.lat.toFixed(4)}, ${l.lng.toFixed(4)}` : ""}`,
           meta: (
             <span className="flex items-center gap-1.5">
-              {l.lat != null && <MapPin size={14} strokeWidth={1.75} className="text-ink-tertiary" aria-label="Location caught" />}
+              {l.lat != null && l.lng != null && (
+                <a
+                  href={`https://www.google.com/maps?q=${l.lat},${l.lng}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={`Open ${l.name}'s location in Google Maps`}
+                  className="grid size-8 place-items-center rounded-lg text-link"
+                >
+                  <MapPin size={16} strokeWidth={1.9} aria-hidden />
+                </a>
+              )}
               <Chip tone={l.status === "converted" ? "good" : "accent"}>{l.status === "converted" ? "Converted" : "Open"}</Chip>
+              <LeadShare lead={l} />
             </span>
           ),
         })}
@@ -145,6 +160,7 @@ export function LeadsBoard({ leads, canConvert }: { leads: Row[]; canConvert: bo
               ),
           },
           { key: "status", header: "", cell: (l) => <Chip tone={l.status === "converted" ? "good" : "accent"}>{l.status === "converted" ? "Converted" : "Open"}</Chip> },
+          { key: "share", header: "", srHeader: "Share", align: "right", className: "w-[84px] whitespace-nowrap", cell: (l) => <LeadShare lead={l} /> },
         ]}
       />
           </GodownGroup>
@@ -152,5 +168,61 @@ export function LeadsBoard({ leads, canConvert }: { leads: Row[]; canConvert: bo
       })}
       {!canConvert && open.length > 0 && <p className="text-[13px] text-ink-secondary">Only the owner and the office can convert a lead to a party.</p>}
     </div>
+  );
+}
+
+/** The lead's details as a message: everything a colleague needs, with the spot on Google Maps. */
+function leadText(l: Row) {
+  return [
+    `Lead: ${l.name}`,
+    l.place && `Place: ${l.place}`,
+    l.mobile && `Mobile: +91 ${l.mobile}`,
+    l.kind && `Looks like: ${partyKindLabel(l.kind)}`,
+    l.interests?.length && `Interested in: ${l.interests.map(categoryLabel).join(", ")}`,
+    `Logged by ${l.loggedByName} on ${formatDate(l.date)}`,
+    l.lat != null && l.lng != null && `Location: https://www.google.com/maps?q=${l.lat},${l.lng}`,
+    l.notes && `Notes: ${l.notes}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+const shareButton = "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-stone-500 transition duration-150";
+
+/** Share a lead's details: on WhatsApp (pick the chat there), or copied as text to paste anywhere. */
+function LeadShare({ lead }: { lead: Row }) {
+  const toast = useToast();
+  return (
+    <span onClick={(e) => e.stopPropagation()} className="inline-flex items-center justify-end gap-0.5">
+      <button
+        type="button"
+        aria-label={`Share ${lead.name} on WhatsApp`}
+        title="Share on WhatsApp"
+        onClick={(e) => {
+          e.preventDefault();
+          window.open(whatsappUrl(leadText(lead)), "_blank", "noopener,noreferrer");
+        }}
+        className={`${shareButton} hover:text-[#1e9e55] hover:drop-shadow-[0_0_5px_rgba(30,158,85,0.75)]`}
+      >
+        <MessageCircle size={17} strokeWidth={2} aria-hidden />
+      </button>
+      <button
+        type="button"
+        aria-label={`Copy ${lead.name}'s details`}
+        title="Copy as text"
+        onClick={async (e) => {
+          e.preventDefault();
+          try {
+            await navigator.clipboard.writeText(leadText(lead));
+            toast("Lead details copied");
+          } catch {
+            toast("Couldn't copy here. Try Share on WhatsApp.", "error");
+          }
+        }}
+        className={`${shareButton} ${editGlow}`}
+      >
+        <Copy size={16} strokeWidth={1.9} aria-hidden />
+      </button>
+    </span>
   );
 }

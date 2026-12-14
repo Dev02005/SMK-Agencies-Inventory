@@ -369,7 +369,7 @@ const viewOptions: { value: ChartView; label: string; Icon: typeof ChartColumn }
 /** Three small icon buttons that pick how one chart is drawn; the figures stay the same. */
 export function ChartViewSwitch({ value, onChange, label }: { value: ChartView; onChange: (v: ChartView) => void; label: string }) {
   return (
-    <div role="group" aria-label={`Show ${label} as`} className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-card-subtle p-0.5">
+    <div role="group" aria-label={`Show ${label} as`} data-export-skip className="inline-flex shrink-0 items-center gap-0.5 rounded-lg bg-card-subtle p-0.5">
       {viewOptions.map(({ value: v, label: l, Icon }) => (
         <button
           key={v}

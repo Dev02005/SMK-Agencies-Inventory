@@ -16,7 +16,7 @@ const elsewhere = [
   { href: "/money/cash", title: "Staff cash book", description: "Day-by-day cash with each staff member" },
   { href: "/money/banks", title: "Bank book", description: "Each account with a running balance" },
   { href: "/people/salary", title: "Salary sheet", description: "This month's salary, loans and advances", ownerOnly: true },
-  { href: "/fleet/drivers", title: "Driver ledger", description: "Cash with each driver and hired lorry dues", ownerOnly: true },
+  { href: "/fleet", title: "Driver ledger", description: "Cash with each driver and hired lorry dues", ownerOnly: true },
   { href: "/sales/lorries", title: "Lorry sales", description: "Each company lorry and what it sold for", ownerOnly: true },
   { href: "/stock/lorries", title: "Lorry stock", description: "What is on lorries still selling", ownerOnly: true },
 ];

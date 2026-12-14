@@ -152,7 +152,7 @@ async function Staff() {
               <span className="text-[15px] font-normal text-ink-secondary">{rentedCount}</span>
             </h2>
             <div className="flex gap-2">
-              <ButtonLink href="/fleet/drivers" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              <ButtonLink href="/fleet" variant="secondary" size="sm" trailingIcon={ChevronRight}>
                 Drivers &amp; freight
               </ButtonLink>
               <ButtonLink href="/settings/lists" variant="secondary" size="sm" trailingIcon={ChevronRight}>
@@ -196,7 +196,7 @@ async function Staff() {
                   </span>
                   <span className="mt-0.5 block text-[13px] text-ink-secondary">Available to assign on a rented vehicle in Vehicles</span>
                 </span>
-                <ButtonLink href="/fleet" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                <ButtonLink href="/fleet/vehicles" variant="secondary" size="sm" trailingIcon={ChevronRight}>
                   Assign
                 </ButtonLink>
               </li>

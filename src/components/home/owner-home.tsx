@@ -7,9 +7,8 @@ import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
 import { getActivity, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
-import { lorryMissing } from "@/lib/lorries";
+import { lorryLeft, lorryMissing } from "@/lib/lorries";
 import { describeQuantities } from "@/lib/quantities";
-import { ActiveLorries } from "./active-lorries";
 import { DashboardActivity } from "./business-analytics";
 import { DashboardCalendar, type OrderReminder } from "./dashboard-calendar";
 import { DispatchBoxes } from "./dispatch-boxes";
@@ -95,12 +94,27 @@ async function Dashboard() {
     ...(owner
       ? [
           {
-            title: "Lorry papers missing",
-            href: "/purchases/lorries",
-            count: lorries.filter((l) => lorryMissing(l).length > 0).length,
+            // Company lorries still being sold off the truck: what is left, and any papers still missing.
+            title: "Lorries selling now",
+            href: "/sales/lorries",
+            count: lorries.filter((l) => !l.sold).length,
             items: lorries
-              .filter((l) => lorryMissing(l).length > 0)
-              .map((l) => ({ key: l.id, title: `Lorry ${l.lorryNo}${l.invoiceNo ? ` · inv ${l.invoiceNo}` : ""}`, detail: `Missing: ${lorryMissing(l).join(", ")}`, href: `/purchases/lorries/${l.id}` })),
+              .filter((l) => !l.sold)
+              .map((l) => ({
+                key: l.id,
+                title: `${l.lorryNo} · ${l.companyName}`,
+                detail: [`${describeQuantities(lorryLeft(l), products) || "nothing"} left`, lorryMissing(l).length > 0 && `Missing: ${lorryMissing(l).join(", ")}`].filter(Boolean).join(" · "),
+                href: `/sales/lorries/${l.id}`,
+              })),
+          },
+          {
+            // Sold out but not complete yet: the papers or the total still to fill in.
+            title: "Lorry papers missing",
+            href: "/sales/lorries",
+            count: lorries.filter((l) => l.sold && lorryMissing(l).length > 0).length,
+            items: lorries
+              .filter((l) => l.sold && lorryMissing(l).length > 0)
+              .map((l) => ({ key: l.id, title: `${l.lorryNo} · ${l.companyName} · sold out`, detail: `Missing: ${lorryMissing(l).join(", ")}`, href: `/sales/lorries/${l.id}` })),
           },
           {
             title: "Suspense loads without a buyer",
@@ -174,7 +188,6 @@ async function Dashboard() {
       </section>
 
       <NeedsApproval sections={sections} />
-      {user.role === "owner" && <ActiveLorries lorries={lorries} products={products} />}
       {user.role === "owner" && <SuspenseLoads loads={loads} />}
     </div>
   );

@@ -4,16 +4,14 @@ import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { ProductArt } from "@/components/stock/product-art";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { DataTable } from "@/components/ui/data-table";
-import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { ChevronRight } from "lucide-react";
+import { MovementsTable, newestFirst } from "./movements-table";
 import { cn } from "@/lib/cn";
 import { damageLabel, damageLine, withDamage, type DamageKind, type DamageLine } from "@/lib/damaged-bags";
 import { getDamagedStock, getMyGodowns, getProducts, getProfiles, getStockBalances, getStockMovements } from "@/lib/data";
-import { inDateFilter, type DatePreset } from "@/lib/date-filter";
-import { formatDate, formatNumber, formatShortDate } from "@/lib/format";
-import { pageDateFilter } from "@/lib/page-dates";
+import { formatNumber } from "@/lib/format";
 import { lineQty } from "@/lib/quantities";
 import { toMT } from "@/lib/sales";
 import { isLowStock } from "@/lib/limits";
@@ -22,10 +20,8 @@ export const metadata: Metadata = { title: "Godown stock" };
 
 /** Proposed low-stock levels until the owner sets them per product in Settings. */
 
-// Movements start on the last 7 days; there is one for every bill, purchase and transfer.
-const movementDates: DatePreset[] = ["7d", "today", "yesterday", "month"];
 
-export default function StockPage({ searchParams }: PageProps<"/stock">) {
+export default function StockPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
@@ -38,25 +34,25 @@ export default function StockPage({ searchParams }: PageProps<"/stock">) {
         }
       />
       <Suspense fallback={<ListSkeleton rows={8} />}>
-        <StockData searchParams={searchParams} />
+        <StockData />
       </Suspense>
     </div>
   );
 }
 
-async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["searchParams"] }) {
-  const [balances, damagedStock, godowns, products, all, dates, profiles] = await Promise.all([
+async function StockData() {
+  const [balances, damagedStock, godowns, products, all, profiles] = await Promise.all([
     getStockBalances(),
     getDamagedStock(),
     getMyGodowns(),
     getProducts(),
     getStockMovements(),
-    pageDateFilter(searchParams, movementDates),
     getProfiles(),
   ]);
   const inCharge = (ids: string[] = []) => ids.map((id) => profiles.find((p) => p.id === id)?.fullName).filter(Boolean).join(", ");
   const product = (id: string) => products.find((p) => p.id === id);
-  const movements = all.filter((m) => inDateFilter(m.date, dates));
+  const movements = all;
+  const recent = [...all].sort(newestFirst).slice(0, 10);
   // "Maha PPC (Torn)" and "Maha PPC (Clotted)": each kind of damaged bag kept apart from the good stock.
   const itemName = (m: { productId: string; damaged?: boolean; damage?: DamageKind; line?: DamageLine }) =>
     withDamage(product(m.productId)?.name ?? "Unknown product", m.line ?? damageLine(m));
@@ -127,30 +123,19 @@ async function StockData({ searchParams }: { searchParams: PageProps<"/stock">["
         )}
       />
 
-      <h2 className="pt-2 text-[22px] font-semibold tracking-[-0.3px] text-ink">Movements</h2>
-      <DataTools title="Godown stock" presets={movementDates} />
-      <DataTable
-        rows={movements}
-        empty="No stock moved in these dates."
-        rowKey={(m) => m.id}
-        mobile={(m) => ({
-          title: itemName(m),
-          subtitle: `${formatShortDate(m.date)} · ${godowns.find((g) => g.id === m.godownId)?.name} · ${m.ref}`,
-          value: <span className={m.qty > 0 ? "text-good" : undefined}>{m.qty > 0 ? "+" : "−"} {lineQty(Math.abs(m.qty), product(m.productId))}</span>,
-        })}
-        columns={[
-          { key: "date", header: "Date", cell: (m) => formatDate(m.date), className: "whitespace-nowrap" },
-          { key: "product", header: "Product", cell: (m) => itemName(m) },
-          { key: "godown", header: "Godown", cell: (m) => godowns.find((g) => g.id === m.godownId)?.name, className: "text-ink-secondary" },
-          { key: "ref", header: "Against", cell: (m) => m.ref, className: "text-ink-secondary" },
-          {
-            key: "qty",
-            header: "In / out",
-            align: "right",
-            cell: (m) => <span className={m.qty > 0 ? "text-good" : undefined}>{m.qty > 0 ? "+" : "−"} {lineQty(Math.abs(m.qty), product(m.productId))}</span>,
-          },
-        ]}
-      />
+      {/* The 10 latest movements here; every one, with filters, on Stock › Movements. */}
+      <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
+        <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">Recent movements</h2>
+        <span className="text-[13px] text-ink-secondary">The latest {Math.min(10, movements.length)} of {movements.length}</span>
+      </div>
+      <MovementsTable movements={recent} products={products} godowns={godowns} empty="No stock has moved yet." />
+      {movements.length > 0 && (
+        <div className="flex justify-center">
+          <ButtonLink href="/stock/movements" variant="secondary" trailingIcon={ChevronRight}>
+            See all movements
+          </ButtonLink>
+        </div>
+      )}
     </div>
   );
 }

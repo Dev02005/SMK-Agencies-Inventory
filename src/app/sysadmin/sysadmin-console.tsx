@@ -64,7 +64,7 @@ const appModules: { group: string; items: { href: string; label: string; hint: s
     items: [
       { href: "/parties", label: "Parties", hint: "Customers, sub-dealers, suppliers & credit limits" },
       { href: "/people", label: "People", hint: "Staff, salary & tours" },
-      { href: "/fleet", label: "Vehicles", hint: "Own & rented commercial fleet" },
+      { href: "/fleet/vehicles", label: "Vehicles", hint: "Own & rented commercial fleet" },
       { href: "/analytics", label: "Analytics", hint: "Live ERP insights, trends, stock & ageing" },
       { href: "/reports", label: "Reports", hint: "Daybook, GST, ledger & stock reports" },
       { href: "/personal", label: "Personal vault", hint: "Chits, rents, personal banks & notes" },

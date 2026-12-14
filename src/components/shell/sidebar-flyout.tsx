@@ -5,7 +5,7 @@ import type { LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
-import type { Section } from "@/lib/sections";
+import { toneText, type Section } from "@/lib/sections";
 
 /**
  * The narrowed sidebar: one icon for a group (Sales, Money, Records) and, beside it, a small list of the group's
@@ -89,7 +89,7 @@ export function SidebarFlyout({ label, icon: Icon, items, active }: { label: str
         )}
       >
         {containsActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand" aria-hidden="true" />}
-        <Icon size={18} strokeWidth={containsActive ? 2.2 : 1.8} aria-hidden />
+        <Icon size={18} strokeWidth={containsActive ? 2.2 : 1.8} className={items[0] ? toneText[items[0].tone] : undefined} aria-hidden />
       </button>
 
       {open &&
