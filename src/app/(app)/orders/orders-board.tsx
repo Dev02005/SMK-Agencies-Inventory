@@ -71,8 +71,12 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
       ? (a.deliverBy ?? "9999").localeCompare(b.deliverBy ?? "9999") || a.date.localeCompare(b.date)
       : (sort === "oldest" ? 1 : -1) * (a.date.localeCompare(b.date) || a.orderNo - b.orderNo),
   );
-  // Grouped by the day the order was placed, the days in the list's own order (oldest or newest first).
-  const days = [...new Set(rows.map((o) => o.date))].map((date) => ({ date, list: rows.filter((o) => o.date === date) }));
+  // Grouped by the delivery date (the day placed, for an order with none set), oldest or newest first.
+  const groupDate = (o: Row) => o.deliverBy || o.date;
+  const dayDir = sort === "newest" ? -1 : 1;
+  const days = [...new Set(rows.map(groupDate))]
+    .sort((a, b) => dayDir * a.localeCompare(b))
+    .map((date) => ({ date, list: rows.filter((o) => groupDate(o) === date) }));
   const topItems = (list: Row[]) => {
     const qty = new Map<string, number>();
     for (const l of list.flatMap((o) => o.lines)) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.qty);
