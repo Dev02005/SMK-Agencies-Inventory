@@ -218,12 +218,14 @@ export function PurchasesList({
 
   return (
     <div className="space-y-4">
-      <StatRow>
-        <StatCard label="Purchased" value={formatINR(approved.reduce((s, p) => s + p.total, 0))} hint={`${approved.length} ${approved.length === 1 ? "lorry" : "lorries"}`} />
-        <StatCard label="Cement" value={`${formatNumber(periodQty.bags)} bags`} hint={`${formatNumber(periodQty.cementMT)} MT`} />
-        <StatCard label="Steel" value={`${formatNumber(periodQty.steelMT)} MT`} hint={`${formatNumber(periodQty.kg)} kg`} />
-        <StatCard label="Waiting approval" value={waiting} tone={waiting > 0 ? "warning" : undefined} hint={waiting === 1 ? "purchase, any date" : "purchases, any date"} />
-      </StatRow>
+      {recent && (
+        <StatRow>
+          <StatCard label="Purchased" value={formatINR(approved.reduce((s, p) => s + p.total, 0))} hint={`${approved.length} ${approved.length === 1 ? "lorry" : "lorries"}`} />
+          <StatCard label="Cement" value={`${formatNumber(periodQty.bags)} bags`} hint={`${formatNumber(periodQty.cementMT)} MT`} />
+          <StatCard label="Steel" value={`${formatNumber(periodQty.steelMT)} MT`} hint={`${formatNumber(periodQty.kg)} kg`} />
+          <StatCard label="Waiting approval" value={waiting} tone={waiting > 0 ? "warning" : undefined} hint={waiting === 1 ? "purchase, any date" : "purchases, any date"} />
+        </StatRow>
+      )}
       <DataTools
         title="Purchases"
         presets={presets}
@@ -276,42 +278,48 @@ export function PurchasesList({
         </p>
       )}
 
-      {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No purchases for these dates.</div>}
-      {groups.map((g) => {
-        const open = opened.includes(g.name);
-        return (
-          <section key={g.name} aria-label={g.name} className="space-y-2">
-            <button
-              type="button"
-              onClick={() => toggle(g.name)}
-              aria-expanded={open}
-              className="surface flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-subtle md:px-6"
-            >
-              <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
-              <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[16px] font-semibold text-ink">{g.name}</span>
-                <span className="block text-[13px] text-ink-secondary">
-                  {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"} · {formatINR(g.rows.reduce((sum, p) => sum + p.total, 0))}
-                </span>
-                <span className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Material purchased">
-                  {materialsIn(g.rows).map((m) => (
-                    <span key={m.id} className="inline-flex items-baseline gap-1.5 rounded-full border border-hairline bg-card px-2.5 py-0.5 text-[12.5px] whitespace-nowrap">
-                      <span className="font-medium text-ink">{m.name}</span>
-                      <span className="tabular-nums text-ink-secondary">{m.qty}</span>
+      {recent ? (
+        <>
+          {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No purchases for these dates.</div>}
+          {groups.map((g) => {
+            const open = opened.includes(g.name);
+            return (
+              <section key={g.name} aria-label={g.name} className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => toggle(g.name)}
+                  aria-expanded={open}
+                  className="surface flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-subtle md:px-6"
+                >
+                  <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
+                  <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[16px] font-semibold text-ink">{g.name}</span>
+                    <span className="block text-[13px] text-ink-secondary">
+                      {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"} · {formatINR(g.rows.reduce((sum, p) => sum + p.total, 0))}
                     </span>
-                  ))}
-                </span>
-              </span>
-              <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
-                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesIn(g.rows))} MT</span>
-                in{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
-              </span>
-            </button>
-            {open && table(g.rows)}
-          </section>
-        );
-      })}
+                    <span className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Material purchased">
+                      {materialsIn(g.rows).map((m) => (
+                        <span key={m.id} className="inline-flex items-baseline gap-1.5 rounded-full border border-hairline bg-card px-2.5 py-0.5 text-[12.5px] whitespace-nowrap">
+                          <span className="font-medium text-ink">{m.name}</span>
+                          <span className="tabular-nums text-ink-secondary">{m.qty}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
+                    <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesIn(g.rows))} MT</span>
+                    in{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
+                  </span>
+                </button>
+                {open && table(g.rows)}
+              </section>
+            );
+          })}
+        </>
+      ) : (
+        table(rows, true)
+      )}
     </div>
   );
 }

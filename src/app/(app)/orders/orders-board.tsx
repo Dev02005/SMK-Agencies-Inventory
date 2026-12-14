@@ -148,11 +148,13 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
 
   return (
     <div className="space-y-4">
-      <StatRow>
-        <StatCard label="New today" value={orders.filter((o) => o.status === "new" && o.date === today).length} tone="warning" hint="to confirm" />
-        <StatCard label="Waiting to send" value={orders.filter(isPending).length} hint={describeQuantities(pendingLines, products) || "nothing"} />
-        <StatCard label="Past delivery date" value={late.length} tone={late.length ? "danger" : "good"} />
-      </StatRow>
+      {recent && (
+        <StatRow>
+          <StatCard label="New today" value={orders.filter((o) => o.status === "new" && o.date === today).length} tone="warning" hint="to confirm" />
+          <StatCard label="Waiting to send" value={orders.filter(isPending).length} hint={describeQuantities(pendingLines, products) || "nothing"} />
+          <StatCard label="Past delivery date" value={late.length} tone={late.length ? "danger" : "good"} />
+        </StatRow>
+      )}
 
       {/* One Filter & sort button: dates, order and which orders; then search and Download. */}
       <DataTools
@@ -183,26 +185,32 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
         <SearchInput value={query} onChange={setQuery} placeholder="Search party, order no. or place" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </DataTools>
 
-      {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No orders here.</div>}
-      {/* One table per day, as godowns on Godown sales: only days with orders, in the chosen order; one open at a time. */}
-      {days.map(({ date, list }, i) => {
-        const waitingHere = list.filter((o) => o.status === "new").length;
-        return (
-          <GodownGroup
-            key={date}
-            name={formatDate(date)}
-            icon={CalendarDays}
-            top={topItems(list)}
-            line={`${list.length} ${list.length === 1 ? "order" : "orders"}`}
-            warning={waitingHere > 0 ? `${waitingHere} waiting approval` : undefined}
-            value={describeQuantities(list.flatMap((o) => o.lines), products) || "–"}
-            valueLabel="ordered"
-            defaultOpen={i === 0}
-          >
-            {table(list)}
-          </GodownGroup>
-        );
-      })}
+      {recent ? (
+        <>
+          {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No orders here.</div>}
+          {/* One table per day, as godowns on Godown sales: only days with orders, in the chosen order; one open at a time. */}
+          {days.map(({ date, list }, i) => {
+            const waitingHere = list.filter((o) => o.status === "new").length;
+            return (
+              <GodownGroup
+                key={date}
+                name={formatDate(date)}
+                icon={CalendarDays}
+                top={topItems(list)}
+                line={`${list.length} ${list.length === 1 ? "order" : "orders"}`}
+                warning={waitingHere > 0 ? `${waitingHere} waiting approval` : undefined}
+                value={describeQuantities(list.flatMap((o) => o.lines), products) || "–"}
+                valueLabel="ordered"
+                defaultOpen={i === 0}
+              >
+                {table(list)}
+              </GodownGroup>
+            );
+          })}
+        </>
+      ) : (
+        table(rows, true)
+      )}
     </div>
   );
 }

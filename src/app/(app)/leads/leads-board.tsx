@@ -123,11 +123,13 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
 
   return (
     <div className="space-y-4">
-      <StatRow>
-        <StatCard label="Open leads" value={open.length} hint="waiting for review" />
-        <StatCard label="Converted" value={leads.filter((l) => l.status === "converted").length} hint="became a party" />
-        <StatCard label="With location" value={leads.filter((l) => l.lat != null).length} hint={`of ${leads.length} total`} />
-      </StatRow>
+      {recent && (
+        <StatRow>
+          <StatCard label="Open leads" value={open.length} hint="waiting for review" />
+          <StatCard label="Converted" value={leads.filter((l) => l.status === "converted").length} hint="became a party" />
+          <StatCard label="With location" value={leads.filter((l) => l.lat != null).length} hint={`of ${leads.length} total`} />
+        </StatRow>
+      )}
 
       {/* Dates (as on every list), which leads to show, and the order; then search and Download / Share. */}
       <DataTools
@@ -173,27 +175,33 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
         <SearchInput value={query} onChange={setQuery} placeholder="Search name, place or mobile" className="min-w-0 flex-1 md:w-80 md:flex-none" />
       </DataTools>
 
-      {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No leads here.</div>}
-      {/* One table per staff member, the one who brought the most leads first (as godowns on Godown sales). */}
-      {people.map(({ name, list }, i) => {
-        const kinds = new Map<string, number>();
-        for (const l of list) if (l.kind) kinds.set(l.kind, (kinds.get(l.kind) ?? 0) + 1);
-        const converted = list.filter((l) => l.status === "converted").length;
-        return (
-          <GodownGroup
-            key={name}
-            name={name}
-            icon={UserRound}
-            top={[...kinds].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ label: partyKindLabel(k), qty: String(n) }))}
-            line={`${converted} converted${list.length - converted > 0 ? ` · ${list.length - converted} open` : ""}`}
-            value={String(list.length)}
-            valueLabel={list.length === 1 ? "lead" : "leads"}
-            defaultOpen={i === 0}
-          >
-      {table(list)}
-          </GodownGroup>
-        );
-      })}
+      {recent ? (
+        <>
+          {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No leads here.</div>}
+          {/* One table per staff member, the one who brought the most leads first (as godowns on Godown sales). */}
+          {people.map(({ name, list }, i) => {
+            const kinds = new Map<string, number>();
+            for (const l of list) if (l.kind) kinds.set(l.kind, (kinds.get(l.kind) ?? 0) + 1);
+            const converted = list.filter((l) => l.status === "converted").length;
+            return (
+              <GodownGroup
+                key={name}
+                name={name}
+                icon={UserRound}
+                top={[...kinds].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, n]) => ({ label: partyKindLabel(k), qty: String(n) }))}
+                line={`${converted} converted${list.length - converted > 0 ? ` · ${list.length - converted} open` : ""}`}
+                value={String(list.length)}
+                valueLabel={list.length === 1 ? "lead" : "leads"}
+                defaultOpen={i === 0}
+              >
+                {table(list)}
+              </GodownGroup>
+            );
+          })}
+        </>
+      ) : (
+        table(rows, true)
+      )}
       {!canConvert && open.length > 0 && <p className="text-[13px] text-ink-secondary">Only the owner and the office can convert a lead to a party.</p>}
     </div>
   );

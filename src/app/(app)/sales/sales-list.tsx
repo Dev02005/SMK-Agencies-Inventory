@@ -386,17 +386,19 @@ export function SalesList({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
-        <StatCard label="Sales" value={formatINR(saved.reduce((s, x) => s + x.total, 0))} hint={`${saved.length} ${saved.length === 1 ? "bill" : "bills"}`} />
-        <StatCard label="Cement" value={`${formatNumber(qty.bags)} bags`} hint={`${formatNumber(qty.cementMT)} MT`} />
-        <StatCard label="Steel" value={`${formatNumber(qty.steelMT)} MT`} hint={`${formatNumber(qty.kg)} kg`} />
-        <StatCard
-          label="Waiting approval"
-          value={inPeriod.filter((s) => s.status === "pending_approval").length}
-          tone="warning"
-          hint={inPeriod.filter((s) => s.status === "pending_approval").length === 1 ? "bill" : "bills"}
-        />
-      </div>
+      {recent && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+          <StatCard label="Sales" value={formatINR(saved.reduce((s, x) => s + x.total, 0))} hint={`${saved.length} ${saved.length === 1 ? "bill" : "bills"}`} />
+          <StatCard label="Cement" value={`${formatNumber(qty.bags)} bags`} hint={`${formatNumber(qty.cementMT)} MT`} />
+          <StatCard label="Steel" value={`${formatNumber(qty.steelMT)} MT`} hint={`${formatNumber(qty.kg)} kg`} />
+          <StatCard
+            label="Waiting approval"
+            value={inPeriod.filter((s) => s.status === "pending_approval").length}
+            tone="warning"
+            hint={inPeriod.filter((s) => s.status === "pending_approval").length === 1 ? "bill" : "bills"}
+          />
+        </div>
+      )}
 
       {/* One Filter & sort button opens dates, sort order, status and godown together; then search and Download / Share. */}
       <DataTools
@@ -455,61 +457,67 @@ export function SalesList({
         </p>
       )}
 
-      {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No bills for these dates.</div>}
-      {groups.map((g) => {
-        const open = opened.includes(g.name);
-        const waitingHere = g.rows.filter((s) => s.status === "pending_approval").length;
-        const billed = g.rows.filter((s) => s.status === "saved");
-        const top = topItems(g.rows);
-        return (
-          <section key={g.name} aria-label={g.name} className="space-y-2">
-            <button
-              type="button"
-              onClick={() => toggle(g.name)}
-              aria-expanded={open}
-              className="surface flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-subtle md:px-6"
-            >
-              <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
-              <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
-                  <span className="min-w-0 truncate text-[16px] font-semibold text-ink">{g.name}</span>
-                  {top.length > 0 && (
-                    <span className="text-[13px] font-medium tabular-nums text-ink-secondary">
-                      {top.map((t, i) => (
-                        <span key={t.id}>
-                          {i > 0 && <span className="px-1.5 text-ink-tertiary">|</span>}
-                          {t.label}: <span className="text-ink">{t.qty}</span>
+      {recent ? (
+        <>
+          {groups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No bills for these dates.</div>}
+          {groups.map((g) => {
+            const open = opened.includes(g.name);
+            const waitingHere = g.rows.filter((s) => s.status === "pending_approval").length;
+            const billed = g.rows.filter((s) => s.status === "saved");
+            const top = topItems(g.rows);
+            return (
+              <section key={g.name} aria-label={g.name} className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => toggle(g.name)}
+                  aria-expanded={open}
+                  className="surface flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-card-subtle md:px-6"
+                >
+                  <ChevronDown size={18} strokeWidth={2} className={cn("shrink-0 text-ink-secondary transition-transform", !open && "-rotate-90")} aria-hidden />
+                  <Warehouse size={18} strokeWidth={1.9} className="shrink-0 text-accent" aria-hidden />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                      <span className="min-w-0 truncate text-[16px] font-semibold text-ink">{g.name}</span>
+                      {top.length > 0 && (
+                        <span className="text-[13px] font-medium tabular-nums text-ink-secondary">
+                          {top.map((t, i) => (
+                            <span key={t.id}>
+                              {i > 0 && <span className="px-1.5 text-ink-tertiary">|</span>}
+                              {t.label}: <span className="text-ink">{t.qty}</span>
+                            </span>
+                          ))}
                         </span>
-                      ))}
+                      )}
+                    </span>
+                    <span className="block text-[13px] text-ink-secondary">
+                      {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"}
+                      {billed.length > 0 && ` · ${formatINR(billed.reduce((sum, x) => sum + x.total, 0))}`}
+                    </span>
+                    {/* Phones: the waiting tag sits under the name so the godown's name keeps its width. */}
+                    {waitingHere > 0 && (
+                      <span className="mt-1.5 block md:hidden">
+                        <Chip tone="warning">{waitingHere} waiting approval</Chip>
+                      </span>
+                    )}
+                  </span>
+                  {waitingHere > 0 && (
+                    <span className="hidden md:block">
+                      <Chip tone="warning">{waitingHere} waiting approval</Chip>
                     </span>
                   )}
-                </span>
-                <span className="block text-[13px] text-ink-secondary">
-                  {g.rows.length} {g.rows.length === 1 ? "bill" : "bills"}
-                  {billed.length > 0 && ` · ${formatINR(billed.reduce((sum, x) => sum + x.total, 0))}`}
-                </span>
-                {/* Phones: the waiting tag sits under the name so the godown's name keeps its width. */}
-                {waitingHere > 0 && (
-                  <span className="mt-1.5 block md:hidden">
-                    <Chip tone="warning">{waitingHere} waiting approval</Chip>
+                  <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
+                    <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.rows))} MT</span>
+                    out{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
                   </span>
-                )}
-              </span>
-              {waitingHere > 0 && (
-                <span className="hidden md:block">
-                  <Chip tone="warning">{waitingHere} waiting approval</Chip>
-                </span>
-              )}
-              <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
-                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesOut(g.rows))} MT</span>
-                out{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
-              </span>
-            </button>
-            {open && table(g.rows)}
-          </section>
-        );
-      })}
+                </button>
+                {open && table(g.rows)}
+              </section>
+            );
+          })}
+        </>
+      ) : (
+        table(rows, true)
+      )}
     </div>
   );
 }
