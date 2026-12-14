@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getCurrentUser, getLeads } from "@/lib/data";
-import { LeadsBoard } from "./leads-board";
+import { LeadsData } from "./leads-data";
 
 export const metadata: Metadata = { title: "Leads" };
 
@@ -17,13 +16,8 @@ export default function LeadsPage() {
         actions={<ButtonLink href="/leads/new">New lead</ButtonLink>}
       />
       <Suspense fallback={<ListSkeleton />}>
-        <LeadsData />
+        <LeadsData recent />
       </Suspense>
     </div>
   );
-}
-
-async function LeadsData() {
-  const [leads, user] = await Promise.all([getLeads(), getCurrentUser()]);
-  return <LeadsBoard leads={leads} canConvert={user.role === "owner" || user.role === "office"} />;
 }

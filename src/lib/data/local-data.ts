@@ -662,12 +662,6 @@ function writeStockMovements() {
   });
 }
 
-export function saveLocalStockMovement(movement: StockMovement): StockMovement {
-  stockMovements.push(movement);
-  writeStockMovements();
-  return movement;
-}
-
 export function saveLocalStockMovements(movements: StockMovement[]): StockMovement[] {
   stockMovements.push(...movements);
   writeStockMovements();

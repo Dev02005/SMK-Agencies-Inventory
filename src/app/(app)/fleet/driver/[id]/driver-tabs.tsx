@@ -5,8 +5,8 @@ import { Segmented } from "@/components/ui/segmented";
 
 type Tab = "profile" | "trips" | "map";
 
-/** A driver's page in three tabs: Profile, Trips and Map; one shows at a time. */
-export function DriverTabs({ profile, trips, map, tripCount }: { profile: ReactNode; trips: ReactNode; map: ReactNode; tripCount: number }) {
+/** A driver's page in three tabs: Profile, Trips (a rented vehicle's: Ledger) and Map; one shows at a time. */
+export function DriverTabs({ profile, trips, map, tripCount, tripsLabel = "Trips" }: { profile: ReactNode; trips: ReactNode; map: ReactNode; tripCount: number; tripsLabel?: string }) {
   const [tab, setTab] = useState<Tab>("profile");
   return (
     <div className="space-y-4">
@@ -17,7 +17,7 @@ export function DriverTabs({ profile, trips, map, tripCount }: { profile: ReactN
         onChange={setTab}
         options={[
           { value: "profile", label: "Profile" },
-          { value: "trips", label: `Trips (${tripCount})` },
+          { value: "trips", label: `${tripsLabel} (${tripCount})` },
           { value: "map", label: "Map" },
         ]}
       />

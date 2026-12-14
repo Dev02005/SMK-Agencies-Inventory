@@ -69,7 +69,7 @@ export function Sidebar({
           onClick={onNavigate}
           className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed && "justify-center p-1")}
         >
-          <Image src="/logo.png" alt="SKA" width={110} height={46} unoptimized className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
+          <Image src="/logo.png" alt="SKA" width={110} height={46} className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
           {!collapsed && (
             <div className="min-w-0">
               {/* The whole name, on two lines when it needs them ("Sri Kameswari / Agencies"), never cut short. */}

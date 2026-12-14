@@ -9,10 +9,10 @@ import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/form
 type TripRow = Awaited<ReturnType<typeof getDrivers>>["own"][number]["trips"][number];
 
 /**
- * Ledger of one driver's own trips, never another driver's: bill no, vehicle no, party name and unload destination
- * each their own column, and for a rented vehicle the freight per bag and the trip's freight besides.
+ * One of our drivers' own trips, never another driver's: bill no, vehicle no, party name and unload destination each
+ * their own column. (A rented vehicle's driver has a ledger instead.)
  */
-export function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boolean; empty: string }) {
+export function TripTable({ trips, empty }: { trips: TripRow[]; empty: string }) {
   return (
     <DataTable
       rows={trips}
@@ -21,8 +21,8 @@ export function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boo
       rowHref={(t) => `/sales/${t.saleId}`}
       mobile={(t) => ({
         title: t.partyName,
-        subtitle: [formatShortDate(t.date), t.billNo ? `Bill #${t.billNo}` : "Sale request", t.vehicleNo, rent && t.freightPerBag ? `@ ${formatINR(t.freightPerBag)}/bag` : undefined].filter(Boolean).join(" · "),
-        value: rent ? formatINR(t.freight) : t.destination,
+        subtitle: [formatShortDate(t.date), t.billNo ? `Bill #${t.billNo}` : "Sale request", t.vehicleNo].filter(Boolean).join(" · "),
+        value: t.destination,
       })}
       columns={[
         { key: "date", header: "Date", cell: (t) => formatDate(t.date), className: "whitespace-nowrap text-ink-secondary" },
@@ -31,12 +31,6 @@ export function TripTable({ trips, rent, empty }: { trips: TripRow[]; rent?: boo
         { key: "party", header: "Party name", cell: (t) => t.partyName },
         { key: "destination", header: "Unload destination", cell: (t) => t.destination ?? "—", className: "text-ink-secondary" },
         { key: "bags", header: "Bags", align: "right" as const, cell: (t) => formatNumber(t.bags) },
-        ...(rent
-          ? [
-              { key: "rate", header: "Freight / bag", align: "right" as const, cell: (t: TripRow) => (t.freightPerBag ? formatINR(t.freightPerBag) : "—") },
-              { key: "freight", header: "Freight", align: "right" as const, cell: (t: TripRow) => formatINR(t.freight) },
-            ]
-          : []),
         { key: "costs", header: "Vehicle costs", align: "right" as const, cell: (t) => (t.costs ? formatINR(t.costs) : "—") },
       ]}
     />

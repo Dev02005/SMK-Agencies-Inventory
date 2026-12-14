@@ -402,24 +402,6 @@ export async function deleteGodown(id: string): Promise<string | null> {
   });
 }
 
-/** What products can be stored and billed from a godown. */
-export async function getProductsForGodown(godownId: string): Promise<Product[]> {
-  await live();
-  const godown = base.godowns.find((g) => g.id === godownId);
-  if (!godown) return base.products;
-  if (godown.linkAllProducts) return base.products;
-  if (godown.productIds && godown.productIds.length > 0) {
-    const set = new Set(godown.productIds);
-    const matched = base.products.filter((p) => set.has(p.id));
-    if (matched.length > 0) return matched;
-  }
-  if (godown.own) return base.products;
-  // Fallback for company godowns without explicit settings: match brand in godown name
-  const nameLower = godown.name.toLowerCase();
-  const matched = base.products.filter((p) => nameLower.includes(p.brand.toLowerCase()));
-  return matched.length > 0 ? matched : base.products;
-}
-
 export async function getProducts() {
   await live();
   return base.products;
@@ -581,7 +563,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
           kind: "freight",
           ref: s.billNo ? `Freight, Bill ${s.billNo}` : "Freight, sale request",
           href: `/sales/${s.id}`,
-          narration: `${tripBags(s)} bags × ${formatRate(s.freightPerBag ?? 0)} · ${s.vehicleNo ?? "vehicle"} · to ${partyName(s.partyId)}${s.rentDriver ? ` · driver ${s.rentDriver.name}` : ""}`,
+          narration: `${tripBags(s)} bags × ${formatRate(s.freightPerBag ?? 0)} · ${s.vehicleNo ?? "vehicle"} · to ${partyName(s.partyId)}${s.destination ? `, ${s.destination}` : ""}${s.rentDriver ? ` · driver ${s.rentDriver.name}` : ""}`,
           debit: 0,
           credit: s.freight ?? 0,
         }),
@@ -3013,13 +2995,6 @@ export async function getVehicleLoads({ samples = false }: { samples?: boolean }
   const waiting = (l: VehicleLoad) => (l.assigned || l.cancelled ? 1 : 0);
   // Sample loads (mock.ts) are listed with the saved ones but never saved.
   return [...localVehicleLoads(), ...(samples ? mockVehicleLoads(today) : [])].sort((a, b) => waiting(a) - waiting(b) || a.date.localeCompare(b.date) || a.loadNo - b.loadNo).map(loadView);
-}
-
-export async function getVehicleLoad(id: string): Promise<VehicleLoadView | undefined> {
-  await live();
-  if ((await getCurrentUser()).role !== "owner") return undefined;
-  const load = [...localVehicleLoads(), ...mockVehicleLoads(today)].find((l) => l.id === id);
-  return load && loadView(load);
 }
 
 export type AddVehicleLoadInput = Pick<VehicleLoad, "date" | "godownId" | "vehicleId" | "vehicleNo" | "rented" | "driver" | "lines" | "note">;

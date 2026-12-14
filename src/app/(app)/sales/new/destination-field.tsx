@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Field, inputClass } from "@/components/ui/field";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { createDestination, createRentDriver } from "./actions";
+import { createDestination } from "./actions";
 
 type AddResult = { ok: true; name: string; added: boolean } | { ok: false; problem: string };
 
@@ -130,24 +130,6 @@ export function DestinationField({
       newPlaceholder="Village or town"
       onAdd={createDestination}
       addedMessage={(name, added) => (added ? `${name} added to destinations` : `${name} is already in the list`)}
-    />
-  );
-}
-
-/** The driver of a rented vehicle: the saved rent drivers, with "Add driver" for a new one. */
-export function RentDriverField({ value, onChange, drivers }: { value: string; onChange: (value: string) => void; drivers: string[] }) {
-  return (
-    <PickOrAddField
-      label="Driver"
-      placeholder="Choose the rent driver"
-      value={value}
-      onChange={onChange}
-      items={drivers}
-      addLabel="Add driver"
-      newLabel="New rent driver"
-      newPlaceholder="Driver's name"
-      onAdd={createRentDriver}
-      addedMessage={(name, added) => (added ? `${name} added to rent drivers` : `${name} is already in the list`)}
     />
   );
 }

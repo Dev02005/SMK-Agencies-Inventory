@@ -59,8 +59,6 @@ export const orderStatus: Record<OrderStatus, { label: string; tone: ChipTone }>
   cancelled: { label: "Cancelled", tone: "danger" },
 };
 
-export const orderSourceLabels = { staff: "By staff", phone: "By phone", sub_dealer: "Sub-dealer app", customer: "Customer, online" } as const;
-
 export const quotationStatus: Record<QuotationStatus, { label: string; tone: ChipTone }> = {
   draft: { label: "Draft", tone: "neutral" },
   sent: { label: "Sent", tone: "accent" },

@@ -82,13 +82,6 @@ export function useBankBook(): Book {
   return useSyncExternalStore(subscribe, read, () => empty);
 }
 
-export function addBankAccount(account: Omit<LocalBankAccount, "id">): LocalBankAccount {
-  const saved = { ...account, id: `local-${Date.now().toString(36)}` };
-  const book = read();
-  write({ ...book, accounts: [...book.accounts, saved] });
-  return saved;
-}
-
 export function addBankEntries(entries: Omit<LocalBankEntry, "id">[]) {
   const book = read();
   const stamp = Date.now().toString(36);

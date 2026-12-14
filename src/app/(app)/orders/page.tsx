@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getOrders, getProducts, getToday } from "@/lib/data";
-import { OrdersBoard } from "./orders-board";
+import { OrdersData } from "./orders-data";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -21,13 +20,8 @@ export default function OrdersPage() {
         }
       />
       <Suspense fallback={<ListSkeleton />}>
-        <OrdersData />
+        <OrdersData recent />
       </Suspense>
     </div>
   );
-}
-
-async function OrdersData() {
-  const [orders, products] = await Promise.all([getOrders(), getProducts()]);
-  return <OrdersBoard orders={orders} products={products} today={await getToday()} />;
 }

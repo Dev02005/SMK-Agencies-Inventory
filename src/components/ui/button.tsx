@@ -162,38 +162,3 @@ export function IconButtonLink({
     />
   );
 }
-
-/**
- * Data table action icon button matching ICON_STYLES.md Section 6.
- * Standard size={16}, subtle hover state on table rows.
- */
-export function TableActionButton({
-  icon: Icon,
-  title,
-  onClick,
-  className,
-  size = 16,
-  ...props
-}: {
-  icon: LucideIcon;
-  title: string;
-  onClick?: () => void;
-  className?: string;
-  size?: number;
-} & Omit<ComponentProps<"button">, "title">) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className={cn(
-        "cursor-pointer rounded-lg p-1.5 text-ink-tertiary transition-colors hover:bg-card-subtle hover:text-ink",
-        className,
-      )}
-      {...props}
-    >
-      <Icon size={size} strokeWidth={2} aria-hidden />
-    </button>
-  );
-}

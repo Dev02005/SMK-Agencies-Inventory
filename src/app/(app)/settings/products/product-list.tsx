@@ -756,8 +756,3 @@ function AddProductForm({
     </form>
   );
 }
-
-/** Standalone export for backwards compatibility. */
-export function AddProduct({ brands }: { brands: string[] }) {
-  return <AddProductForm existingCategories={POPULAR_CATEGORIES} existingBrands={brands} />;
-}

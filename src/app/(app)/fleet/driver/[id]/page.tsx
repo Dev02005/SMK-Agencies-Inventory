@@ -8,8 +8,10 @@ import { OwnerPage } from "@/components/auth/owner-only";
 import { TripTable } from "@/components/fleet/drivers-panel";
 import { BackLink, DetailList, ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getDrivers, getVehicle } from "@/lib/data";
+import { getDrivers, getPartyLedger, getVehicle } from "@/lib/data";
+import type { LedgerEntry } from "@/lib/data/types";
 import { formatBalance, formatINR } from "@/lib/format";
+import { LedgerView } from "@/app/(app)/parties/[id]/ledger-view";
 import { DriverTabs } from "./driver-tabs";
 
 export const metadata: Metadata = { title: "Driver" };
@@ -105,7 +107,10 @@ async function Driver({ params }: { params: PageProps<"/fleet/driver/[id]">["par
     </div>
   );
 
-  const tripsTab = <TripTable trips={trips} rent={Boolean(rent)} empty="No trips yet." />;
+  // A rented vehicle's trips as a ledger: the owner's account (each trip's freight in credit, payments in debit),
+  // or, with no owner saved, the trips' freight running up.
+  const ledger: LedgerEntry[] | undefined = rent ? (rent.partyId ? await getPartyLedger(rent.partyId) : freightLedger(trips)) : undefined;
+  const tripsTab = ledger ? <LedgerView entries={ledger} partyName={[vehicle?.number, name].filter(Boolean).join(" ")} /> : <TripTable trips={trips} empty="No trips yet." />;
 
   const map = vehicle?.gps ? (
     <FleetMap vehicles={[{ id: vehicle.id, label: vehicle.number, ...vehicle.gps }]} route={[]} places={[]} />
@@ -121,7 +126,37 @@ async function Driver({ params }: { params: PageProps<"/fleet/driver/[id]">["par
   return (
     <>
       <PageHeader title={name} subtitle={[ours ? "Our driver" : "Rented vehicle's driver", vehicle?.number, mobile && `+91 ${mobile}`].filter(Boolean).join(" · ")} />
-      <DriverTabs profile={profile} trips={tripsTab} map={map} tripCount={trips.length} />
+      <DriverTabs profile={profile} trips={tripsTab} map={map} tripCount={ledger ? ledger.length : trips.length} tripsLabel={ledger ? "Ledger" : "Trips"} />
     </>
   );
+}
+
+type Trip = Awaited<ReturnType<typeof getDrivers>>["rented"][number]["trips"][number];
+
+/** A rented vehicle with no owner saved: each trip's freight owed, oldest first, the balance running in credit. */
+function freightLedger(trips: Trip[]): LedgerEntry[] {
+  let balance = 0;
+  return [...trips]
+    .filter((t) => t.freight > 0)
+    .sort((a, b) => a.date.localeCompare(b.date) || (a.billNo ?? 0) - (b.billNo ?? 0))
+    .map((t) => {
+      balance -= t.freight;
+      return {
+        date: t.date,
+        kind: "freight" as const,
+        ref: t.billNo ? `Freight, Bill ${t.billNo}` : "Freight, sale request",
+        href: `/sales/${t.saleId}`,
+        narration: [
+          `${t.bags} bags × ₹${t.freightPerBag.toLocaleString("en-IN", { maximumFractionDigits: 2 })}`,
+          t.vehicleNo,
+          `to ${t.partyName}${t.destination ? `, ${t.destination}` : ""}`,
+          t.costs ? `vehicle costs ${formatINR(t.costs)} (ours)` : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        debit: 0,
+        credit: t.freight,
+        balance,
+      };
+    });
 }

@@ -33,4 +33,3 @@
 - [ ] Try placing an order from the customer portal with a real customer sign-in, then approve it as an admin.
 - [ ] Orders made before 2026-12-13 show the owner as "placed by" (the real person was never saved).
 - [ ] Security: the hidden SysAdmin sign-in accepts "sysadmin" / 000000 until a PIN is set; a session whose person was removed acts as the first profile (likely the owner); an admin with limited screens can lift their own limits in staff details.
-- [ ] `src/components/home/active-lorries.tsx` is no longer used (its lorries are in Needs your approval); delete it when agreed.

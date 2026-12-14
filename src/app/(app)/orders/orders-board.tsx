@@ -12,6 +12,7 @@ import { GodownGroup } from "@/components/ui/godown-group";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import { RowActions } from "@/components/ui/row-actions";
+import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Order, OrderStatus, Product } from "@/lib/data/types";
@@ -29,7 +30,8 @@ const sortLabels: Record<Sort, string> = { newest: "Newest first", oldest: "Olde
 
 const isPending = (o: Row) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched";
 
-export function OrdersBoard({ orders, products, today }: { orders: Row[]; products: Product[]; today: string }) {
+/** Orders: on the main page only the latest, with See all; on See all every order, with filters (This month first). */
+export function OrdersBoard({ orders, products, today, recent = false }: { orders: Row[]; products: Product[]; today: string; recent?: boolean }) {
   const [role] = useViewAs();
   // Edit for everyone who takes orders; Delete for an admin (the owner role).
   const actions = (o: Row) => (
@@ -92,6 +94,58 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
   const pendingLines = orders.filter(isPending).flatMap((o) => o.lines.map((l) => ({ productId: l.productId, qty: l.qty - l.dispatched })));
   const late = orders.filter((o) => isPending(o) && o.deliverBy && o.deliverBy < today);
 
+  // One table: each day's orders, and the Recent table under the list (`flat`, with each order's date).
+  const table = (list: Row[], flat = false) => (
+    <DataTable
+      rows={list}
+      rowKey={(o) => o.id}
+      rowHref={(o) => `/orders/${o.id}`}
+      empty="No orders here."
+      mobile={(o) => ({
+        title: o.partyName,
+        subtitle: `#${o.orderNo} · ${flat ? `${formatShortDate(o.date)} · ` : ""}${describeQuantities(o.lines, products)}${o.deliverBy ? ` · by ${formatShortDate(o.deliverBy)}` : ""}`,
+        meta: (
+          <span className="flex items-center gap-2">
+            <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>
+            {actions(o)}
+          </span>
+        ),
+      })}
+      columns={[
+        {
+          // In a day's table the day is the heading; the flat list shows each order's date under its number.
+          key: "no",
+          header: flat ? "Order / date" : "Order",
+          cell: (o) =>
+            flat ? (
+              <div className="py-0.5">
+                <span className="font-medium text-ink">#{o.orderNo}</span>
+                <span className="block whitespace-nowrap text-ink-secondary">{formatShortDate(o.date)}</span>
+              </div>
+            ) : (
+              `#${o.orderNo}`
+            ),
+        },
+        { key: "party", header: "Party", cell: (o) => o.partyName },
+        { key: "qty", header: "Quantity", cell: (o) => describeQuantities(o.lines, products), className: "whitespace-nowrap text-ink-secondary" },
+        {
+          key: "by",
+          header: "Deliver by",
+          cell: (o) =>
+            o.deliverBy ? <span className={isPending(o) && o.deliverBy < today ? "text-danger" : "text-ink-secondary"}>{formatShortDate(o.deliverBy)}</span> : "–",
+          className: "whitespace-nowrap",
+        },
+        { key: "taken", header: "Placed by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
+        { key: "status", header: "", cell: (o) => <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip> },
+        { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: (o) => actions(o) },
+      ]}
+    />
+  );
+
+  // Main page, under the list: the latest orders, newest first, from any date; every one, with filters, is on See all.
+  const latest = recent ? [...orders].sort((a, b) => b.date.localeCompare(a.date) || b.orderNo - a.orderNo).slice(0, RECENT_COUNT) : [];
+
+
   return (
     <div className="space-y-4">
       <StatRow>
@@ -144,40 +198,21 @@ export function OrdersBoard({ orders, products, today }: { orders: Row[]; produc
             valueLabel="ordered"
             defaultOpen={i === 0}
           >
-            <DataTable
-              rows={list}
-              rowKey={(o) => o.id}
-              rowHref={(o) => `/orders/${o.id}`}
-              empty="No orders here."
-              mobile={(o) => ({
-                title: o.partyName,
-                subtitle: `#${o.orderNo} · ${describeQuantities(o.lines, products)}${o.deliverBy ? ` · by ${formatShortDate(o.deliverBy)}` : ""}`,
-                meta: (
-                  <span className="flex items-center gap-2">
-                    <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip>
-                    {actions(o)}
-                  </span>
-                ),
-              })}
-              columns={[
-                { key: "no", header: "Order", cell: (o) => `#${o.orderNo}` },
-                { key: "party", header: "Party", cell: (o) => o.partyName },
-                { key: "qty", header: "Quantity", cell: (o) => describeQuantities(o.lines, products), className: "whitespace-nowrap text-ink-secondary" },
-                {
-                  key: "by",
-                  header: "Deliver by",
-                  cell: (o) =>
-                    o.deliverBy ? <span className={isPending(o) && o.deliverBy < today ? "text-danger" : "text-ink-secondary"}>{formatShortDate(o.deliverBy)}</span> : "–",
-                  className: "whitespace-nowrap",
-                },
-                { key: "taken", header: "Placed by", cell: (o) => o.takenByName, className: "hidden text-ink-secondary lg:table-cell" },
-                { key: "status", header: "", cell: (o) => <Chip tone={orderStatus[o.status].tone}>{orderStatus[o.status].label}</Chip> },
-                { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: (o) => actions(o) },
-              ]}
-            />
+            {table(list)}
           </GodownGroup>
         );
       })}
+      {recent && (
+        <RecentList
+          title="Recent orders"
+          shown={latest.length}
+          total={orders.length}
+          seeAllHref="/orders/all"
+          seeAllLabel="See all orders"
+        >
+          {latest.length ? table(latest, true) : <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No orders yet.</div>}
+        </RecentList>
+      )}
     </div>
   );
 }

@@ -1,0 +1,73 @@
+import { getFirms, getGodowns, getNextBillNo, getParties, getProducts, getProfiles, getSales } from "@/lib/data";
+import { formatDate } from "@/lib/format";
+import { lineQty } from "@/lib/quantities";
+import { billChargeLines, toMT, unitLabel } from "@/lib/sales";
+import { buildApprovedBillMessage } from "@/lib/whatsapp/templates";
+import { whatsappUrl } from "@/lib/whatsapp/url";
+import type { PendingRequest, ShareBill } from "./sales-list";
+import { SalesList } from "./sales-list";
+
+/** Godown bills with what their rows need (pricing a waiting bill, sharing an approved one); `recent` for the main page. */
+export async function SalesData({ recent = false }: { recent?: boolean }) {
+  const [all, products, profiles, godowns, nextBillNo, parties, firms] = await Promise.all([
+    getSales({ samples: true }),
+    getProducts(),
+    getProfiles(),
+    getGodowns(),
+    getNextBillNo(),
+    getParties(),
+    getFirms(),
+  ]);
+  const sales = all.filter((s) => s.source !== "lorry");
+  // For each sale waiting approval, what the owner's price-and-approve dialog shows (the same as on the bill page).
+  const pending: Record<string, PendingRequest> = Object.fromEntries(
+    sales
+      .filter((s) => s.status === "pending_approval")
+      .map((s) => [
+        s.id,
+        {
+          lines: s.lines.map((l) => {
+            const product = products.find((p) => p.id === l.productId);
+            const unit = product?.unit ?? "bag";
+            return { productId: l.productId, name: product?.name ?? "Item", unit, unitLabel: unitLabel[unit] || unit, qty: l.qty, mt: toMT(l.qty, unit), initialRate: l.rate > 0 ? l.rate : undefined };
+          }),
+          requestedBy: profiles.find((p) => p.id === s.createdBy)?.fullName,
+          godownName: godowns.find((g) => g.id === s.godownId)?.name,
+          transportMode: s.transportMode,
+        },
+      ]),
+  );
+  // For each approved bill, the same WhatsApp message as on the bill page, so it can be shared from the list.
+  const share: Record<string, ShareBill> = Object.fromEntries(
+    sales
+      .filter((s) => s.status === "saved")
+      .map((s) => {
+        const party = parties.find((p) => p.id === s.partyId);
+        const firm = firms.find((f) => f.id === s.firmId) ?? firms[0];
+        const text = buildApprovedBillMessage(
+          {
+            billNo: s.billNo ?? "",
+            date: formatDate(s.billDate),
+            partyName: s.partyName,
+            items: s.lines.map((l) => {
+              const product = products.find((p) => p.id === l.productId);
+              return { name: product?.name ?? "Item", qty: lineQty(l.qty, product), rate: l.rate, amount: l.qty * l.rate };
+            }),
+            discount: s.discountAmount,
+            charges: [
+              { name: "Transport", amount: s.transportCharge },
+              { name: "Unloading", amount: s.unloadingCharge },
+              ...billChargeLines(s),
+            ],
+            total: s.total,
+            balance: s.partyId === "cash" || !party ? undefined : party.balance,
+          },
+          firm,
+        );
+        const mobile = party?.mobile?.replace(/\D/g, "").slice(-10);
+        return [s.id, { href: whatsappUrl(text, mobile), toNumber: mobile?.length === 10 }];
+      }),
+  );
+  const godownNames = Object.fromEntries(godowns.map((g) => [g.id, g.name]));
+  return <SalesList sales={sales} products={products} pending={pending} nextBillNo={nextBillNo} share={share} godownNames={godownNames} recent={recent} />;
+}
