@@ -1069,6 +1069,87 @@ export function removeLocalNote(profileId: string, id: string): boolean {
   return true;
 }
 
+// ── Attendance: local-data/attendance.json ───────────────────────────────────────────────────────────────────────
+
+/** One person's attendance for one day: marked by themself, verified by the owner. */
+export type StoredAttendance = { id: string; profileId: string; date: string; markedAt: string; verified?: boolean; verifiedBy?: string; verifiedAt?: string };
+
+function isAttendance(a: unknown): a is StoredAttendance {
+  const x = a as Partial<StoredAttendance> | null;
+  return Boolean(x && isText(x.id) && isText(x.profileId) && isISODate(x.date) && isText(x.markedAt));
+}
+
+let attendance: StoredAttendance[] = [];
+
+const writeAttendance = () => writeRecord("attendance.json", { about: "Daily attendance marked by each signed-in person, verified by the owner.", attendance });
+
+export function allAttendance(): StoredAttendance[] {
+  return attendance;
+}
+
+export function addLocalAttendance(entry: StoredAttendance) {
+  attendance.unshift(entry);
+  writeAttendance();
+}
+
+/** Marks one day's attendance verified; false when it isn't there or is already verified. Call inside saving(). */
+export function verifyLocalAttendance(id: string, verifiedBy: string): boolean {
+  const entry = attendance.find((a) => a.id === id);
+  if (!entry || entry.verified) return false;
+  entry.verified = true;
+  entry.verifiedBy = verifiedBy;
+  entry.verifiedAt = new Date().toISOString();
+  writeAttendance();
+  return true;
+}
+
+// ── Daily tasks (Personal › Daily activity): local-data/daily-tasks.json ────────────────────────────────────────
+
+/** A task the owner set for one employee on one day; only that employee and the owner see it. */
+export type StoredDailyTask = { id: string; profileId: string; assignedBy: string; text: string; date: string; at: string; done?: boolean; doneAt?: string };
+
+function isDailyTask(t: unknown): t is StoredDailyTask {
+  const x = t as Partial<StoredDailyTask> | null;
+  return Boolean(x && isText(x.id) && isText(x.profileId) && isText(x.assignedBy) && isText(x.text) && isISODate(x.date) && isText(x.at));
+}
+
+let dailyTasks: StoredDailyTask[] = [];
+
+const writeDailyTasks = () => writeRecord("daily-tasks.json", { about: "Daily tasks the owner sets for each employee, from Personal › Daily activity.", dailyTasks });
+
+export function allDailyTasks(): StoredDailyTask[] {
+  return dailyTasks;
+}
+
+/** One person's own tasks. */
+export function dailyTasksOf(profileId: string): StoredDailyTask[] {
+  return dailyTasks.filter((t) => t.profileId === profileId);
+}
+
+export function addLocalDailyTask(task: StoredDailyTask) {
+  dailyTasks.unshift(task);
+  writeDailyTasks();
+}
+
+/** Ticks one person's own task off (or back on); false when it isn't theirs or is gone. Call inside saving(). */
+export function setLocalDailyTaskDone(profileId: string, id: string, done: boolean): boolean {
+  const task = dailyTasks.find((t) => t.id === id && t.profileId === profileId);
+  if (!task) return false;
+  task.done = done;
+  task.doneAt = done ? new Date().toISOString() : undefined;
+  writeDailyTasks();
+  return true;
+}
+
+/** Removes a task the owner set; false when it is already gone. Call inside saving(). */
+export function removeLocalDailyTask(id: string): boolean {
+  const at = dailyTasks.findIndex((t) => t.id === id);
+  if (at < 0) return false;
+  dailyTasks.splice(at, 1);
+  writeDailyTasks();
+  return true;
+}
+
 // ── Vehicles: local-data/vehicles.json ────────────────────────────────────────────────────────────────────────────
 
 /** Who a vehicle is; papers, service and GPS start empty (masters.ts). */
@@ -1441,6 +1522,8 @@ export function loadLocal() {
   vehicleLoads = (listIn("suspense-loads.json", "loads") as VehicleLoad[]).filter((l) => l && isText(l.id) && Array.isArray(l.lines));
   leads = (listIn("leads.json", "leads") as Lead[]).filter((l) => l && isText(l.id));
   targets = (listIn("targets.json", "targets") as StaffTarget[]).filter((t) => t && isText(t.profileId) && isText(t.month));
+  attendance = listIn("attendance.json", "attendance").filter(isAttendance);
+  dailyTasks = listIn("daily-tasks.json", "dailyTasks").filter(isDailyTask);
 }
 
 loadLocal();
