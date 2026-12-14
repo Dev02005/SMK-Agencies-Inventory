@@ -10,6 +10,7 @@ export const RECENT_COUNT = 10;
  * then a button to the See all page.
  */
 export function RecentList({
+  id,
   title,
   shown,
   total,
@@ -17,6 +18,8 @@ export function RecentList({
   seeAllLabel,
   children,
 }: {
+  /** Set so a JumpToRecentButton elsewhere on the page can jump straight here. */
+  id?: string;
   title: string;
   shown: number;
   total: number;
@@ -25,7 +28,7 @@ export function RecentList({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-4">
+    <div id={id} className="scroll-mt-20 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2 pt-2">
         <h2 className="text-[22px] font-semibold tracking-[-0.3px] text-ink">{title}</h2>
         <span className="text-[13px] text-ink-secondary">

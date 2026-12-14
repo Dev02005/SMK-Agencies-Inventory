@@ -25,6 +25,7 @@ import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
 import { SaleRowMenu } from "./sale-row-menu";
 import { EmergencyButton } from "@/components/ui/emergency-button";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { editGlow } from "@/components/ui/row-actions";
 import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { approveSaleAction } from "./actions";
@@ -444,6 +445,7 @@ export function SalesList({
           </FilterSortButton>
           {/* Glows red while any bill, from any date, waits for approval. */}
           <EmergencyButton count={waitingAll} active={emergency} onClick={toggleEmergency} what={waitingAll === 1 ? "bill" : "bills"} />
+          {recent && <JumpToRecentButton anchor="recent-sales" what="godown sales" />}
           </>
         }
       >
@@ -515,6 +517,7 @@ export function SalesList({
       })}
       {recent && (
         <RecentList
+          id="recent-sales"
           title="Recent godown sales"
           shown={latest.length}
           total={sales.length}

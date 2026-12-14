@@ -5,6 +5,7 @@ import { useState } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
+import { DataTools } from "@/components/ui/data-tools";
 import { editGlow } from "@/components/ui/row-actions";
 import { useToast } from "@/components/ui/toast";
 import { whatsappUrl } from "@/lib/whatsapp/url";
@@ -12,6 +13,7 @@ import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { GodownGroup } from "@/components/ui/godown-group";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { SearchInput } from "@/components/ui/filters";
 import type { Lead } from "@/lib/data/types";
@@ -132,42 +134,49 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
         <StatCard label="With location" value={leads.filter((l) => l.lat != null).length} hint={`of ${leads.length} total`} />
       </StatRow>
 
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Dates (as on every list), which leads to show, and the order; the counts above stay for all leads. */}
-        <ListFilterSort
-          presets={defaultPresets}
-          active={(sort !== "newest" ? 1 : 0) + (view !== "open" ? 1 : 0)}
-          onClear={() => {
-            setSort("newest");
-            setView("open");
-          }}
-        >
-          <FilterSection title="Show" changed={view !== "open"}>
-            <Choices
-              label="Show"
-              value={view}
-              onChange={setView}
-              options={[
-                { value: "open", label: `Open (${open.length})` },
-                { value: "converted", label: `Converted (${leads.length - open.length})` },
-                { value: "all", label: `All (${leads.length})` },
-              ]}
-            />
-          </FilterSection>
-          <FilterSection title="Sort by" changed={sort !== "newest"}>
-            <Choices
-              label="Sort by"
-              value={sort}
-              onChange={setSort}
-              options={[
-                { value: "newest", label: "Newest first" },
-                { value: "oldest", label: "Oldest first" },
-              ]}
-            />
-          </FilterSection>
-        </ListFilterSort>
+      {/* Dates (as on every list), which leads to show, and the order; then search and Download / Share. */}
+      <DataTools
+        title="Leads"
+        filters={
+          <>
+          <ListFilterSort
+            presets={defaultPresets}
+            active={(sort !== "newest" ? 1 : 0) + (view !== "open" ? 1 : 0)}
+            onClear={() => {
+              setSort("newest");
+              setView("open");
+            }}
+          >
+            <FilterSection title="Show" changed={view !== "open"}>
+              <Choices
+                label="Show"
+                value={view}
+                onChange={setView}
+                options={[
+                  { value: "open", label: `Open (${open.length})` },
+                  { value: "converted", label: `Converted (${leads.length - open.length})` },
+                  { value: "all", label: `All (${leads.length})` },
+                ]}
+              />
+            </FilterSection>
+            <FilterSection title="Sort by" changed={sort !== "newest"}>
+              <Choices
+                label="Sort by"
+                value={sort}
+                onChange={setSort}
+                options={[
+                  { value: "newest", label: "Newest first" },
+                  { value: "oldest", label: "Oldest first" },
+                ]}
+              />
+            </FilterSection>
+          </ListFilterSort>
+          {recent && <JumpToRecentButton anchor="recent-leads" what="leads" />}
+          </>
+        }
+      >
         <SearchInput value={query} onChange={setQuery} placeholder="Search name, place or mobile" className="min-w-0 flex-1 md:w-80 md:flex-none" />
-      </div>
+      </DataTools>
 
       {rows.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No leads here.</div>}
       {/* One table per staff member, the one who brought the most leads first (as godowns on Godown sales). */}
@@ -193,6 +202,7 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
       {!canConvert && open.length > 0 && <p className="text-[13px] text-ink-secondary">Only the owner and the office can convert a lead to a party.</p>}
       {recent && (
         <RecentList
+          id="recent-leads"
           title="Recent leads"
           shown={latest.length}
           total={leads.length}

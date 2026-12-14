@@ -14,6 +14,7 @@ import { useDateFilterControl } from "@/components/ui/date-filter";
 import { Choices, DatesSection, FilterSection, FilterSortButton } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import { EmergencyButton } from "@/components/ui/emergency-button";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { RowActions } from "@/components/ui/row-actions";
 import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import type { PurchaseWithCompany } from "@/lib/data";
@@ -266,6 +267,7 @@ export function PurchasesList({
             )}
           </FilterSortButton>
           <EmergencyButton count={waiting} active={emergency} onClick={toggleEmergency} what={waiting === 1 ? "purchase" : "purchases"} />
+          {recent && <JumpToRecentButton anchor="recent-purchases" what="godown purchases" />}
           </>
         }
       >
@@ -318,6 +320,7 @@ export function PurchasesList({
       })}
       {recent && (
         <RecentList
+          id="recent-purchases"
           title="Recent godown purchases"
           shown={latest.length}
           total={purchases.length}

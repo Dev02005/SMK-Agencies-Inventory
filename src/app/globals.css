@@ -380,6 +380,11 @@ textarea:focus-visible {
     stroke-dasharray: 1 1;
     animation: doodle-draw 2.6s cubic-bezier(0.45, 0, 0.2, 1) 0.4s both;
   }
+
+  /* JumpToRecentButton: a smooth scroll down to the Recent list instead of an instant jump. */
+  html {
+    scroll-behavior: smooth;
+  }
 }
 
 @utility animate-pop-in {

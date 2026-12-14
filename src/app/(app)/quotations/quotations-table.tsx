@@ -3,6 +3,8 @@ import { RowActions } from "@/components/ui/row-actions";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
+import { UrlFilterSort } from "@/components/ui/filter-sort";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { getQuotations } from "@/lib/data";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
@@ -68,10 +70,18 @@ export async function QuotationsTable({ searchParams, recent = false }: { search
   );
   return (
     <div className="space-y-4">
-      <DataTools title="Quotations" />
+      <DataTools
+        title="Quotations"
+        filters={
+          <>
+            <UrlFilterSort />
+            {recent && <JumpToRecentButton anchor="recent-quotations" what="quotations" />}
+          </>
+        }
+      />
       {table(quotations, "No quotations for these dates.")}
       {recent && (
-        <RecentList title="Recent quotations" shown={latest.length} total={all.length} seeAllHref="/quotations/all" seeAllLabel="See all quotations">
+        <RecentList id="recent-quotations" title="Recent quotations" shown={latest.length} total={all.length} seeAllHref="/quotations/all" seeAllLabel="See all quotations">
           {table(latest, "No quotations yet.")}
         </RecentList>
       )}

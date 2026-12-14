@@ -11,6 +11,7 @@ import { EmergencyButton } from "@/components/ui/emergency-button";
 import { GodownGroup } from "@/components/ui/godown-group";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { RowActions } from "@/components/ui/row-actions";
 import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { useViewAs } from "@/lib/roles";
@@ -180,6 +181,7 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
             </FilterSection>
           </ListFilterSort>
           <EmergencyButton count={waitingCount} active={emergency} onClick={toggleEmergency} what={waitingCount === 1 ? "order" : "orders"} />
+          {recent && <JumpToRecentButton anchor="recent-orders" what="orders" />}
           </>
         }
       >
@@ -208,6 +210,7 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
       })}
       {recent && (
         <RecentList
+          id="recent-orders"
           title="Recent orders"
           shown={latest.length}
           total={orders.length}
