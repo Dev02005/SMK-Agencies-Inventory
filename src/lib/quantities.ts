@@ -39,3 +39,10 @@ export function lineQty(qty: number, product: Product | undefined): string {
   const u = unitLabel[product.unit] || (product.unit === "bag" ? "bags" : product.unit === "kg" ? "kg" : product.unit);
   return `${formatNumber(qty)} ${u}`;
 }
+
+/** "7.5 MT" for cement or steel (bags, kg, tons or quintals); the usual unit for anything else (pieces, bundles…). */
+export function lineMT(qty: number, product: Product | undefined): string {
+  const mt = product ? toMT(qty, product.unit) : 0;
+  if (!product || mt <= 0) return lineQty(qty, product);
+  return `${formatNumber(Math.round(mt * 100) / 100)} MT`;
+}

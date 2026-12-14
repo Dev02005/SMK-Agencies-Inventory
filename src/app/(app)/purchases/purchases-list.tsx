@@ -22,7 +22,7 @@ import { cn } from "@/lib/cn";
 import { defaultPresets, inDateFilter, salesPresets } from "@/lib/date-filter";
 import { describeDamaged } from "@/lib/damaged-bags";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
-import { describeQuantities, lineQty, sumQuantities } from "@/lib/quantities";
+import { describeQuantities, lineMT, lineQty, sumQuantities } from "@/lib/quantities";
 import { approvePurchaseAction, deletePurchaseAction } from "./actions";
 
 type GodownSort = "none" | "asc" | "desc";
@@ -133,10 +133,9 @@ export function PurchasesList({
   const groups = [...new Set(rows.map(godownOf))]
     .sort((a, b) => Number(a === "Godown not set") - Number(b === "Godown not set") || (godownSort === "desc" ? -1 : 1) * a.localeCompare(b))
     .map((name) => ({ name, rows: rows.filter((p) => godownOf(p) === name) }));
-  // Each godown's tonnes brought in on one day: the day picked in the dates filter, or today.
-  const inDay = dates.from && dates.from === dates.to ? dates.from : dateControl.today;
-  const tonnesIn = (name: string) => {
-    const qty = sumQuantities(purchases.filter((p) => godownOf(p) === name && p.receivedDate.slice(0, 10) === inDay).flatMap((p) => p.lines), products);
+  // Each godown's tonnes brought in, among the bills shown (whatever the dates filter picked).
+  const tonnesIn = (list: PurchaseWithCompany[]) => {
+    const qty = sumQuantities(list.flatMap((p) => p.lines), products);
     return Math.round((qty.cementMT + qty.steelMT) * 100) / 100;
   };
   // What each godown received in the bills shown: each item once, its quantities added up, biggest first.
@@ -146,7 +145,7 @@ export function PurchasesList({
     return [...totals.entries()]
       .map(([id, qty]) => {
         const product = products.find((x) => x.id === id);
-        return { id, name: product?.name ?? "Item", qty: lineQty(qty, product), tonnes: product ? sumQuantities([{ productId: id, qty }], products) : undefined };
+        return { id, name: product?.name ?? "Item", qty: lineMT(qty, product), tonnes: product ? sumQuantities([{ productId: id, qty }], products) : undefined };
       })
       .sort((a, b) => (b.tonnes ? b.tonnes.cementMT + b.tonnes.steelMT : 0) - (a.tonnes ? a.tonnes.cementMT + a.tonnes.steelMT : 0) || a.name.localeCompare(b.name));
   };
@@ -305,8 +304,8 @@ export function PurchasesList({
                 </span>
               </span>
               <span className="shrink-0 text-right text-[12px] leading-tight text-ink-secondary">
-                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesIn(g.name))} MT</span>
-                in {inDay === dateControl.today ? "today" : formatShortDate(inDay)}
+                <span className="block text-[15px] font-semibold tabular-nums text-ink">{formatNumber(tonnesIn(g.rows))} MT</span>
+                in{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
               </span>
             </button>
             {open && table(g.rows)}

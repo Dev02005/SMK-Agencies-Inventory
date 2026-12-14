@@ -19,7 +19,7 @@ import type { Order, OrderStatus, Product } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
-import { describeQuantities, lineQty } from "@/lib/quantities";
+import { describeQuantities, lineMT } from "@/lib/quantities";
 import { variantOf } from "@/lib/product-options";
 import { deleteOrderAction } from "./actions";
 
@@ -85,7 +85,7 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
       .slice(0, 3)
       .map(([id, n]) => {
         const p = products.find((x) => x.id === id);
-        return { label: p ? variantOf(p) : "Item", qty: lineQty(n, p) };
+        return { label: p ? variantOf(p) : "Item", qty: lineMT(n, p) };
       });
   };
   const viewOptions: { value: View; label: string }[] = [
