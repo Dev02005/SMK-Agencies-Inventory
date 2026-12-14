@@ -72,7 +72,8 @@ export function Sidebar({
           <Image src="/logo.png" alt="SKA" width={110} height={46} unoptimized className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
           {!collapsed && (
             <div className="min-w-0">
-              <span className="line-clamp-1 text-[14px] font-semibold leading-tight tracking-[-0.2px] text-ink">{firmName}</span>
+              {/* The whole name, on two lines when it needs them ("Sri Kameswari / Agencies"), never cut short. */}
+              <span className="block text-[14px] font-semibold leading-tight tracking-[-0.2px] text-ink [overflow-wrap:anywhere]">{firmName}</span>
               <span className="block text-[12px] leading-tight text-ink-secondary">Cement &amp; steel</span>
             </div>
           )}
@@ -99,6 +100,7 @@ export function Sidebar({
         {groups.map((group, i) => {
           // The group holding the open page stays open, so the person always sees where they are.
           const isGroupCollapsed = Boolean(group.label && openGroup !== group.label);
+          const holdsActive = group.items.some((s) => s.href === active);
 
           return (
             <div key={group.label ?? i} className={cn("first:mt-0", collapsed ? "mt-1" : "mt-4")}>
@@ -107,11 +109,14 @@ export function Sidebar({
                   type="button"
                   onClick={() => toggleGroup(group.label!)}
                   aria-expanded={!isGroupCollapsed}
-                  className="group/hdr mb-0.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1 text-[12px] font-semibold text-ink-secondary transition-colors hover:text-ink"
+                  className={cn(
+                    "group/hdr relative mb-0.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors hover:text-ink",
+                    holdsActive ? "text-ink" : "text-ink-secondary",
+                  )}
                 >
+                  {/* The category holding the open page gets a line in its colour, like the page itself. */}
+                  {holdsActive && <span className={cn("absolute inset-y-1 left-0 w-[3px] rounded-r-full", toneDot[group.items[0].tone])} aria-hidden="true" />}
                   <span className="flex items-center gap-1.5">
-                    {/* The category's colour (Sales blue, Money green, Records saffron…). */}
-                    <span className={cn("size-1.5 rounded-full", toneDot[group.items[0].tone])} aria-hidden />
                     <span>{group.label}</span>
                   </span>
                   <ChevronDown
@@ -143,8 +148,8 @@ export function Sidebar({
                           isActive ? cn(toneClasses[section.tone], "font-semibold") : "font-medium text-ink-secondary hover:bg-black/[0.05] hover:text-ink",
                         )}
                       >
-                        {/* The saffron of the SKA logo marks the open page. */}
-                        {isActive && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-brand" aria-hidden="true" />}
+                        {/* The open page's line, in its category's colour. */}
+                        {isActive && <span className={cn("absolute inset-y-2 left-0 w-[3px] rounded-r-full", toneDot[section.tone])} aria-hidden="true" />}
                         <Icon size={18} strokeWidth={isActive ? 2.2 : 1.8} className={cn("shrink-0", toneText[section.tone])} aria-hidden />
                         {!collapsed && <span className="truncate">{section.title}</span>}
                       </Link>
