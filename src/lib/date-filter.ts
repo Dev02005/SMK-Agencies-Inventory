@@ -14,8 +14,8 @@ export type DatePreset = "all" | "today" | "yesterday" | "7d" | "month";
 /** Godown and lorry sales: today's bills unless another day is picked. */
 export const salesPresets: DatePreset[] = ["today", "yesterday", "7d", "month"];
 
-/** The dashboard calendar and its activity keep All dates. */
-export const dashboardPresets: DatePreset[] = ["all", "today", "7d", "month"];
+/** The dashboard calendar and its activity: today's entries unless another day is picked on the calendar. */
+export const dashboardPresets: DatePreset[] = ["today", "all", "7d", "month"];
 
 export const presetLabels: Record<DatePreset, string> = {
   all: "All dates",
