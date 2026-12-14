@@ -20,7 +20,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Product } from "@/lib/data/types";
 import { unitLabel } from "@/lib/sales";
-import { clearStandardProductsAction, createProduct, removeProduct } from "./actions";
+import { clearStandardProductsAction, createProduct, removeProduct, setProductActiveAction } from "./actions";
 
 const POPULAR_CATEGORIES = [
   "Cement",
@@ -340,7 +340,7 @@ export function ProductList({ products }: { products: Product[] }) {
                                     <span className="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent capitalize">
                                       {unitLabel[p.unit] || p.unit}
                                     </span>
-                                    
+                                    {!p.active && <span className="shrink-0 rounded-md bg-hairline px-2 py-0.5 text-[11px] font-semibold text-ink-secondary">Unavailable</span>}
                                   </div>
                                   <p className="mt-0.5 text-[12px] text-ink-secondary">
                                     {brandName} • <span className="font-medium text-ink">{unitText}</span>
@@ -349,6 +349,7 @@ export function ProductList({ products }: { products: Product[] }) {
                               </div>
 
                               <div className="flex shrink-0 items-center gap-2">
+                                <ProductAvailabilityToggle id={p.id} active={p.active} />
                                 <ConfirmDelete
                                   what={`${brandName} ${p.variant ?? p.name}`}
                                   onDelete={() => removeProduct(p.id)}
@@ -368,6 +369,42 @@ export function ProductList({ products }: { products: Product[] }) {
         })
       )}
     </div>
+  );
+}
+
+/** Whether a product can be ordered from the customer portal; billing is unaffected either way. */
+function ProductAvailabilityToggle({ id, active }: { id: string; active: boolean }) {
+  const router = useRouter();
+  const toast = useToast();
+  const [pending, startTransition] = useTransition();
+
+  function toggle() {
+    if (pending) return;
+    startTransition(async () => {
+      const result = await setProductActiveAction(id, !active);
+      if (!result.ok) {
+        toast(result.problem, "error");
+        return;
+      }
+      toast(active ? "Made unavailable for ordering" : "Made available for ordering");
+      router.refresh();
+    });
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      disabled={pending}
+      aria-pressed={active}
+      title={active ? "Available for customers to order; tap to make it unavailable" : "Not shown to customers; tap to make it available"}
+      className={cn(
+        "shrink-0 rounded-full border px-2.5 py-1 text-[12px] font-medium transition-colors disabled:opacity-50",
+        active ? "border-good/30 bg-good-soft text-good hover:bg-good/15" : "border-hairline bg-card-subtle text-ink-secondary hover:bg-hairline",
+      )}
+    >
+      {pending ? "…" : active ? "Available" : "Unavailable"}
+    </button>
   );
 }
 

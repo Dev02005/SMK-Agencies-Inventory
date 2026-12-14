@@ -226,7 +226,7 @@ export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[
   { items: [home] },
   { label: "Sales", icon: Store, items: ["/sales", "/orders", "/leads", "/quotations", "/purchases"].map(byHref) },
   { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
-  { label: "Records", icon: FolderOpen, items: ["/parties", "/stock", "/people", "/fleet", "/attendance"].map(byHref) },
+  { label: "Records", icon: FolderOpen, items: ["/stock", "/parties", "/attendance", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
   { label: "Private", icon: Lock, items: [byHref("/personal")] },
   { items: [byHref("/settings")] },

@@ -89,7 +89,9 @@ export function GodownGroup({
           {valueLabel}
         </span>
       </button>
-      {open && children}
+      {/* Rendered either way (just hidden by CSS when closed) so Download/Share, which reads the page's tables, always
+          has every group's rows, not only the one a visitor happens to have open. */}
+      <div className={open ? undefined : "hidden"}>{children}</div>
     </section>
   );
 }

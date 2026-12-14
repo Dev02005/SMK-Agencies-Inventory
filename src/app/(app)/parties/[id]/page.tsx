@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getCurrentUser, getFirm, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getCurrentUser, getFirm, getLoyaltyBalance, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { formatBalance, formatINR } from "@/lib/format";
@@ -35,13 +35,14 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
   const { id } = await params;
   const party = await getParty(id);
   if (!party) notFound();
-  const [ledger, ageing, staff, firm, wa, user] = await Promise.all([
+  const [ledger, ageing, staff, firm, wa, user, loyaltyPoints] = await Promise.all([
     getPartyLedger(id),
     getPartyAgeing(id),
     getProfile(party.assignedTo),
     getFirm(),
     getWhatsAppConfig(),
     getCurrentUser(),
+    getLoyaltyBalance(id),
   ]);
   const canEdit = (user.role === "owner" || user.role === "office") && party.kind !== "cash";
   // How to pay, from Settings › WhatsApp; each part is left out when it isn't filled in there.
@@ -162,6 +163,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
               { label: "Staff", value: staff?.fullName },
               { label: "GSTIN", value: party.gstin },
               { label: "Opening balance", value: formatBalance(party.openingBalance) },
+              ...(!isSupplier && party.kind !== "cash" ? [{ label: "Loyalty points", value: String(loyaltyPoints) }] : []),
             ]}
           />
         </SectionCard>

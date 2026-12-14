@@ -1150,6 +1150,30 @@ export function removeLocalDailyTask(id: string): boolean {
   return true;
 }
 
+// ── Loyalty points (customer portal orders): local-data/loyalty.json ────────────────────────────────────────────
+
+/** One award (or, with a negative points, a spend) of a customer's loyalty points. */
+export type StoredLoyaltyEntry = { id: string; partyId: string; points: number; reason: string; at: string };
+
+function isLoyaltyEntry(e: unknown): e is StoredLoyaltyEntry {
+  const x = e as Partial<StoredLoyaltyEntry> | null;
+  return Boolean(x && isText(x.id) && isText(x.partyId) && typeof x.points === "number" && isText(x.reason) && isText(x.at));
+}
+
+let loyaltyEntries: StoredLoyaltyEntry[] = [];
+
+const writeLoyalty = () => writeRecord("loyalty.json", { about: "Loyalty points customers earn by ordering through the portal.", loyaltyEntries });
+
+/** One customer's loyalty entries, newest first. */
+export function loyaltyEntriesOf(partyId: string): StoredLoyaltyEntry[] {
+  return loyaltyEntries.filter((e) => e.partyId === partyId);
+}
+
+export function addLocalLoyaltyEntry(entry: StoredLoyaltyEntry) {
+  loyaltyEntries.unshift(entry);
+  writeLoyalty();
+}
+
 // ── Vehicles: local-data/vehicles.json ────────────────────────────────────────────────────────────────────────────
 
 /** Who a vehicle is; papers, service and GPS start empty (masters.ts). */
@@ -1524,6 +1548,7 @@ export function loadLocal() {
   targets = (listIn("targets.json", "targets") as StaffTarget[]).filter((t) => t && isText(t.profileId) && isText(t.month));
   attendance = listIn("attendance.json", "attendance").filter(isAttendance);
   dailyTasks = listIn("daily-tasks.json", "dailyTasks").filter(isDailyTask);
+  loyaltyEntries = listIn("loyalty.json", "loyaltyEntries").filter(isLoyaltyEntry);
 }
 
 loadLocal();

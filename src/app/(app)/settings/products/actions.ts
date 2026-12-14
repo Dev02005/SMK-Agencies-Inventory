@@ -1,6 +1,6 @@
 "use server";
 
-import { addProduct, clearAllStandardProducts, deleteProduct, getCurrentUser, getProducts } from "@/lib/data";
+import { addProduct, clearAllStandardProducts, deleteProduct, getCurrentUser, getProducts, setProductActive } from "@/lib/data";
 import type { Product } from "@/lib/data/types";
 
 export type ProductResult = { ok: true } | { ok: false; problem: string };
@@ -41,6 +41,14 @@ export async function removeProduct(id: string): Promise<ProductResult> {
   if (!(await canEdit())) return { ok: false, problem: "Only the owner and the office can delete products." };
   const problem = await deleteProduct(String(id));
   if (problem) return { ok: false, problem };
+  return { ok: true };
+}
+
+/** Makes a product available (or not) for customers to order through the portal; billing is unaffected either way. */
+export async function setProductActiveAction(id: string, active: boolean): Promise<ProductResult> {
+  if (!(await canEdit())) return { ok: false, problem: "Only the owner and the office can change products." };
+  const updated = await setProductActive(id, active);
+  if (!updated) return { ok: false, problem: "That product is no longer there." };
   return { ok: true };
 }
 

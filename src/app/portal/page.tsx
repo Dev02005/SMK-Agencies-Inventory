@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
-import { getAppName, getBanners, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getProducts } from "@/lib/data";
+import { getAppName, getBanners, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getLoyaltyBalance, getProducts } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { lineQty } from "@/lib/quantities";
@@ -39,7 +39,7 @@ export default function PortalPage() {
 
 async function Account() {
   const { partyId } = await requireCustomer();
-  const [account, firm, app, wa, quotations, orders, products, banners] = await Promise.all([
+  const [account, firm, app, wa, quotations, orders, products, banners, loyaltyPoints] = await Promise.all([
     getCustomerAccount(partyId),
     getFirm(),
     getAppName(),
@@ -48,6 +48,7 @@ async function Account() {
     getCustomerOrders(partyId),
     getProducts(),
     getBanners({ shown: true }),
+    getLoyaltyBalance(partyId),
   ]);
   const orderable = products.filter((p) => p.active);
 
@@ -79,6 +80,7 @@ async function Account() {
     { label: "Billed", value: formatINR(billed), tone: "text-teal-200" },
     { label: "Paid", value: formatINR(paid), tone: "text-emerald-300" },
     { label: "Over 30 days", value: formatINR(overdue), tone: overdue > 0 ? "text-amber-300" : "text-slate-300" },
+    { label: "Loyalty points", value: String(loyaltyPoints), tone: "text-[#fcd34d]" },
     ...(party.creditLimit ? [{ label: "Credit limit", value: formatINR(party.creditLimit), tone: "text-slate-300" }] : []),
   ];
 

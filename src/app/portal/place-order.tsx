@@ -58,7 +58,7 @@ export function PlaceOrder({ products }: { products: Product[] }) {
           <h2 id={`${id}-title`} className="text-[17px] font-semibold tracking-[-0.3px] text-ink">
             Place an order
           </h2>
-          <p className="mt-0.5 text-[13px] text-ink-secondary">Tell us what you need. We&apos;ll confirm it and send it.</p>
+          <p className="mt-0.5 text-[13px] text-ink-secondary">Tell us what you need. We&apos;ll confirm it and send it. You earn 10 loyalty points with every order.</p>
         </div>
       </div>
 

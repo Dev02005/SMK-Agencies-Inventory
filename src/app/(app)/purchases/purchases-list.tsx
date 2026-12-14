@@ -312,7 +312,8 @@ export function PurchasesList({
                     in{dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}
                   </span>
                 </button>
-                {open && table(g.rows)}
+                {/* Rendered either way (hidden by CSS when closed) so Download/Share always has every godown's rows. */}
+                <div className={open ? undefined : "hidden"}>{table(g.rows)}</div>
               </section>
             );
           })}
