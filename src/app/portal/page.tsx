@@ -249,7 +249,7 @@ async function Account() {
                         {formatDate(q.date)} · {q.lines.map((l) => l.description).join(", ")}
                       </span>
                     </span>
-                    <span className="shrink-0 font-semibold tabular-nums text-ink">{formatINR(q.lines.reduce((s, l) => s + l.qty * l.rate, 0))}</span>
+                    <span className="shrink-0 font-semibold tabular-nums text-ink">{formatINR(q.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (q.charges ?? []).reduce((s, c) => s + c.amount, 0))}</span>
                     <ChevronRight size={17} strokeWidth={2} className="shrink-0 text-ink-tertiary" aria-hidden />
                   </Link>
                 </li>

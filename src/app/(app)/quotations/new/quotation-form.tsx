@@ -3,6 +3,7 @@
 import { Plus, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
+import { chargesTotal, filledCharges, OtherCharges, toChargeRows, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { ProductPicker } from "@/components/forms/product-picker";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
@@ -55,14 +56,17 @@ export function QuotationForm({
   const [added, setAdded] = useState<Product[]>([]);
   const allProducts = [...products, ...added.filter((a) => !products.some((p) => p.id === a.id))];
   const [terms, setTerms] = useState((initial?.terms ?? defaultTerms).join("\n"));
+  const [charges, setCharges] = useState<OtherCharge[]>(() => toChargeRows(initial?.charges));
 
   const product = (pid: string) => allProducts.find((p) => p.id === pid);
-  const total = lines.reduce((s, l) => s + num(l.qty) * num(l.rate), 0);
+  const total = lines.reduce((s, l) => s + num(l.qty) * num(l.rate), 0) + chargesTotal(charges);
   const missing = !clientName.trim()
     ? "Choose or type the client's name."
     : !lines.some((l) => l.productId && num(l.qty) > 0)
       ? "Enter a quantity for at least one item."
-      : null;
+      : unnamedCharge(charges)
+        ? "Name every extra cost that has an amount."
+        : null;
 
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -109,6 +113,7 @@ export function QuotationForm({
       status: initial?.status ?? ("draft" as const),
       partyId: clientId || undefined,
       lines: validLines,
+      charges: filledCharges(charges).length > 0 ? filledCharges(charges) : undefined,
       terms: terms.split("\n").map((t) => t.trim()).filter(Boolean),
     };
     const result = initial ? await updateQuotationAction(initial.id, input) : await createQuotationAction(input);
@@ -233,6 +238,9 @@ export function QuotationForm({
           <Plus size={18} strokeWidth={2.25} aria-hidden />
           Add item
         </Button>
+        <div className="mt-4 border-t border-hairline pt-4">
+          <OtherCharges value={charges} onChange={setCharges} title="Extra costs" hint="Optional. Name each one, like Loading or Transport. Added to the grand total." />
+        </div>
         <div className="mt-4 flex items-baseline justify-between border-t border-hairline pt-4">
           <span className="text-[15px] text-ink-secondary">Grand total</span>
           <span className="text-[28px] font-semibold tabular-nums tracking-[-0.4px] text-ink">{formatINR(total)}</span>

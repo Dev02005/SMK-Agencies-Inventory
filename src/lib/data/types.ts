@@ -230,6 +230,8 @@ export type Quotation = {
   contact?: string;
   email?: string;
   lines: { productId: string; description: string; qty: number; qtyLabel: string; rate: number }[];
+  /** Extra costs named on the quotation (Loading, Transport…), added to the grand total. */
+  charges?: BillCharge[];
   terms: string[];
   status: QuotationStatus;
   /** The party it was written for, when picked from the list (needed to show it in their portal account). */

@@ -20,7 +20,7 @@ const when = (iso: string) =>
 
 /** The WhatsApp message that goes with the PDF, in English and Telugu. */
 function message(q: Quotation, firm: QuotationFirm, portal: string | null) {
-  const total = formatINR(q.lines.reduce((s, l) => s + l.qty * l.rate, 0));
+  const total = formatINR(q.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (q.charges ?? []).reduce((s, c) => s + c.amount, 0));
   return [
     `Dear ${q.clientName}, from ${firm.name}. Please find our quotation ${q.quoteNo} for ${total} attached.${portal ? ` You can also see it in your account: ${portal}` : ""}`,
     "",

@@ -229,8 +229,19 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
     rule(right, y, right, y + h);
     y += h;
   });
+  (q.charges ?? []).forEach((c) => {
+    const h = 32;
+    if (room(h)) head();
+    ctx.font = font(13);
+    text(c.name, cellX(1) + 10, y + 21);
+    text(formatINR(c.amount), right - 10, y + 21, { align: "right" });
+    rule(X, y + h, right, y + h, "#e8e8ed");
+    rule(X, y, X, y + h);
+    rule(right, y, right, y + h);
+    y += h;
+  });
   if (room(36)) head();
-  const total = q.lines.reduce((s, l) => s + l.qty * l.rate, 0);
+  const total = q.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (q.charges ?? []).reduce((s, c) => s + c.amount, 0);
   text("GRAND TOTAL", X + (INNER - cols[4].w) / 2, y + 23, { size: 13, weight: 700, align: "center" });
   text(formatINR(total), right - 10, y + 23, { size: 13, weight: 700, align: "right" });
   ctx.strokeStyle = LINE;

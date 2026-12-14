@@ -19,7 +19,7 @@ import { deleteQuotationAction } from "./actions";
 export async function QuotationsTable({ searchParams, recent = false }: { searchParams: Promise<Record<string, string | string[] | undefined>>; recent?: boolean }) {
   const [all, dates] = await Promise.all([getQuotations(), pageDateFilter(searchParams)]);
   const quotations = all.filter((q) => inDateFilter(q.date, dates));
-  const total = (q: (typeof all)[number]) => q.lines.reduce((s, l) => s + l.qty * l.rate, 0);
+  const total = (q: (typeof all)[number]) => q.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (q.charges ?? []).reduce((s, c) => s + c.amount, 0);
   const table = (rows: typeof all, empty: string) => (
     <DataTable
       rows={rows}

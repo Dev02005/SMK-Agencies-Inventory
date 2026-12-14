@@ -4,7 +4,7 @@ import { formatDate, formatINR, rupeesInWords } from "@/lib/format";
 
 /** The quotation on the firm's letterhead, the same layout as its paper quotations (numbered like 12/2023-2024). */
 export function QuotationSheet({ quotation, firm, owner }: { quotation: Quotation; firm: Firm; owner: string }) {
-  const grandTotal = quotation.lines.reduce((s, l) => s + l.qty * l.rate, 0);
+  const grandTotal = quotation.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (quotation.charges ?? []).reduce((s, c) => s + c.amount, 0);
   const details = [
     ["Client's name", quotation.clientName, quotation.clientGstin],
     ["Site address", quotation.site],
@@ -61,6 +61,15 @@ export function QuotationSheet({ quotation, firm, owner }: { quotation: Quotatio
                 <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums">{l.qtyLabel}</td>
                 <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums">{formatINR(l.rate)}</td>
                 <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums">{formatINR(l.qty * l.rate)}</td>
+              </tr>
+            ))}
+            {(quotation.charges ?? []).map((c, i) => (
+              <tr key={`charge-${i}`} className="border-b border-[#e8e8ed]">
+                <td className="px-2 py-2.5 sm:px-3" />
+                <td className="px-2 py-2.5 sm:px-3">{c.name}</td>
+                <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums" />
+                <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums" />
+                <td className="px-2 py-2.5 sm:px-3 text-right tabular-nums">{formatINR(c.amount)}</td>
               </tr>
             ))}
             <tr className="font-bold">
