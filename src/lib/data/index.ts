@@ -23,7 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, allDailyTasks, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -2711,15 +2711,15 @@ export async function verifyAttendance(id: string): Promise<{ ok: true } | { ok:
   return saving(() => (verifyLocalAttendance(id, me.id) ? { ok: true as const } : { ok: false as const, problem: "Already verified, or it's gone." }));
 }
 
-// ── Daily activity (Personal › Daily activity): tasks the owner sets for one employee at a time ──────────────────
+// ── Daily activity (Personal › Daily activity): the owner's own tasks for the day ─────────────────────────────────
 
-export type DailyTask = { id: string; profileId: string; assignedByName: string; text: string; date: string; at: string; done: boolean; doneAt?: string };
+export type DailyTask = { id: string; profileId: string; text: string; date: string; at: string; done: boolean; doneAt?: string };
 
 function toDailyTask(t: StoredDailyTask): DailyTask {
-  return { id: t.id, profileId: t.profileId, assignedByName: staffName(t.assignedBy), text: t.text, date: t.date, at: t.at, done: Boolean(t.done), doneAt: t.doneAt };
+  return { id: t.id, profileId: t.profileId, text: t.text, date: t.date, at: t.at, done: Boolean(t.done), doneAt: t.doneAt };
 }
 
-/** The signed-in person's own daily tasks, newest first; nobody else's tasks are included. */
+/** The signed-in person's own daily tasks, newest first. */
 export async function getMyDailyTasks(): Promise<DailyTask[]> {
   await live();
   const me = await getCurrentUser();
@@ -2734,16 +2734,10 @@ export async function getMyOpenTasksToday(): Promise<DailyTask[]> {
   return mine.filter((t) => t.date === today && !t.done);
 }
 
-/** Owner only: every employee's daily tasks, newest first, to assign and track. */
-export async function getAllDailyTasks(): Promise<DailyTask[]> {
-  await live();
-  return [...allDailyTasks()].map(toDailyTask).sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
-}
-
-/** Owner only: assigns a task to one employee for today. */
+/** Owner only: adds one of their own tasks for today. */
 export async function addDailyTask(profileId: string, text: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   const me = await getCurrentUser();
-  if (me.role !== "owner") return { ok: false, problem: "Only an admin can assign daily tasks." };
+  if (me.role !== "owner") return { ok: false, problem: "Only the owner has a daily activity list." };
   const clean = text.trim();
   if (!clean) return { ok: false, problem: "Write the task first." };
   await live();
@@ -2759,7 +2753,7 @@ export async function setMyDailyTaskDone(id: string, done: boolean): Promise<boo
   return saving(() => setLocalDailyTaskDone(me.id, id, done));
 }
 
-/** Owner only: removes a task they set. */
+/** Owner only: removes one of their own tasks. */
 export async function removeDailyTask(id: string): Promise<boolean> {
   const me = await getCurrentUser();
   if (me.role !== "owner") return false;

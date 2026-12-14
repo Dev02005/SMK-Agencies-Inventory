@@ -7,11 +7,10 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getCurrentUser, getFieldHome, getMyOpenTasksToday } from "@/lib/data";
+import { getCurrentUser, getFieldHome } from "@/lib/data";
 import { formatINR, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
 import { TodayLine } from "./owner-home";
-import { TodayTasksCard } from "./today-tasks-card";
 
 const actions = [
   { href: "/money/receipts/new", label: "Receipt", icon: Wallet, tone: "bg-good-soft text-good" },
@@ -41,14 +40,9 @@ export function FieldHome({ profileId }: { profileId: string }) {
 async function FieldDay({ profileId }: { profileId: string }) {
   // Their own day when a field staff member is signed in; the owner previewing sees the first field staff member.
   const me = await getCurrentUser();
-  const [d, tasks] = await Promise.all([getFieldHome(me.role === "field" ? me.id : profileId), getMyOpenTasksToday()]);
+  const d = await getFieldHome(me.role === "field" ? me.id : profileId);
   return (
     <div className="grid gap-4 lg:grid-cols-3">
-      {tasks.length > 0 && (
-        <div className="lg:col-span-3">
-          <TodayTasksCard tasks={tasks} />
-        </div>
-      )}
       <SectionCard title={`Hello, ${d.name}`}>
         <p className="text-[13px] text-ink-secondary">Cash with you</p>
         <p className="text-[34px] font-semibold leading-[41px] tracking-[-0.4px] tabular-nums text-ink">{formatINR(d.cash?.closing ?? 0)}</p>

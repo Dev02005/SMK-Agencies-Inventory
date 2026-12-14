@@ -3,7 +3,7 @@
 import { ListChecks } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { setDailyTaskDoneAction } from "@/app/(app)/daily-activity/actions";
+import { setMyDailyTaskDoneAction } from "@/app/(app)/personal/daily-activity/actions";
 import { SectionCard } from "@/components/ui/blocks";
 import type { DailyTask } from "@/lib/data";
 
@@ -27,7 +27,7 @@ function TaskRow({ task }: { task: DailyTask }) {
 
   async function toggle() {
     setPending(true);
-    await setDailyTaskDoneAction(task.id, true);
+    await setMyDailyTaskDoneAction(task.id, true);
     setPending(false);
     router.refresh();
   }

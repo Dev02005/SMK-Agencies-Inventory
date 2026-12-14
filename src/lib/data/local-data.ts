@@ -1105,7 +1105,7 @@ export function verifyLocalAttendance(id: string, verifiedBy: string): boolean {
 
 // ── Daily tasks (Personal › Daily activity): local-data/daily-tasks.json ────────────────────────────────────────
 
-/** A task the owner set for one employee on one day; only that employee and the owner see it. */
+/** One of the owner's own tasks for a day (Personal › Daily activity). */
 export type StoredDailyTask = { id: string; profileId: string; assignedBy: string; text: string; date: string; at: string; done?: boolean; doneAt?: string };
 
 function isDailyTask(t: unknown): t is StoredDailyTask {
@@ -1115,11 +1115,7 @@ function isDailyTask(t: unknown): t is StoredDailyTask {
 
 let dailyTasks: StoredDailyTask[] = [];
 
-const writeDailyTasks = () => writeRecord("daily-tasks.json", { about: "Daily tasks the owner sets for each employee, from Personal › Daily activity.", dailyTasks });
-
-export function allDailyTasks(): StoredDailyTask[] {
-  return dailyTasks;
-}
+const writeDailyTasks = () => writeRecord("daily-tasks.json", { about: "The owner's own daily tasks, from Personal › Daily activity.", dailyTasks });
 
 /** One person's own tasks. */
 export function dailyTasksOf(profileId: string): StoredDailyTask[] {
