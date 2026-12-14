@@ -27,7 +27,6 @@ import { SaleRowMenu } from "./sale-row-menu";
 import { EmergencyButton } from "@/components/ui/emergency-button";
 import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { editGlow } from "@/components/ui/row-actions";
-import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { approveSaleAction } from "./actions";
 
 /** A waiting sale's items, prepared on the server, so the owner can price it right in its row. */
@@ -385,10 +384,6 @@ export function SalesList({
     />
   );
 
-  // Main page, under the list: the latest bills, newest first, from any date; every bill, with filters, is on See all.
-  const latest = recent ? [...sales].sort((a, b) => b.billDate.localeCompare(a.billDate) || (b.billNo ?? 0) - (a.billNo ?? 0) || b.id.localeCompare(a.id)).slice(0, RECENT_COUNT) : [];
-
-
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
@@ -445,7 +440,7 @@ export function SalesList({
           </FilterSortButton>
           {/* Glows red while any bill, from any date, waits for approval. */}
           <EmergencyButton count={waitingAll} active={emergency} onClick={toggleEmergency} what={waitingAll === 1 ? "bill" : "bills"} />
-          {recent && <JumpToRecentButton anchor="recent-sales" what="godown sales" />}
+          {recent && <JumpToRecentButton href="/sales/all" what="godown sales" />}
           </>
         }
       >
@@ -515,18 +510,6 @@ export function SalesList({
           </section>
         );
       })}
-      {recent && (
-        <RecentList
-          id="recent-sales"
-          title="Recent godown sales"
-          shown={latest.length}
-          total={sales.length}
-          seeAllHref="/sales/all"
-          seeAllLabel="See all godown sales"
-        >
-          {latest.length ? table(latest, true) : <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No bills yet.</div>}
-        </RecentList>
-      )}
     </div>
   );
 }

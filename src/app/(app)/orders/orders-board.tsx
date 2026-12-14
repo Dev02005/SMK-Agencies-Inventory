@@ -13,7 +13,6 @@ import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-s
 import { SearchInput } from "@/components/ui/filters";
 import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { RowActions } from "@/components/ui/row-actions";
-import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Order, OrderStatus, Product } from "@/lib/data/types";
@@ -147,10 +146,6 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
     />
   );
 
-  // Main page, under the list: the latest orders, newest first, from any date; every one, with filters, is on See all.
-  const latest = recent ? [...orders].sort((a, b) => b.date.localeCompare(a.date) || b.orderNo - a.orderNo).slice(0, RECENT_COUNT) : [];
-
-
   return (
     <div className="space-y-4">
       <StatRow>
@@ -181,7 +176,7 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
             </FilterSection>
           </ListFilterSort>
           <EmergencyButton count={waitingCount} active={emergency} onClick={toggleEmergency} what={waitingCount === 1 ? "order" : "orders"} />
-          {recent && <JumpToRecentButton anchor="recent-orders" what="orders" />}
+          {recent && <JumpToRecentButton href="/orders/all" what="orders" />}
           </>
         }
       >
@@ -208,18 +203,6 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
           </GodownGroup>
         );
       })}
-      {recent && (
-        <RecentList
-          id="recent-orders"
-          title="Recent orders"
-          shown={latest.length}
-          total={orders.length}
-          seeAllHref="/orders/all"
-          seeAllLabel="See all orders"
-        >
-          {latest.length ? table(latest, true) : <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No orders yet.</div>}
-        </RecentList>
-      )}
     </div>
   );
 }

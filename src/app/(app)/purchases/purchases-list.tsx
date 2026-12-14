@@ -16,7 +16,6 @@ import { SearchInput } from "@/components/ui/filters";
 import { EmergencyButton } from "@/components/ui/emergency-button";
 import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
 import { RowActions } from "@/components/ui/row-actions";
-import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import type { PurchaseWithCompany } from "@/lib/data";
 import type { Product } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
@@ -218,10 +217,6 @@ export function PurchasesList({
     />
   );
 
-  // Main page, under the list: the latest purchases, newest first, from any date; every purchase, with filters, is on See all.
-  const latest = recent ? [...purchases].sort((a, b) => b.receivedDate.localeCompare(a.receivedDate) || b.purchaseNo - a.purchaseNo || b.id.localeCompare(a.id)).slice(0, RECENT_COUNT) : [];
-
-
   return (
     <div className="space-y-4">
       <StatRow>
@@ -267,7 +262,7 @@ export function PurchasesList({
             )}
           </FilterSortButton>
           <EmergencyButton count={waiting} active={emergency} onClick={toggleEmergency} what={waiting === 1 ? "purchase" : "purchases"} />
-          {recent && <JumpToRecentButton anchor="recent-purchases" what="godown purchases" />}
+          {recent && <JumpToRecentButton href="/purchases/all" what="godown purchases" />}
           </>
         }
       >
@@ -318,18 +313,6 @@ export function PurchasesList({
           </section>
         );
       })}
-      {recent && (
-        <RecentList
-          id="recent-purchases"
-          title="Recent godown purchases"
-          shown={latest.length}
-          total={purchases.length}
-          seeAllHref="/purchases/all"
-          seeAllLabel="See all godown purchases"
-        >
-          {latest.length ? table(latest, true) : <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No purchases yet.</div>}
-        </RecentList>
-      )}
     </div>
   );
 }

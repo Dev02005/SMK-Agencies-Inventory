@@ -11,7 +11,6 @@ import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { quotationStatus } from "@/lib/labels";
 import { pageDateFilter } from "@/lib/page-dates";
 import { deleteQuotationAction } from "./actions";
-import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 
 /**
  * Quotations in the dates picked (This month first); with `recent` (the main page) the latest few, newest first, under
@@ -20,7 +19,6 @@ import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 export async function QuotationsTable({ searchParams, recent = false }: { searchParams: Promise<Record<string, string | string[] | undefined>>; recent?: boolean }) {
   const [all, dates] = await Promise.all([getQuotations(), pageDateFilter(searchParams)]);
   const quotations = all.filter((q) => inDateFilter(q.date, dates));
-  const latest = recent ? [...all].sort((a, b) => b.date.localeCompare(a.date) || b.quoteNo.localeCompare(a.quoteNo)).slice(0, RECENT_COUNT) : [];
   const total = (q: (typeof all)[number]) => q.lines.reduce((s, l) => s + l.qty * l.rate, 0);
   const table = (rows: typeof all, empty: string) => (
     <DataTable
@@ -75,16 +73,11 @@ export async function QuotationsTable({ searchParams, recent = false }: { search
         filters={
           <>
             <UrlFilterSort />
-            {recent && <JumpToRecentButton anchor="recent-quotations" what="quotations" />}
+            {recent && <JumpToRecentButton href="/quotations/all" what="quotations" />}
           </>
         }
       />
       {table(quotations, "No quotations for these dates.")}
-      {recent && (
-        <RecentList id="recent-quotations" title="Recent quotations" shown={latest.length} total={all.length} seeAllHref="/quotations/all" seeAllLabel="See all quotations">
-          {table(latest, "No quotations yet.")}
-        </RecentList>
-      )}
     </div>
   );
 }

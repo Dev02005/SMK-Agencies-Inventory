@@ -14,7 +14,6 @@ import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-s
 import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { GodownGroup } from "@/components/ui/godown-group";
 import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
-import { RECENT_COUNT, RecentList } from "@/components/ui/recent-list";
 import { SearchInput } from "@/components/ui/filters";
 import type { Lead } from "@/lib/data/types";
 import { formatDate, formatShortDate } from "@/lib/format";
@@ -122,10 +121,6 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
     />
   );
 
-  // Main page, under the list: the latest leads, newest first, from any date; every one, with filters, is on See all.
-  const latest = recent ? [...leads].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, RECENT_COUNT) : [];
-
-
   return (
     <div className="space-y-4">
       <StatRow>
@@ -171,7 +166,7 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
               />
             </FilterSection>
           </ListFilterSort>
-          {recent && <JumpToRecentButton anchor="recent-leads" what="leads" />}
+          {recent && <JumpToRecentButton href="/leads/all" what="leads" />}
           </>
         }
       >
@@ -200,18 +195,6 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
         );
       })}
       {!canConvert && open.length > 0 && <p className="text-[13px] text-ink-secondary">Only the owner and the office can convert a lead to a party.</p>}
-      {recent && (
-        <RecentList
-          id="recent-leads"
-          title="Recent leads"
-          shown={latest.length}
-          total={leads.length}
-          seeAllHref="/leads/all"
-          seeAllLabel="See all leads"
-        >
-          {latest.length ? table(latest, true) : <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">No leads yet.</div>}
-        </RecentList>
-      )}
     </div>
   );
 }
