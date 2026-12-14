@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getCurrentUser, getVehicle, isPersonalVehicle, updateVehicleDetails } from "@/lib/data";
+import type { FleetDocuments } from "@/lib/data/local-data";
 import { mobileOf } from "@/lib/mobile";
 
 export type VehicleInput = {
@@ -60,6 +61,29 @@ export async function updateVehicle(id: string, input: VehicleInput): Promise<Ve
     revalidatePath("/sales/suspense/new");
     revalidatePath("/personal/vehicles", "layout");
     revalidatePath("/reports");
+  }
+  return res;
+}
+
+/** The owner sets or changes a vehicle's papers (insurance, road tax, pollution, fitness, permit): Fleet › the vehicle › Papers › Edit. A renewal due within 15 days shows as a notification. */
+export async function updateVehiclePapers(id: string, documents: FleetDocuments): Promise<VehicleResult> {
+  if ((await getCurrentUser()).role !== "owner") return { ok: false, problem: "Only the owner can edit vehicle papers." };
+  const existing = await getVehicle(id);
+  if (!existing) return { ok: false, problem: "This vehicle is no longer in the list." };
+  const res = await updateVehicleDetails(id, {
+    number: existing.number,
+    kind: existing.kind,
+    category: existing.category,
+    model: existing.model,
+    driverName: existing.category === "rented" ? existing.rentDriver?.name : undefined,
+    driverMobile: existing.category === "rented" ? existing.rentDriver?.mobile : undefined,
+    driver: existing.category !== "rented" ? existing.driverId : undefined,
+    documents,
+  });
+  if (res.ok) {
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/personal/vehicles", "layout");
+    revalidatePath("/notifications");
   }
   return res;
 }

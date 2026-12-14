@@ -57,13 +57,13 @@ const kindNames: Record<Vehicle["kind"], string> = { lorry: "Lorry", van: "Van",
 export const vehicleLabel = (v: Pick<Vehicle, "kind" | "number">) => `${kindNames[v.kind]} ${v.number}`;
 
 let fleet: FleetEntry[];
-/** The firm's vehicles from the records. Odometer, service and papers start empty until they are entered. */
+/** The firm's vehicles from the records. Odometer and service start empty until they are entered. */
 export let vehicles: Vehicle[];
 
 /** Builds the vehicles from the records. */
 export function loadFleet() {
   fleet = withLocalFleet();
-  vehicles = fleet.map((v) => ({ ...v, odometer: 0, nextServiceKm: 0, documents: {} }));
+  vehicles = fleet.map((v) => ({ ...v, odometer: 0, nextServiceKm: 0 }));
 }
 
 loadFleet();

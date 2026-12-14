@@ -1176,7 +1176,9 @@ export function addLocalLoyaltyEntry(entry: StoredLoyaltyEntry) {
 
 // ── Vehicles: local-data/vehicles.json ────────────────────────────────────────────────────────────────────────────
 
-/** Who a vehicle is; papers, service and GPS start empty (masters.ts). */
+export type FleetDocuments = { insurance?: string; tax?: string; pollution?: string; fitness?: string; permit?: string };
+
+/** Who a vehicle is; service and GPS start empty (masters.ts). */
 export type FleetEntry = {
   id: string;
   number: string;
@@ -1187,6 +1189,8 @@ export type FleetEntry = {
   rentDriver?: { name: string; mobile?: string };
   /** Our own vehicle's driver (one of the staff), set by the owner on the driver's page. */
   driverId?: string;
+  /** Each paper's renewal due date, set by the owner on the vehicle's page. */
+  documents: FleetDocuments;
   original?: boolean;
 };
 /** `driverName` and `driverMobile`: a rented vehicle's own driver, filled in on a Rent delivery when it is chosen. */
@@ -1200,6 +1204,7 @@ type LocalVehicle = {
   driverMobile?: string;
   /** Our own vehicle's driver: a staff member's id. */
   driver?: string;
+  documents?: FleetDocuments;
 };
 
 const kinds: VehicleKind[] = ["lorry", "van", "car", "bike"];
@@ -1222,6 +1227,7 @@ export function withLocalFleet(): FleetEntry[] {
     model: v.model?.trim() ?? "",
     rentDriver: isText(v.driverName) ? { name: v.driverName.trim(), mobile: typeof v.driverMobile === "string" && mobileOf(v.driverMobile).length === 10 ? mobileOf(v.driverMobile) : undefined } : undefined,
     driverId: v.category !== "rented" && isText(v.driver) ? v.driver : undefined,
+    documents: v.documents ?? {},
     original: true,
   }));
   return real;
@@ -1436,6 +1442,8 @@ export type VehicleChange = {
   driverMobile?: string;
   /** Own lorry or van: the staff driver on it ("" for none). */
   driver?: string;
+  /** Each paper's renewal due date; left out to leave them as they are. */
+  documents?: FleetDocuments;
 };
 
 /**
@@ -1450,7 +1458,14 @@ export function saveLocalVehicle(id: string, change: VehicleChange): string | nu
   const at = list.findIndex((v) => isVehicle(v) && idOf(v) === id);
   if (at < 0) return null;
   const old = list[at];
-  const updated: LocalVehicle = { number: change.number, kind: change.kind, category: change.category, model: change.model || undefined, ...(old.replaces ? { replaces: old.replaces } : {}) };
+  const updated: LocalVehicle = {
+    number: change.number,
+    kind: change.kind,
+    category: change.category,
+    model: change.model || undefined,
+    documents: change.documents ?? old.documents,
+    ...(old.replaces ? { replaces: old.replaces } : {}),
+  };
   if (change.category === "rented") {
     if (change.driverName) updated.driverName = change.driverName;
     if (change.driverMobile) updated.driverMobile = change.driverMobile;

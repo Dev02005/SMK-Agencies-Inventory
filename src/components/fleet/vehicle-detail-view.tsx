@@ -1,9 +1,10 @@
 import { Phone, User } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { PapersEditor } from "@/app/(app)/fleet/[id]/papers-editor";
 import { VehicleEditor } from "@/app/(app)/fleet/[id]/vehicle-editor";
 import { FleetMap } from "@/app/(app)/fleet/map/fleet-map";
-import { categoryLabel, DueChip, GpsChip } from "@/components/fleet/fleet-bits";
+import { categoryLabel, GpsChip } from "@/components/fleet/fleet-bits";
 import { BackLink, DetailList, SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -70,23 +71,7 @@ export async function VehicleDetailView({ id, backHref, backLabel, only }: { id:
       )}
       {v.category !== "rented" && (
         <div className="grid gap-4 lg:grid-cols-3">
-          <SectionCard title="Papers">
-            {v.renewals.length === 0 ? (
-              <p className="text-[15px] text-ink-secondary">Nothing due yet.</p>
-            ) : (
-              <ul className="divide-y divide-hairline">
-                {v.renewals.map((r) => (
-                  <li key={r.doc} className="flex items-center justify-between gap-3 py-2.5">
-                    <span>
-                      <span className="block text-[15px] text-ink">{r.label}</span>
-                      <span className="block text-[12px] text-ink-secondary">Due {formatDate(r.due)}</span>
-                    </span>
-                    <DueChip daysLeft={r.daysLeft} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SectionCard>
+          <PapersEditor vehicleId={v.id} documents={v.documents} renewals={v.renewals} />
           <SectionCard title="Health" action={v.kind === "lorry" || v.kind === "van" ? <GpsChip gps={v.gps} /> : undefined}>
             <DetailList
               items={[
