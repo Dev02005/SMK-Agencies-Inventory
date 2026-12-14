@@ -14,6 +14,7 @@ import {
   IndianRupee,
   Landmark,
   LayoutGrid,
+  ListChecks,
   Lock,
   MapPinned,
   Package,
@@ -177,6 +178,14 @@ const sections: Section[] = [
     roles: everyone,
   },
   {
+    href: "/daily-activity",
+    title: "Daily activity",
+    description: "The owner assigns today's tasks; each person ticks off their own",
+    icon: ListChecks,
+    tone: "amber",
+    roles: everyone,
+  },
+  {
     href: "/fleet",
     title: "Fleet",
     description: "Our and rented drivers with their trips, then vans, lorries, renewals and GPS",
@@ -228,7 +237,7 @@ export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[
   { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/stock", "/parties", "/attendance", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
-  { label: "Private", icon: Lock, items: [byHref("/personal")] },
+  { label: "Private", icon: Lock, items: [byHref("/daily-activity"), byHref("/personal")] },
   { items: [byHref("/settings")] },
 ];
 

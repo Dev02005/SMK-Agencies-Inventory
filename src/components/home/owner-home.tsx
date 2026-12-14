@@ -5,7 +5,7 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { Chip } from "@/components/ui/chip";
 import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
-import { getActivity, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
+import { getActivity, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getMyOpenTasksToday, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryLeft, lorryMissing } from "@/lib/lorries";
 import { describeQuantities } from "@/lib/quantities";
@@ -13,6 +13,7 @@ import { DashboardActivity } from "./business-analytics";
 import { DashboardCalendar, type OrderReminder } from "./dashboard-calendar";
 import { DispatchBoxes } from "./dispatch-boxes";
 import { SuspenseLoads } from "./suspense-loads";
+import { TodayTasksCard } from "./today-tasks-card";
 
 /** Owner and office: what needs doing, then the figures and everything that happened on the dates picked. */
 export function OwnerHome() {
@@ -54,7 +55,7 @@ export async function TodayLine() {
 
 async function Dashboard() {
   // Lorries and suspense loads are the owner's alone; nobody else gets any.
-  const [d, activity, lorries, products, user, loads, today, notes, orders, dispatch, allPurchases, leads] = await Promise.all([
+  const [d, activity, lorries, products, user, loads, today, notes, orders, dispatch, allPurchases, leads, tasks] = await Promise.all([
     getDashboard({ samples: true }),
     getActivity(),
     getLorries(),
@@ -67,6 +68,7 @@ async function Dashboard() {
     getDispatchSummary(),
     getPurchases({ pending: true }),
     getLeads(),
+    getMyOpenTasksToday(),
   ]);
   const waitingPurchases = allPurchases.filter((p) => p.status === "pending_approval");
   const owner = user.role === "owner";
@@ -173,6 +175,7 @@ async function Dashboard() {
 
   return (
     <div className="space-y-4">
+      <TodayTasksCard tasks={tasks} />
       {/* The admins' tonnes out, above the calendar; the button steps through the product categories. */}
       {user.role === "owner" && <DispatchBoxes {...dispatch} />}
       <DashboardCalendar activity={activity} reminders={notes.filter((n) => Boolean(n.remindAt))} orderReminders={orderReminders} today={today} />

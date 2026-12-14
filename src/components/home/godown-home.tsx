@@ -5,12 +5,13 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { getGodownHome, getProducts } from "@/lib/data";
+import { getGodownHome, getMyOpenTasksToday, getProducts } from "@/lib/data";
 import { formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
 import { describeQuantities, lineQty } from "@/lib/quantities";
 import { isLowStock } from "@/lib/limits";
 import { TodayLine } from "./owner-home";
+import { TodayTasksCard } from "./today-tasks-card";
 
 
 /** Godown in-charge: bills to load, today's company lorries, stock and orders waiting. */
@@ -38,11 +39,12 @@ export function GodownHome() {
 }
 
 async function GodownDay() {
-  const [d, products] = await Promise.all([getGodownHome(), getProducts()]);
+  const [d, products, tasks] = await Promise.all([getGodownHome(), getProducts(), getMyOpenTasksToday()]);
   const lowCount = d.stock.flatMap((g) => g.items).filter((i) => isLowStock(i.qty, i.product.unit)).length;
 
   return (
     <div className="space-y-4">
+      <TodayTasksCard tasks={tasks} />
       <StatRow>
         <StatCard label="Bills to load" value={d.toLoad.length} hint={describeQuantities(d.toLoad.flatMap((b) => b.lines), products)} />
         <StatCard label="Company lorries today" value={d.lorriesToday.length} />
