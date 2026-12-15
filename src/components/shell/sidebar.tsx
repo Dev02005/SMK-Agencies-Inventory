@@ -40,7 +40,7 @@ export function Sidebar({
     groups.flatMap((g) => g.items.map((s) => s.href)),
   );
 
-  // One section open at a time (Sales, Money, Records, Insights, Private): the one holding the page you're on.
+  // One section open at a time (Sales, Inventory, Money, Customers, Team, Insights): the one holding the page you're on.
   // Tapping another opens it and closes the one that was open; tapping the open one closes it.
   const activeGroup = groups.find((g) => g.label && g.items.some((s) => s.href === active))?.label ?? null;
   const [openGroup, setOpenGroup] = useState<string | null>(activeGroup);
@@ -103,20 +103,22 @@ export function Sidebar({
           const holdsActive = group.items.some((s) => s.href === active);
 
           return (
-            <div key={group.label ?? i} className={cn("first:mt-0", collapsed ? "mt-1" : "mt-4")}>
+            <div key={group.label ?? i} className={cn("first:mt-0", collapsed ? "mt-1" : "mt-0.5")}>
               {group.label && !collapsed && (
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.label!)}
                   aria-expanded={!isGroupCollapsed}
                   className={cn(
-                    "group/hdr relative mb-0.5 flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1 text-[12px] font-semibold transition-colors hover:text-ink",
-                    holdsActive ? "text-ink" : "text-ink-secondary",
+                    "group/hdr relative flex h-9 w-full cursor-pointer items-center justify-between rounded-lg px-2.5 text-[14px] transition-colors hover:bg-black/[0.05] hover:text-ink",
+                    holdsActive ? "font-semibold text-ink" : "font-medium text-ink-secondary",
                   )}
                 >
-                  {/* The category holding the open page gets a line in its colour, like the page itself. */}
-                  {holdsActive && <span className={cn("absolute inset-y-1 left-0 w-[3px] rounded-r-full", toneDot[group.items[0].tone])} aria-hidden="true" />}
-                  <span className="flex items-center gap-1.5">
+                  {/* The group holding the open page gets a line in its colour, like the page itself. */}
+                  {holdsActive && <span className={cn("absolute inset-y-2 left-0 w-[3px] rounded-r-full", toneDot[group.tone ?? group.items[0].tone])} aria-hidden="true" />}
+                  {/* Icon then name, the same as Home and Settings, so every name starts at one edge. */}
+                  <span className="flex items-center gap-3">
+                    {group.icon && <group.icon size={18} strokeWidth={holdsActive ? 2.2 : 1.8} className={cn("shrink-0", toneText[group.tone ?? group.items[0].tone])} aria-hidden />}
                     <span>{group.label}</span>
                   </span>
                   <ChevronDown
@@ -131,7 +133,8 @@ export function Sidebar({
               {collapsed && group.label && group.icon && group.items.length > 1 ? (
                 <SidebarFlyout label={group.label} icon={group.icon} items={group.items} active={active} />
               ) : (!isGroupCollapsed || collapsed) && (
-                <div className={cn("space-y-0.5", !collapsed && group.label && "animate-pop-in")}>
+                // A group's pages sit a step in, under a thin line, so they read as part of it.
+                <div className={cn("space-y-0.5", !collapsed && group.label && "animate-pop-in mb-1 ml-[18px] border-l border-hairline pl-1.5")}>
                   {group.items.map((section) => {
                     const Icon = section.icon;
                     const isActive = section.href === active;

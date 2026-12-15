@@ -6,7 +6,7 @@ import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { roleLabels } from "@/lib/labels";
 
-const GROUPS = ["Sales", "Money", "Records", "Insights & Private", "Settings"] as const;
+const GROUPS = ["Sales", "Inventory", "Money", "Customers", "Team", "Insights & Private", "Settings"] as const;
 const COMBINE_ROLES: Role[] = ["office", "field", "godown", "owner"];
 
 /**

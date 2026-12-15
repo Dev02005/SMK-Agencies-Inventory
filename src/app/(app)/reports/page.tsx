@@ -14,7 +14,7 @@ const groups: ReportDef["group"][] = ["Money", "Sales", "Stock", "People", "Vehi
 const elsewhere = [
   { href: "/parties", title: "Party ledger and statement", description: "Open a party, then print or share its statement" },
   { href: "/money/cash", title: "Staff cash book", description: "Day-by-day cash with each staff member" },
-  { href: "/money/banks", title: "Bank book", description: "Each account with a running balance" },
+  { href: "/money?view=bank", title: "Bank book", description: "Each account with a running balance" },
   { href: "/people/salary", title: "Salary sheet", description: "This month's salary, loans and advances", ownerOnly: true },
   { href: "/fleet", title: "Driver ledger", description: "Cash with each driver and hired lorry dues", ownerOnly: true },
   { href: "/sales/lorries", title: "Lorry sales", description: "Each company lorry and what it sold for", ownerOnly: true },

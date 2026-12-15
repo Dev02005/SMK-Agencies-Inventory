@@ -1092,7 +1092,21 @@ export function removeLocalNote(profileId: string, id: string): boolean {
 // ── Attendance: local-data/attendance.json ───────────────────────────────────────────────────────────────────────
 
 /** One person's attendance for one day: marked by themself, verified by the owner. */
-export type StoredAttendance = { id: string; profileId: string; date: string; markedAt: string; verified?: boolean; verifiedBy?: string; verifiedAt?: string };
+/** Present (the default), half a day, on leave or absent; an admin can set any of them on the Attendance calendar. */
+export type AttendanceStatus = "present" | "half" | "leave" | "absent";
+export type StoredAttendance = {
+  id: string;
+  profileId: string;
+  date: string;
+  markedAt: string;
+  verified?: boolean;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  status?: AttendanceStatus;
+  /** How it was made: by signing in, by tapping Mark attendance, or set by an admin. */
+  via?: "sign-in" | "self" | "admin";
+  note?: string;
+};
 
 function isAttendance(a: unknown): a is StoredAttendance {
   const x = a as Partial<StoredAttendance> | null;
@@ -1110,6 +1124,23 @@ export function allAttendance(): StoredAttendance[] {
 export function addLocalAttendance(entry: StoredAttendance) {
   attendance.unshift(entry);
   writeAttendance();
+}
+
+/** Adds or replaces one entry (an admin's edit). Call inside saving(). */
+export function saveLocalAttendance(entry: StoredAttendance) {
+  const at = attendance.findIndex((a) => a.id === entry.id);
+  if (at >= 0) attendance[at] = entry;
+  else attendance.unshift(entry);
+  writeAttendance();
+}
+
+/** Takes one entry out (an admin clearing a day). Call inside saving(). */
+export function removeLocalAttendance(id: string): boolean {
+  const before = attendance.length;
+  attendance = attendance.filter((a) => a.id !== id);
+  if (attendance.length === before) return false;
+  writeAttendance();
+  return true;
 }
 
 /** Marks one day's attendance verified; false when it isn't there or is already verified. Call inside saving(). */

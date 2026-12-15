@@ -8,7 +8,8 @@ export type { TransportMode, Unit };
 export type Role = "owner" | "office" | "godown" | "field" | "driver";
 /** cash, company (supplier) and lorry_owner are fixed; any other value is a party type from the saved list (lib/party-kinds). */
 export type PartyKind = "cash" | "company" | "lorry_owner" | (string & {});
-export type PaymentMode = "cash" | "upi" | "cheque" | "neft";
+/** How money moved: cash or bank. "upi", "cheque" and "neft" are older entries, shown as Bank everywhere. */
+export type PaymentMode = "cash" | "bank" | "upi" | "cheque" | "neft";
 export type SaleStatus = "saved" | "pending_approval" | "cancelled";
 export type StockSource = "godown" | "lorry" | "van";
 

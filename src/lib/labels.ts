@@ -15,9 +15,11 @@ export const allRoles = Object.keys(roleLabels) as Role[];
 
 export const paymentModeLabels: Record<PaymentMode, string> = {
   cash: "Cash",
-  upi: "UPI",
-  cheque: "Cheque",
-  neft: "NEFT",
+  bank: "Bank",
+  // Older entries: every way through a bank reads as Bank.
+  upi: "Bank",
+  cheque: "Bank",
+  neft: "Bank",
 };
 
 export const transportLabels: Record<TransportMode, string> = {

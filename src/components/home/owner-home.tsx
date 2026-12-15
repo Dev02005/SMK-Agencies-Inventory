@@ -5,7 +5,7 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { Chip } from "@/components/ui/chip";
 import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
-import { getActivity, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getMyOpenTasksToday, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
+import { getActivity, getChecklist, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getMyOpenTasksToday, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryLeft, lorryMissing } from "@/lib/lorries";
 import { describeQuantities } from "@/lib/quantities";
@@ -13,6 +13,7 @@ import { DashboardActivity } from "./business-analytics";
 import { DashboardCalendar, type OrderReminder } from "./dashboard-calendar";
 import { DispatchBoxes } from "./dispatch-boxes";
 import { SuspenseLoads } from "./suspense-loads";
+import { ChecklistSide } from "./checklist-side";
 import { TodayTasksCard } from "./today-tasks-card";
 
 /** Owner and office: what needs doing, then the figures and everything that happened on the dates picked. */
@@ -30,8 +31,17 @@ export function OwnerHome() {
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Dashboard />
       </Suspense>
+      {/* The owner's daily, monthly and quarterly activities, on a small tab at the right edge. */}
+      <Suspense fallback={null}>
+        <Checklist />
+      </Suspense>
     </div>
   );
+}
+
+async function Checklist() {
+  const lists = await getChecklist();
+  return lists ? <ChecklistSide lists={lists} /> : null;
 }
 
 /** Approvals grouped by godown, godowns A to Z, keeping each godown's sales in their order. */

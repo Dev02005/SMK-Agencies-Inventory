@@ -250,7 +250,7 @@ export const reports: ReportDef[] = [
           { key: "name", label: grouping === "mode" ? "Mode" : grouping === "party" ? "Party" : "Collected by" },
           { key: "count", label: "Receipts", kind: "number" },
           { key: "cash", label: "Cash", kind: "inr" },
-          { key: "other", label: "UPI / bank / cheque", kind: "inr" },
+          { key: "other", label: "Bank", kind: "inr" },
           { key: "amount", label: "Total", kind: "inr" },
         ],
         rows,

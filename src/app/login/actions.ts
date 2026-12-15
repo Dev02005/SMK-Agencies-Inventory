@@ -2,6 +2,7 @@
 
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { markAttendanceOnSignIn } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
 import { findLogin, findPerson } from "@/lib/login";
 import { PERSONAL_COOKIE } from "@/lib/personal-lock";
@@ -56,6 +57,8 @@ export async function signIn(loginId: string, password: string, next?: string): 
     return { ok: false };
   }
   await startSession(user.id, user.role as Role);
+  // Staff signing in marks today's attendance (waiting for an admin to authorise it); it never stops the sign-in.
+  if (user.role !== "owner") await markAttendanceOnSignIn(user.id);
   return { ok: true, user: { id: user.id, role: user.role as Role, ...(user.accessPaths ? { accessPaths: user.accessPaths } : {}) }, next: safeNext(next) };
 }
 

@@ -43,12 +43,11 @@ export type BankLine = {
   paymentId?: string;
 };
 
-/** UPI, NEFT/RTGS/IMPS/transfer, cheque or cash, from the narration. */
+/** Cash (a cash deposit or withdrawal) or bank (UPI, NEFT, RTGS, IMPS, cheque, transfer), from the narration. */
 export function modeFromNarration(text: string): PaymentMode {
-  if (/\bUPI\b|@[a-z]{2,}/i.test(text)) return "upi";
-  if (/\b(CHQ|CHEQUE|CLG|CLEARING|CTS)\b/i.test(text)) return "cheque";
+  if (/\bUPI\b|@[a-z]{2,}/i.test(text)) return "bank";
   if (/\bCASH\b/i.test(text)) return "cash";
-  return "neft";
+  return "bank";
 }
 
 /** 10-digit Indian mobile numbers written in a narration (UPI ids often carry one). */

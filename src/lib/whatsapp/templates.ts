@@ -22,8 +22,8 @@ export function buildReceiptMessage(
   params: SendReceiptParams,
   firm: FirmLines,
 ): string {
-  const modeEn: Record<string, string> = { cash: "Cash", upi: "UPI / PhonePe / GPay", neft: "Bank transfer (NEFT)", rtgs: "RTGS", cheque: "Cheque" };
-  const modeTe: Record<string, string> = { cash: "నగదు", upi: "UPI / PhonePe / GPay", neft: "బ్యాంక్ బదిలీ (NEFT)", rtgs: "RTGS", cheque: "చెక్" };
+  const modeEn: Record<string, string> = { cash: "Cash", bank: "Bank", upi: "Bank", neft: "Bank", rtgs: "Bank", cheque: "Bank" };
+  const modeTe: Record<string, string> = { cash: "నగదు", bank: "బ్యాంక్", upi: "బ్యాంక్", neft: "బ్యాంక్", rtgs: "బ్యాంక్", cheque: "బ్యాంక్" };
   const mode = params.mode.toLowerCase();
   const left = params.balanceAfter;
   const leftEn = left > 0 ? `${formatINR(left)} pending` : left === 0 ? "₹0, account clear" : `${formatINR(-left)} advance`;

@@ -2,6 +2,7 @@
 
 import { Landmark } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { BankLinesList, type BankLinePerson } from "@/components/money/bank-lines-panel";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
@@ -14,6 +15,7 @@ import { SearchInput } from "@/components/ui/filters";
 import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import { Segmented } from "@/components/ui/segmented";
+import type { BankLineView } from "@/lib/data/bank-lines";
 import type { Payment, PaymentMode, Receipt } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
@@ -52,6 +54,10 @@ export function MoneyLists({
   fieldStaff,
   month,
   banks = [],
+  bankLines = [],
+  linePeople = { customers: [], suppliers: [], staff: [] },
+  isOwner = false,
+  initialKind = "cash",
 }: {
   receipts: Named<Receipt>[];
   payments: Named<Payment>[];
@@ -60,11 +66,17 @@ export function MoneyLists({
   fieldStaff: string[];
   month: string;
   banks?: BankOption[];
+  /** Entries from the bank statements waiting to be assigned and authorised (owner and office); each shows in its bank's group. */
+  bankLines?: BankLineView[];
+  /** Who a waiting entry can be assigned to: customers for money in, companies for money out, and staff who collected it. */
+  linePeople?: { customers: BankLinePerson[]; suppliers: BankLinePerson[]; staff: BankLinePerson[] };
+  isOwner?: boolean;
+  /** Opens on the bank side (the old Banks page sends people here). */
+  initialKind?: "cash" | "bank";
 }) {
   const [tab, setTab] = useState<"receipts" | "payments">("receipts");
-  // Cash and bank are never shown merged: Cash is only the cash mode; Bank is UPI, cheque and NEFT together.
-  const [kind, setKind] = useState<"cash" | "bank">("cash");
-  const [mode, setMode] = useState<PaymentMode | "all">("all");
+  // Cash and bank are never shown merged: two lists, Cash and Bank (older UPI, cheque and NEFT entries are Bank).
+  const [kind, setKind] = useState<"cash" | "bank">(initialKind);
   const [bankId, setBankId] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("oldest");
@@ -95,7 +107,6 @@ export function MoneyLists({
         (r) =>
           inDateFilter(r.date, dates) &&
           (kind === "cash" ? r.mode === "cash" : r.mode !== "cash") &&
-          (mode === "all" || r.mode === mode) &&
           (bankId === "all" || r.bankAccountId === bankId) &&
           (!q || `${r.partyName} ${r.reference ?? ""} ${r.bankName ?? ""} ${r.bankAccountNo ?? ""} ${r.bankIfsc ?? ""} ${r.firmName ?? ""}`.toLowerCase().includes(q)),
       )
@@ -125,7 +136,6 @@ export function MoneyLists({
               { key: "party", header: "Party", cell: (r) => r.partyName },
               { key: "no", header: "Receipt", cell: (r) => `#${r.receiptNo}`, className: "text-ink-secondary" },
               { key: "date", header: "Date", cell: (r) => formatDate(r.date), className: "whitespace-nowrap text-ink-secondary" },
-              ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (r: (typeof receipts)[number]) => <Chip>{paymentModeLabels[r.mode]}</Chip> }] : []),
               ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (r: (typeof receipts)[number]) => bankCell(r), className: "hidden lg:table-cell" }] : []),
               { key: "ref", header: "Reference", cell: (r) => r.reference ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
               { key: "by", header: "Collected by", cell: (r) => (r.collectedBy ? staff[r.collectedBy] : "–"), className: "hidden text-ink-secondary lg:table-cell" },
@@ -155,7 +165,6 @@ export function MoneyLists({
               { key: "party", header: "Paid to", cell: (p) => p.partyName },
               { key: "no", header: "Payment", cell: (p) => `#${p.paymentNo}`, className: "text-ink-secondary" },
               { key: "date", header: "Date", cell: (p) => formatDate(p.date), className: "whitespace-nowrap text-ink-secondary" },
-              ...(kind === "bank" ? [{ key: "mode", header: "Mode", cell: (p: (typeof payments)[number]) => <Chip>{paymentModeLabels[p.mode]}</Chip> }] : []),
               ...(kind === "bank" ? [{ key: "bank", header: "Bank & IFSC", cell: (p: (typeof payments)[number]) => bankCell(p), className: "hidden lg:table-cell" }] : []),
               { key: "ref", header: "Reference", cell: (p) => p.reference ?? p.remarks ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
               { key: "amount", header: "Amount", align: "right", cell: (p) => formatINR(p.amount) },
@@ -166,6 +175,11 @@ export function MoneyLists({
   // Bank view: one group per business bank account (the one picked in Filter & sort, or all), then any entries
   // whose bank wasn't chosen.
   const shownRows: { bankAccountId?: string; amount: number }[] = tab === "receipts" ? filter(receipts) : filter(payments);
+  // Statement entries still to assign: money in under Receipts, money out under Payments. Every waiting one shows,
+  // whatever the dates, so none is missed; the search box narrows them too.
+  const waitingLines = bankLines.filter(
+    (l) => l.direction === (tab === "receipts" ? "in" : "out") && (!q || `${l.description} ${l.partyName ?? ""} ${l.ref ?? ""}`.toLowerCase().includes(q)),
+  );
   const bankGroups = [
     ...banks
       .filter((b) => bankId === "all" || b.id === bankId)
@@ -174,12 +188,23 @@ export function MoneyLists({
         name: b.name || b.bank,
         line: [b.name && b.bank !== b.name ? b.bank : undefined, b.accountNo && `A/c ${b.accountNo}`, b.ifsc && `IFSC ${b.ifsc}`, b.firmName].filter(Boolean).join(" · "),
         rows: shownRows.filter((r) => r.bankAccountId === b.id),
+        lines: waitingLines.filter((l) => l.accountId === b.id),
       })),
     ...(bankId === "all"
-      ? [{ key: "none", name: "Bank not set", line: "Entries saved without choosing a bank", rows: shownRows.filter((r) => !r.bankAccountId || !banks.some((b) => b.id === r.bankAccountId)) }].filter((g) => g.rows.length > 0)
+      ? [
+          {
+            key: "none",
+            name: "Bank not set",
+            line: "Entries saved without choosing a bank",
+            rows: shownRows.filter((r) => !r.bankAccountId || !banks.some((b) => b.id === r.bankAccountId)),
+            lines: waitingLines.filter((l) => !banks.some((b) => b.id === l.accountId)),
+          },
+        ].filter((g) => g.rows.length > 0 || g.lines.length > 0)
       : []),
   ];
-  const firstWithRows = Math.max(0, bankGroups.findIndex((g) => g.rows.length > 0));
+  // The first bank with entries to assign opens; else the first with any receipts or payments.
+  const withLines = bankGroups.findIndex((g) => g.lines.length > 0);
+  const firstWithRows = withLines >= 0 ? withLines : Math.max(0, bankGroups.findIndex((g) => g.rows.length > 0));
 
   return (
     <div className="space-y-4">
@@ -207,8 +232,12 @@ export function MoneyLists({
           value={kind}
           onChange={(next) => {
             setKind(next);
-            setMode("all");
             setBankId("all");
+            // Kept in the address (?view=bank) so the + button makes this kind, and Back returns to it.
+            const url = new URL(window.location.href);
+            if (next === "bank") url.searchParams.set("view", "bank");
+            else url.searchParams.delete("view");
+            window.history.replaceState(null, "", url);
           }}
           options={[
             { value: "cash", label: "Cash" },
@@ -216,32 +245,21 @@ export function MoneyLists({
           ]}
         />
       </div>
-      {/* One Filter & sort button: dates, order and (for bank) which mode; then search and Download. */}
+      {/* One Filter & sort button: dates, order and (for bank) which account; then search and Download. */}
       <DataTools
         title={`${tab === "receipts" ? "Receipts" : "Payments"} (${kind === "cash" ? "cash" : "bank"})`}
         filters={
           <ListFilterSort
             presets={defaultPresets}
-            active={(mode !== "all" ? 1 : 0) + (bankId !== "all" ? 1 : 0) + (order !== "oldest" ? 1 : 0)}
+            active={(bankId !== "all" ? 1 : 0) + (order !== "oldest" ? 1 : 0)}
             onClear={() => {
-              setMode("all");
-              setBankId("all");
+                setBankId("all");
               setOrder("oldest");
             }}
           >
             <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "oldest"}>
               <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((o) => ({ value: o, label: orderLabels[o] }))} />
             </FilterSection>
-            {kind === "bank" && (
-              <FilterSection title="Bank mode" summary={mode === "all" ? "UPI, cheque or NEFT" : paymentModeLabels[mode as PaymentMode]} changed={mode !== "all"}>
-                <Choices<PaymentMode | "all">
-                  label="Bank mode"
-                  value={mode}
-                  onChange={setMode}
-                  options={[{ value: "all", label: "UPI, cheque or NEFT" }, ...(["upi", "cheque", "neft"] as PaymentMode[]).map((m) => ({ value: m, label: paymentModeLabels[m] }))]}
-                />
-              </FilterSection>
-            )}
             {kind === "bank" && banks.length > 0 && (
               <FilterSection
                 title="Bank & IFSC"
@@ -279,9 +297,21 @@ export function MoneyLists({
               line={g.line}
               value={formatINR(g.rows.reduce((sum, r) => sum + r.amount, 0))}
               valueLabel={`${g.rows.length} ${tab === "receipts" ? (g.rows.length === 1 ? "receipt" : "receipts") : g.rows.length === 1 ? "payment" : "payments"}`}
+              warning={g.lines.length > 0 ? `${g.lines.length} to assign` : undefined}
               defaultOpen={i === firstWithRows}
             >
-              {tab === "receipts" ? receiptsTable(g.rows as typeof receipts, "Nothing received into this bank for these filters.") : paymentsTable(g.rows as typeof payments, "Nothing paid from this bank for these filters.")}
+              <div className="space-y-3">
+                {/* This bank's statement entries, to assign to a party and authorise; once authorised they join the table below. */}
+                {g.lines.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-[13px] font-medium text-warning">
+                      {g.lines.length} from the bank statement to assign
+                    </p>
+                    <BankLinesList lines={g.lines} parties={tab === "receipts" ? linePeople.customers : linePeople.suppliers} staff={linePeople.staff} isOwner={isOwner} />
+                  </div>
+                )}
+                {tab === "receipts" ? receiptsTable(g.rows as typeof receipts, "Nothing received into this bank for these filters.") : paymentsTable(g.rows as typeof payments, "Nothing paid from this bank for these filters.")}
+              </div>
             </GodownGroup>
           ))}
         </div>

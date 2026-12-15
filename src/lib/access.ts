@@ -45,7 +45,7 @@ const access: [path: string, roles: Role[]][] = [
   ["/settings/lists", ["owner", "office"]],
 ];
 
-export type AccessModule = { path: string; label: string; group: "Sales" | "Money" | "Records" | "Insights & Private" | "Settings"; hint: string };
+export type AccessModule = { path: string; label: string; group: "Sales" | "Inventory" | "Money" | "Customers" | "Team" | "Insights & Private" | "Settings"; hint: string };
 
 /** Assignable app screens/modules for per-user access control (always-open Home/Account/Notifications excluded). */
 export const ACCESS_MODULES: AccessModule[] = [
@@ -55,20 +55,20 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/orders", label: "Orders", group: "Sales", hint: "Customer orders & dispatch status" },
   { path: "/leads", label: "Leads", group: "Sales", hint: "Log finds from the field; owner converts to a party" },
   { path: "/quotations", label: "Quotations", group: "Sales", hint: "Create & share quotations" },
-  { path: "/customer-app", label: "Customer app", group: "Sales", hint: "Products, categories, prices, stock & banners customers see" },
-  { path: "/purchases", label: "Purchases", group: "Sales", hint: "Godown inward purchases" },
-  { path: "/purchases/lorries", label: "Lorry purchases", group: "Sales", hint: "Company lorry purchases" },
+  { path: "/customer-app", label: "Customer app", group: "Customers", hint: "Products, categories, prices, stock & banners customers see" },
+  { path: "/purchases", label: "Purchases", group: "Inventory", hint: "Godown inward purchases" },
+  { path: "/purchases/lorries", label: "Lorry purchases", group: "Inventory", hint: "Company lorry purchases" },
   { path: "/money", label: "Receipts & payments", group: "Money", hint: "Receipts & party ledger" },
   { path: "/money/payments", label: "Payments", group: "Money", hint: "Outgoing supplier payments" },
   { path: "/money/cash", label: "Staff cash", group: "Money", hint: "Daily cash books & balances" },
   { path: "/money/expenses", label: "Expenses", group: "Money", hint: "Record & view expenses" },
   { path: "/money/ageing", label: "Ageing & reminders", group: "Money", hint: "Overdue receivables & reminders" },
   { path: "/money/banks", label: "Banks", group: "Money", hint: "Bank accounts & statements" },
-  { path: "/parties", label: "Parties", group: "Records", hint: "Customers, sub-dealers & suppliers" },
-  { path: "/stock", label: "Stock", group: "Records", hint: "Godown stock & movements" },
-  { path: "/stock/lorries", label: "Lorry stock", group: "Records", hint: "Unsold stock on lorries" },
-  { path: "/people", label: "People", group: "Records", hint: "Staff, roles, access & activity" },
-  { path: "/fleet", label: "Fleet", group: "Records", hint: "Drivers, rented vehicles, trips, freight & GPS" },
+  { path: "/parties", label: "Parties", group: "Customers", hint: "Customers, sub-dealers & suppliers" },
+  { path: "/stock", label: "Stock", group: "Inventory", hint: "Godown stock & movements" },
+  { path: "/stock/lorries", label: "Lorry stock", group: "Inventory", hint: "Unsold stock on lorries" },
+  { path: "/people", label: "People", group: "Team", hint: "Staff, roles, access & activity" },
+  { path: "/fleet", label: "Fleet", group: "Team", hint: "Drivers, rented vehicles, trips, freight & GPS" },
   { path: "/analytics", label: "Analytics", group: "Insights & Private", hint: "ERP charts & KPI insights" },
   { path: "/reports", label: "Reports", group: "Insights & Private", hint: "Daybook, sales, ageing & exports" },
   { path: "/personal", label: "Personal", group: "Insights & Private", hint: "Chits, rents, personal banks" },

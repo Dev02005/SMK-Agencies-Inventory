@@ -194,7 +194,7 @@ ${config.accountNo ? `🏦 *A/C:* \`${config.accountNo}\`${config.ifsc ? ` (${co
 • *Receipt No:* #${lastReceipt.receiptNo}
 • *Date:* ${lastReceipt.date}
 • *Amount:* *${formatINR(lastReceipt.amount)}*
-• *Mode:* ${lastReceipt.mode.toUpperCase()}
+• *Mode:* ${lastReceipt.mode === "cash" ? "Cash / నగదు" : "Bank / బ్యాంక్"}
 • *Current Remaining Balance:* *${formatINR(party.balance)}*
 
 ఏవైనా ప్రశ్నలుంటే ఆఫీస్‌ను సంప్రదించండి:

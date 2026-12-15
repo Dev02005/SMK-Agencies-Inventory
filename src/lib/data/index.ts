@@ -9,7 +9,7 @@ import { isEmployeeSignInAllowed } from "@/lib/app-name-defaults";
 import { requireSession, requireSysAdmin } from "@/lib/auth";
 import { customPinPartyIds } from "@/lib/customer-pins";
 import { todayISO } from "@/lib/format";
-import { billName, expenseHeadLabel } from "@/lib/labels";
+import { billName, expenseHeadLabel, paymentModeLabels } from "@/lib/labels";
 import { customCodeUserIds } from "@/lib/passwords";
 import { checkCredit, cleanCharges, toMT } from "@/lib/sales";
 import { lorryMissing } from "@/lib/lorries";
@@ -26,6 +26,8 @@ import { loadFirms } from "./firms";
 import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
+import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
+import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } from "./local-data";
 import type { ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
@@ -461,6 +463,85 @@ export async function setProductActive(id: string, active: boolean): Promise<Pro
   });
 }
 
+// ── The owner's checklist: daily, monthly and quarterly activities ───────────────
+
+export type { Cadence, ChecklistItem };
+export type ChecklistView = { cadence: Cadence; period: string; items: (ChecklistItem & { done: boolean; doneAt?: string })[] };
+
+const OWNER_ONLY = "Only the owner keeps this checklist.";
+
+/** The signed-in owner's three lists, each item ticked or not for this day, this month and this quarter. */
+export async function getChecklist(): Promise<ChecklistView[] | null> {
+  await live();
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return null;
+  const today = await getToday();
+  const { items, ticks } = readChecklist();
+  return cadences.map((cadence) => {
+    const period = periodOf(cadence, today);
+    return {
+      cadence,
+      period,
+      items: items
+        .filter((i) => i.cadence === cadence)
+        .map((i) => {
+          const tick = ticks.find((t) => t.itemId === i.id && t.period === period && t.profileId === me.id);
+          return { ...i, done: Boolean(tick), doneAt: tick?.at };
+        }),
+    };
+  });
+}
+
+/** Ticks or unticks an item for the current day, month or quarter. */
+export async function setChecklistDone(itemId: string, done: boolean): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: OWNER_ONLY };
+  const today = await getToday();
+  return saving(() => {
+    const { items, ticks } = readChecklist();
+    const item = items.find((i) => i.id === itemId);
+    if (!item) return { ok: false as const, problem: "That activity is no longer in the list." };
+    const period = periodOf(item.cadence, today);
+    const rest = ticks.filter((t) => !(t.itemId === itemId && t.period === period && t.profileId === me.id));
+    writeChecklist(items, done ? [...rest, { itemId, period, profileId: me.id, at: new Date().toISOString() }] : rest);
+    return { ok: true as const };
+  });
+}
+
+/** Adds, renames, deletes or moves an activity (owner only). Deleting one drops its ticks too. */
+export async function editChecklist(
+  change: { add: { cadence: Cadence; text: string } } | { rename: { id: string; text: string } } | { remove: string } | { move: { id: string; by: -1 | 1 } },
+): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: OWNER_ONLY };
+  return saving(() => {
+    const { items, ticks } = readChecklist();
+    if ("add" in change) {
+      writeChecklist([...items, { id: `chk-${Date.now().toString(36)}`, text: change.add.text, cadence: change.add.cadence }], ticks);
+      return { ok: true as const };
+    }
+    if ("rename" in change) {
+      if (!items.some((i) => i.id === change.rename.id)) return { ok: false as const, problem: "That activity is no longer in the list." };
+      writeChecklist(items.map((i) => (i.id === change.rename.id ? { ...i, text: change.rename.text } : i)), ticks);
+      return { ok: true as const };
+    }
+    if ("remove" in change) {
+      writeChecklist(items.filter((i) => i.id !== change.remove), ticks.filter((t) => t.itemId !== change.remove));
+      return { ok: true as const };
+    }
+    // Move within its own list: swap with the next one up or down of the same cadence.
+    const at = items.findIndex((i) => i.id === change.move.id);
+    if (at < 0) return { ok: false as const, problem: "That activity is no longer in the list." };
+    const same = items.map((i, n) => [i, n] as const).filter(([i]) => i.cadence === items[at].cadence).map(([, n]) => n);
+    const to = same[same.indexOf(at) + change.move.by];
+    if (to === undefined) return { ok: true as const };
+    const next = [...items];
+    [next[at], next[to]] = [next[to], next[at]];
+    writeChecklist(next, ticks);
+    return { ok: true as const };
+  });
+}
+
 // ── Customer app: the catalogue customers see in the portal ───────────────────
 
 export type ProductEdit = {
@@ -727,7 +808,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         kind: "receipt",
         ref: `Receipt ${r.receiptNo}`,
         narration: [
-          `Received by ${r.mode.toUpperCase()}`,
+          `Received by ${paymentModeLabels[r.mode]}`,
           r.bankName ? `${r.bankName}${r.bankIfsc ? ` (IFSC ${r.bankIfsc})` : ""}` : undefined,
           r.reference,
         ]
@@ -758,7 +839,7 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         kind: "payment",
         ref: `Payment ${p.paymentNo}`,
         narration: [
-          `Paid by ${p.mode.toUpperCase()}`,
+          `Paid by ${paymentModeLabels[p.mode]}`,
           p.bankName ? `${p.bankName}${p.bankIfsc ? ` (IFSC ${p.bankIfsc})` : ""}` : undefined,
           p.reference,
         ]
@@ -956,6 +1037,45 @@ export async function getCustomerAccount(partyId: string) {
     balance: e.balance,
   }));
   return { party: summary, ledger, ageing };
+}
+
+export type CustomerPurchase = { key: string; date: string; billNo: string; from: string; items: { name: string; qty: number; unit: string }[]; amount: number };
+
+/**
+ * A customer's own bills, newest first, for their page: approved godown bills and bills off a company lorry, each
+ * with its items and amount (the same bills their statement counts).
+ */
+export async function getCustomerPurchases(partyId: string): Promise<CustomerPurchase[]> {
+  await live();
+  const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
+  if (!party) return [];
+  const product = (id: string) => base.products.find((p) => p.id === id);
+  const godownName = (id?: string) => base.godowns.find((g) => g.id === id)?.name ?? "Our godown";
+  const out: CustomerPurchase[] = localSales()
+    .filter((s) => s.partyId === partyId && s.status === "saved")
+    .map((s) => ({
+      key: `sale-${s.id}`,
+      date: s.billDate,
+      billNo: String(s.billNo ?? ""),
+      from: godownName(s.godownId),
+      items: s.lines.map((l) => ({ name: product(l.productId)?.name ?? "Item", qty: l.qty, unit: product(l.productId)?.unit ?? "bag" })),
+      amount: s.total,
+    }));
+  for (const l of localLorries()) {
+    for (const b of l.sale?.bills ?? []) {
+      const mine = b.partyId === partyId || (Boolean(b.soldTo) && b.soldTo?.trim().toLowerCase() === party.name.trim().toLowerCase());
+      if (!mine || !(b.amount > 0)) continue;
+      out.push({
+        key: `lorry-${l.id}-${b.billNo}`,
+        date: b.date ?? l.invoiceDate ?? "",
+        billNo: String(b.billNo),
+        from: `Lorry ${l.lorryNo}`,
+        items: b.lines.map((bl) => ({ name: product(bl.productId)?.name ?? "Item", qty: bl.qty, unit: product(bl.productId)?.unit ?? "bag" })),
+        amount: b.amount,
+      });
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || b.billNo.localeCompare(a.billNo, undefined, { numeric: true }));
 }
 
 export async function getPartyLedger(id: string) {
@@ -2049,10 +2169,10 @@ export async function getActivity(): Promise<Activity[]> {
     items.push({ id: `purchase-${p.id}`, date: p.invoiceDate, kind: "purchase", title: `Purchase #${p.purchaseNo}`, detail: p.companyName, amount: p.total, flow: "out", href: `/purchases/${p.id}` });
   }
   for (const r of receipts) {
-    items.push({ id: `receipt-${r.id}`, date: r.date, kind: "receipt", title: `Receipt #${r.receiptNo}`, detail: `${r.partyName}, ${r.mode.toUpperCase()}`, amount: r.amount, flow: "in", href: `/parties/${r.partyId}` });
+    items.push({ id: `receipt-${r.id}`, date: r.date, kind: "receipt", title: `Receipt #${r.receiptNo}`, detail: `${r.partyName}, ${paymentModeLabels[r.mode]}`, amount: r.amount, flow: "in", href: `/parties/${r.partyId}` });
   }
   for (const p of payments) {
-    items.push({ id: `payment-${p.id}`, date: p.date, kind: "payment", title: `Payment #${p.paymentNo}`, detail: `${p.partyName}, ${p.mode.toUpperCase()}`, amount: p.amount, flow: "out", href: `/parties/${p.partyId}` });
+    items.push({ id: `payment-${p.id}`, date: p.date, kind: "payment", title: `Payment #${p.paymentNo}`, detail: `${p.partyName}, ${paymentModeLabels[p.mode]}`, amount: p.amount, flow: "out", href: `/parties/${p.partyId}` });
   }
   const expenseLabels = expenseHeadLabelMap();
   for (const e of expenses) {
@@ -2277,7 +2397,7 @@ function bankEntries(accountId: string): (BankEntry & { balance: number })[] {
         accountId,
         date: r.date,
         amount: r.amount,
-        description: `Receipt #${r.receiptNo} · ${partyName(r.partyId)} (${r.mode.toUpperCase()})${r.bankIfsc ? ` · IFSC ${r.bankIfsc}` : ""}`,
+        description: `Receipt #${r.receiptNo} · ${partyName(r.partyId)} (${paymentModeLabels[r.mode]})${r.bankIfsc ? ` · IFSC ${r.bankIfsc}` : ""}`,
         ref: r.reference,
         href: `/money/receipts/${r.id}/edit`,
       }),
@@ -2290,7 +2410,7 @@ function bankEntries(accountId: string): (BankEntry & { balance: number })[] {
         accountId,
         date: p.date,
         amount: -p.amount,
-        description: `Payment #${p.paymentNo} · ${partyName(p.partyId)} (${p.mode.toUpperCase()})${p.bankIfsc ? ` · IFSC ${p.bankIfsc}` : ""}`,
+        description: `Payment #${p.paymentNo} · ${partyName(p.partyId)} (${paymentModeLabels[p.mode]})${p.bankIfsc ? ` · IFSC ${p.bankIfsc}` : ""}`,
         ref: p.reference,
         href: `/money/payments/${p.id}/edit`,
       }),
@@ -2861,7 +2981,12 @@ export type AttendanceRecord = {
   verified: boolean;
   verifiedByName?: string;
   verifiedAt?: string;
+  status: AttendanceStatus;
+  via?: "sign-in" | "self" | "admin";
+  note?: string;
 };
+
+export type { AttendanceStatus };
 
 function toAttendanceRecord(a: StoredAttendance): AttendanceRecord {
   return {
@@ -2873,6 +2998,9 @@ function toAttendanceRecord(a: StoredAttendance): AttendanceRecord {
     verified: Boolean(a.verified),
     verifiedByName: a.verifiedBy ? staffName(a.verifiedBy) : undefined,
     verifiedAt: a.verifiedAt,
+    status: a.status ?? "present",
+    via: a.via,
+    note: a.note,
   };
 }
 
@@ -2908,8 +3036,73 @@ export async function markMyAttendance(): Promise<{ ok: true } | { ok: false; pr
     return { ok: false, problem: "You've already marked today's attendance." };
   }
   return saving(() => {
-    addLocalAttendance({ id: `att-${Date.now().toString(36)}`, profileId: me.id, date: today, markedAt: new Date().toISOString() });
+    addLocalAttendance({ id: `att-${Date.now().toString(36)}`, profileId: me.id, date: today, markedAt: new Date().toISOString(), via: "self" });
     return { ok: true as const };
+  });
+}
+
+/**
+ * Signing in marks the day: the first sign-in of the day records the person present at that time, waiting for an admin
+ * to authorise it on the Attendance calendar. Never throws, so it can never stop a sign-in.
+ */
+export async function markAttendanceOnSignIn(profileId: string): Promise<void> {
+  try {
+    await live();
+    if (allAttendance().some((a) => a.profileId === profileId && a.date === today)) return;
+    await saving(() => {
+      addLocalAttendance({ id: `att-${Date.now().toString(36)}`, profileId, date: today, markedAt: new Date().toISOString(), via: "sign-in" });
+    });
+  } catch {
+    // Attendance is a convenience here; the sign-in itself goes on.
+  }
+}
+
+/** The people whose attendance is kept: everyone who signs in except the owner (drivers don't sign in). */
+export async function getAttendanceStaff(): Promise<{ id: string; name: string; role: Role }[]> {
+  await live();
+  return base.profiles.filter((p) => p.active && p.role !== "owner" && p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName, role: p.role }));
+}
+
+/**
+ * Admin only: sets one person's day (present, half day, leave or absent, with a note), authorised at once. Creates the
+ * day when they never marked it.
+ */
+export async function setAttendance(input: { profileId: string; date: string; status: AttendanceStatus; note?: string }): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: "Only an admin can change attendance." };
+  await live();
+  if (!base.profiles.some((p) => p.id === input.profileId)) return { ok: false, problem: "That person is no longer on the staff list." };
+  if (input.date > today) return { ok: false, problem: "That day hasn't come yet." };
+  return saving(() => {
+    const now = new Date().toISOString();
+    const old = allAttendance().find((a) => a.profileId === input.profileId && a.date === input.date);
+    saveLocalAttendance({
+      ...(old ?? { id: `att-${Date.now().toString(36)}-${input.profileId}`, profileId: input.profileId, date: input.date, markedAt: now, via: "admin" as const }),
+      status: input.status,
+      note: input.note || undefined,
+      verified: true,
+      verifiedBy: me.id,
+      verifiedAt: now,
+    });
+    return { ok: true as const };
+  });
+}
+
+/** Admin only: clears one person's day (as if nothing was marked). */
+export async function clearAttendance(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: "Only an admin can change attendance." };
+  return saving(() => (removeLocalAttendance(id) ? { ok: true as const } : { ok: false as const, problem: "That entry is no longer there." }));
+}
+
+/** Admin only: authorises every entry of one day still waiting. */
+export async function verifyAttendanceDay(date: string): Promise<{ ok: true; count: number } | { ok: false; problem: string }> {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false, problem: "Only an admin can authorise attendance." };
+  return saving(() => {
+    const waiting = allAttendance().filter((a) => a.date === date && !a.verified);
+    for (const a of waiting) verifyLocalAttendance(a.id, me.id);
+    return { ok: true as const, count: waiting.length };
   });
 }
 

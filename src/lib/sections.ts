@@ -1,18 +1,18 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BriefcaseBusiness,
   CalendarCheck,
   ChartColumn,
   ChartSpline,
   ClipboardList,
+  Contact,
   FileText,
-  FolderOpen,
   Fuel,
   HandCoins,
   Hourglass,
   House,
   IdCard,
   IndianRupee,
-  Landmark,
   LayoutGrid,
   Lock,
   MapPinned,
@@ -25,13 +25,14 @@ import {
   Truck,
   Users,
   Wallet,
+  Warehouse,
 } from "lucide-react";
 import { canUserOpen, rolesFor } from "@/lib/access";
 import { allRoles } from "@/lib/labels";
 import type { Role } from "@/lib/data/types";
 
 /** Module icon colours from the design plan: blue sales, green money, amber stock, teal fleet, purple personal. */
-export type Tone = "blue" | "green" | "amber" | "teal" | "purple" | "grey";
+export type Tone = "blue" | "saffron" | "green" | "amber" | "teal" | "purple" | "sky" | "grey";
 
 export type Section = {
   href: string;
@@ -61,7 +62,7 @@ const sections: Section[] = [
     title: "Sales",
     description: "Cement and steel bills, lorry sales, discounts and transport",
     icon: ReceiptText,
-    tone: "blue",
+    tone: "saffron",
     roles: rolesFor("/sales"),
     action: { label: "New sale", href: "/sales/new" },
   },
@@ -70,7 +71,7 @@ const sections: Section[] = [
     title: "Orders",
     description: "Orders dashboard and pending orders",
     icon: ClipboardList,
-    tone: "blue",
+    tone: "saffron",
     action: { label: "New order", href: "/orders/new" },
     roles: rolesFor("/orders"),
   },
@@ -79,7 +80,7 @@ const sections: Section[] = [
     title: "Leads",
     description: "Prospects staff found in the field, ready for the owner to review",
     icon: MapPinned,
-    tone: "blue",
+    tone: "saffron",
     action: { label: "New lead", href: "/leads/new" },
     roles: rolesFor("/leads"),
   },
@@ -88,7 +89,7 @@ const sections: Section[] = [
     title: "Quotations",
     description: "Quotations and estimates in the SKA format",
     icon: FileText,
-    tone: "blue",
+    tone: "saffron",
     roles: rolesFor("/quotations"),
     action: { label: "New quotation", href: "/quotations/new" },
   },
@@ -97,7 +98,7 @@ const sections: Section[] = [
     title: "Customer app",
     description: "What customers see: products, categories, prices, stock and banners",
     icon: Smartphone,
-    tone: "blue",
+    tone: "amber",
     roles: rolesFor("/customer-app"),
     action: { label: "Add product", href: "/customer-app/products/new" },
   },
@@ -106,7 +107,7 @@ const sections: Section[] = [
     title: "Purchases",
     description: "Company lorries bought; their stock goes into the godown",
     icon: ShoppingCart,
-    tone: "blue",
+    tone: "teal",
     roles: rolesFor("/purchases"),
     action: { label: "New purchase", href: "/purchases/new" },
   },
@@ -145,14 +146,6 @@ const sections: Section[] = [
     roles: rolesFor("/money/ageing"),
   },
   {
-    href: "/money/banks",
-    title: "Banks",
-    description: "Bank balances and every entry in and out",
-    icon: Landmark,
-    tone: "green",
-    roles: rolesFor("/money/banks"),
-  },
-  {
     href: "/parties",
     title: "Parties",
     description: "Customers, sub-dealers, companies and ledgers",
@@ -166,7 +159,7 @@ const sections: Section[] = [
     title: "Stock",
     description: "Godown stock and movements",
     icon: Package,
-    tone: "amber",
+    tone: "teal",
     roles: rolesFor("/stock"),
     action: { label: "New purchase", href: "/purchases/new" },
   },
@@ -175,7 +168,7 @@ const sections: Section[] = [
     title: "People",
     description: "Staff, tours, targets and salary",
     icon: IdCard,
-    tone: "amber",
+    tone: "purple",
     roles: rolesFor("/people"),
   },
   {
@@ -183,7 +176,7 @@ const sections: Section[] = [
     title: "Attendance",
     description: "Mark your attendance for today; the owner verifies it",
     icon: CalendarCheck,
-    tone: "amber",
+    tone: "purple",
     roles: everyone,
   },
   {
@@ -191,7 +184,7 @@ const sections: Section[] = [
     title: "Fleet",
     description: "Our and rented drivers with their trips, then vans, lorries, renewals and GPS",
     icon: Truck,
-    tone: "amber",
+    tone: "purple",
     roles: rolesFor("/fleet"),
   },
   {
@@ -199,7 +192,7 @@ const sections: Section[] = [
     title: "Analytics",
     description: "Sales trends, collections, stock and ERP insights",
     icon: ChartSpline,
-    tone: "purple",
+    tone: "sky",
     roles: rolesFor("/analytics"),
   },
   {
@@ -207,7 +200,7 @@ const sections: Section[] = [
     title: "Reports",
     description: "Daybook, ledgers, ageing and Excel exports",
     icon: ChartColumn,
-    tone: "purple",
+    tone: "sky",
     roles: rolesFor("/reports"),
   },
   {
@@ -215,7 +208,7 @@ const sections: Section[] = [
     title: "Personal",
     description: "Chits, rents, insurance, banks and notes",
     icon: Lock,
-    tone: "teal",
+    tone: "grey",
     roles: rolesFor("/personal"),
   },
   {
@@ -232,13 +225,16 @@ const byHref = (href: string) => sections.find((s) => s.href === href)!;
 
 /** Desktop sidebar groups. */
 /** The sidebar's groups; when the sidebar is narrowed, each named group shows as its own icon with its pages beside it. */
-export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
+export const sidebarGroups: { label?: string; icon?: LucideIcon; tone?: Tone; items: Section[] }[] = [
   { items: [home] },
-  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/leads", "/quotations", "/customer-app", "/purchases"].map(byHref) },
-  { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
-  { label: "Records", icon: FolderOpen, items: ["/stock", "/parties", "/attendance", "/people", "/fleet"].map(byHref) },
-  { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
-  { label: "Private", icon: Lock, items: [byHref("/personal")] },
+  { label: "Sales", tone: "saffron", icon: Store, items: ["/sales", "/orders", "/quotations", "/leads"].map(byHref) },
+  { label: "Inventory", tone: "teal", icon: Warehouse, items: ["/purchases", "/stock"].map(byHref) },
+  { label: "Money", tone: "green", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
+  { label: "Customers", tone: "amber", icon: Contact, items: ["/parties", "/customer-app"].map(byHref) },
+  { label: "Team", tone: "purple", icon: BriefcaseBusiness, items: ["/people", "/attendance", "/fleet"].map(byHref) },
+  { label: "Insights", tone: "sky", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
+  // One page each: a straight link, no group to open first.
+  { items: [byHref("/personal")] },
   { items: [byHref("/settings")] },
 ];
 
@@ -277,14 +273,14 @@ export const roleTabs: Record<Role, Tab[]> = {
 export const moreTab: Tab = { href: "/more", title: "More", icon: LayoutGrid };
 
 export const quickAddItems: { label: string; href: string; icon: LucideIcon; tone: Tone; roles: Role[] }[] = [
-  { label: "New sale", href: "/sales/new", icon: ReceiptText, tone: "blue", roles: ["owner", "office", "field", "godown"] },
+  { label: "New sale", href: "/sales/new", icon: ReceiptText, tone: "saffron", roles: ["owner", "office", "field", "godown"] },
   { label: "Receipt", href: "/money/receipts/new", icon: Wallet, tone: "green", roles: ["owner", "office", "field"] },
   { label: "Payment", href: "/money/payments/new", icon: HandCoins, tone: "green", roles: ["owner", "office"] },
-  { label: "Quotation", href: "/quotations/new", icon: FileText, tone: "blue", roles: ["owner", "office", "field"] },
-  { label: "Purchase", href: "/purchases/new", icon: ShoppingCart, tone: "blue", roles: ["owner", "office", "godown"] },
+  { label: "Quotation", href: "/quotations/new", icon: FileText, tone: "saffron", roles: ["owner", "office", "field"] },
+  { label: "Purchase", href: "/purchases/new", icon: ShoppingCart, tone: "teal", roles: ["owner", "office", "godown"] },
   { label: "New party", href: "/parties/new", icon: Users, tone: "amber", roles: ["owner", "office", "field"] },
   { label: "Expense", href: "/money/expenses/new", icon: Fuel, tone: "green", roles: ["owner", "office"] },
-  { label: "Order", href: "/orders/new", icon: ClipboardList, tone: "blue", roles: ["owner", "office", "field"] },
+  { label: "Order", href: "/orders/new", icon: ClipboardList, tone: "saffron", roles: ["owner", "office", "field"] },
 ];
 
 export function visibleSections(role: Role, accessPaths?: string[]): Section[] {
@@ -315,25 +311,29 @@ export function activeHref(pathname: string, hrefs: string[]): string | undefine
 }
 
 /**
- * One colour per sidebar category: Home and Sales blue, Money green, Records (Parties, Stock, People, Fleet) saffron,
- * Insights (Analytics, Reports) purple, Private teal, Settings grey. Red stays for warnings only.
+ * One colour per sidebar group, its pages the same: Home blue, Sales saffron, Inventory teal, Money green, Customers
+ * amber, Team purple, Insights sky, Personal and Settings grey. Red stays for warnings only.
  */
 /** Just the colour of a category, for icons and dots (the sidebar). */
 export const toneText: Record<Tone, string> = {
   blue: "text-accent",
+  saffron: "text-brand",
   green: "text-good",
   amber: "text-warning",
   teal: "text-teal",
   purple: "text-purple",
+  sky: "text-sky-600",
   grey: "text-ink-secondary",
 };
-export const toneDot: Record<Tone, string> = { blue: "bg-accent", green: "bg-good", amber: "bg-warning", teal: "bg-teal", purple: "bg-purple", grey: "bg-ink-tertiary" };
+export const toneDot: Record<Tone, string> = { blue: "bg-accent", saffron: "bg-brand", green: "bg-good", amber: "bg-warning", teal: "bg-teal", purple: "bg-purple", sky: "bg-sky-600", grey: "bg-ink-tertiary" };
 
 export const toneClasses: Record<Tone, string> = {
   blue: "bg-accent-soft text-accent",
+  saffron: "bg-brand-soft text-brand",
   green: "bg-good-soft text-good",
   amber: "bg-warning-soft text-warning",
   teal: "bg-teal/10 text-teal",
   purple: "bg-purple/10 text-purple",
+  sky: "bg-sky-50 text-sky-700",
   grey: "bg-hairline text-ink-secondary",
 };

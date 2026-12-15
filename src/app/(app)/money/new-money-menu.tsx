@@ -2,14 +2,30 @@
 
 import { ArrowDownCircle, ArrowUpCircle, Plus } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { IconButton } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 
 const item = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] text-ink transition-colors hover:bg-card-subtle";
 
-/** One + button in place of separate New payment / New receipt buttons; opens a small menu with both. */
+/**
+ * One + button in place of separate New payment / New receipt buttons; opens a small menu with both, of the kind the
+ * list shows: cash receipts and payments on the Cash list, bank ones on the Bank list.
+ */
 export function NewMoneyMenu() {
+  return (
+    <Suspense fallback={<Menu mode="cash" />}>
+      <MenuForList />
+    </Suspense>
+  );
+}
+
+function MenuForList() {
+  return <Menu mode={useSearchParams().get("view") === "bank" ? "bank" : "cash"} />;
+}
+
+function Menu({ mode }: { mode: "cash" | "bank" }) {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
@@ -33,7 +49,7 @@ export function NewMoneyMenu() {
   return (
     <div ref={ref} className="relative">
       <IconButton
-        label="New payment or receipt"
+        label={`New ${mode} payment or receipt`}
         variant="primary"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -50,13 +66,13 @@ export function NewMoneyMenu() {
           aria-label="New"
           className={cn("surface animate-pop-in absolute top-12 z-40 w-48 p-1.5 shadow-raised", alignRight ? "right-0" : "left-0")}
         >
-          <Link href="/money/receipts/new" role="menuitem" className={item} onClick={() => setOpen(false)}>
+          <Link href={`/money/receipts/new?mode=${mode}`} role="menuitem" className={item} onClick={() => setOpen(false)}>
             <ArrowDownCircle size={17} strokeWidth={1.9} className="text-good" aria-hidden />
-            New receipt
+            New {mode} receipt
           </Link>
-          <Link href="/money/payments/new" role="menuitem" className={item} onClick={() => setOpen(false)}>
+          <Link href={`/money/payments/new?mode=${mode}`} role="menuitem" className={item} onClick={() => setOpen(false)}>
             <ArrowUpCircle size={17} strokeWidth={1.9} className="text-warning" aria-hidden />
-            New payment
+            New {mode} payment
           </Link>
         </div>
       )}

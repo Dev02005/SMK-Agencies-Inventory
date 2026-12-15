@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CheckCircle2, FileUp, Landmark, Link2, Loader2, Lock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, FileUp, Link2, Loader2, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { assignBankLineAction, authoriseBankLineAction, ignoreBankLineAction, importBankLinesAction } from "@/app/(app)/money/bank-actions";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Field } from "@/components/ui/field";
 import { PasswordInput } from "@/components/ui/password-input";
-import { Segmented } from "@/components/ui/segmented";
 import { Select, type SelectOption } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { accountLabel, payerFromNarration } from "@/lib/bank-lines";
@@ -40,110 +39,21 @@ function findAccount(statement: ParsedStatement, accounts: Account[]) {
 }
 
 /**
- * Money › From the bank: lines imported from a bank's own page say who each is from and which employee
- * collected it. The owner authorises each line, which makes the receipt or payment.
+ * Entries from a bank's statement waiting to be assigned to a party and authorised, shown inside that bank's group on
+ * Receipts & payments (money in under Receipts, money out under Payments).
  */
-export function BankLinesPanel({
-  lines,
-  customers,
-  suppliers,
-  staff,
-  isOwner,
-}: {
-  lines: BankLineView[];
-  customers: Person[];
-  suppliers: Person[];
-  staff: Person[];
-  isOwner: boolean;
-}) {
-  const [way, setWay] = useState<"in" | "out">("in");
-  const [accountFilter, setAccountFilter] = useState<string>("all");
-  const accountIdsInLines = [...new Set(lines.map((l) => l.accountId))];
-  const byAccount = accountFilter === "all" ? lines : lines.filter((l) => l.accountId === accountFilter);
-  const shown = byAccount.filter((l) => l.direction === way);
-  const count = (d: "in" | "out") => byAccount.filter((l) => l.direction === d).length;
-  const waiting = lines.filter((l) => l.status === "assigned").length;
-
+export function BankLinesList({ lines, parties, staff, isOwner }: { lines: BankLineView[]; parties: Person[]; staff: Person[]; isOwner: boolean }) {
+  if (lines.length === 0) return null;
   return (
-    <section aria-labelledby="bank-lines-title" className="surface mb-5 p-5 md:p-6" data-no-guard>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-            <Landmark size={19} strokeWidth={1.9} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h2 id="bank-lines-title" className="text-[17px] font-semibold text-ink">
-              From the bank
-            </h2>
-            <p className="text-[13px] text-ink-secondary">
-              {lines.length === 0
-                ? "Open a bank and import its statement: its money in and out then wait here to be assigned."
-                : `${lines.length - waiting} to assign${waiting ? ` · ${waiting} waiting for ${isOwner ? "you" : "the owner"} to authorise` : ""}`}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {lines.length > 0 && (
-        <>
-          {accountIdsInLines.length > 1 && (
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setAccountFilter("all")}
-                className={cn(
-                  "rounded-full border px-3 py-1 text-[12px] font-medium transition",
-                  accountFilter === "all" ? "border-accent bg-accent text-white" : "border-hairline bg-card-subtle text-ink-secondary hover:text-ink",
-                )}
-              >
-                All banks ({lines.length})
-              </button>
-              {accountIdsInLines.map((aid) => {
-                const sample = lines.find((l) => l.accountId === aid);
-                const label = sample
-                  ? [sample.firmName, sample.accountBank ?? sample.accountName, sample.accountIfsc].filter(Boolean).join(" · ")
-                  : aid;
-                const n = lines.filter((l) => l.accountId === aid).length;
-                return (
-                  <button
-                    key={aid}
-                    type="button"
-                    onClick={() => setAccountFilter(aid)}
-                    className={cn(
-                      "rounded-full border px-3 py-1 text-[12px] font-medium transition",
-                      accountFilter === aid ? "border-accent bg-accent text-white" : "border-hairline bg-card-subtle text-ink-secondary hover:text-ink",
-                    )}
-                  >
-                    {label} ({n})
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <Segmented
-            label="Money in or out"
-            className="mt-4 max-w-sm"
-            value={way}
-            onChange={setWay}
-            options={[
-              { value: "in", label: `Money in (${count("in")})` },
-              { value: "out", label: `Money out (${count("out")})` },
-            ]}
-          />
-          {shown.length === 0 ? (
-            <p className="mt-4 text-[14px] text-ink-secondary">Nothing {way === "in" ? "received" : "paid"} waits here.</p>
-          ) : (
-            <ul className="mt-4 divide-y divide-hairline rounded-2xl border border-hairline">
-              {shown.map((l) => (
-                <LineRow key={l.id} line={l} parties={way === "in" ? customers : suppliers} staff={staff} isOwner={isOwner} />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-    </section>
+    <ul className="divide-y divide-hairline rounded-2xl border border-hairline bg-card" data-no-guard>
+      {lines.map((l) => (
+        <LineRow key={l.id} line={l} parties={parties} staff={staff} isOwner={isOwner} />
+      ))}
+    </ul>
   );
 }
+
+export type BankLinePerson = Person;
 
 function LineRow({ line, parties, staff, isOwner }: { line: BankLineView; parties: Person[]; staff: Person[]; isOwner: boolean }) {
   const id = useId();
@@ -195,12 +105,7 @@ function LineRow({ line, parties, staff, isOwner }: { line: BankLineView; partie
           {formatShortDate(line.date)}
           {line.ref ? ` · Ref ${line.ref}` : ""}
         </p>
-        <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[12px]">
-          <Chip tone="accent">
-            {[line.accountBank ?? line.accountName, line.accountNo, line.accountIfsc && `IFSC ${line.accountIfsc}`].filter(Boolean).join(" · ")}
-          </Chip>
-          {line.firmName && <span className="font-medium text-ink-secondary">{line.firmName}</span>}
-        </p>
+        {/* The bank, account and firm are the group's heading, so they aren't repeated on each entry. */}
       </div>
 
       <Field label={line.direction === "in" ? "Received from" : "Paid to"} htmlFor={`${id}-party`}>

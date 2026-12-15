@@ -24,6 +24,8 @@ const nextConfig: NextConfig = {
     return [
       { source: "/settings/products", destination: "/customer-app", permanent: false },
       { source: "/settings/banners", destination: "/customer-app/banners", permanent: false },
+      // Banks has no page of its own: its entries are authorised on the bank side of Receipts & payments.
+      { source: "/money/banks", destination: "/money?view=bank", permanent: false },
     ];
   },
   async headers() {

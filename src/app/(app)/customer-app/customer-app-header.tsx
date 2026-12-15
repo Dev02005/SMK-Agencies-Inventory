@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { SubNav } from "@/components/ui/sub-nav";
 
-/** The title and the three tabs over every Customer app page. */
+/** The title and the tabs over every Customer app page. */
 export function CustomerAppHeader({ actions }: { actions?: ReactNode }) {
   return (
     <>
@@ -13,6 +13,7 @@ export function CustomerAppHeader({ actions }: { actions?: ReactNode }) {
           { href: "/customer-app", label: "Products & prices" },
           { href: "/customer-app/categories", label: "Categories" },
           { href: "/customer-app/banners", label: "Banners", roles: ["owner"] },
+          { href: "/customer-app/preview", label: "Preview" },
         ]}
       />
     </>

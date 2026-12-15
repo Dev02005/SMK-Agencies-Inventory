@@ -10,6 +10,7 @@ import { lockPersonal } from "./actions";
 const tabs = [
   { href: "/personal", label: "Overview" },
   { href: "/personal/daily-activity", label: "Daily activity" },
+  { href: "/personal/activities", label: "Activities" },
   { href: "/personal/chits", label: "Chits" },
   { href: "/personal/rents", label: "Rents" },
   { href: "/personal/insurance", label: "Insurance" },

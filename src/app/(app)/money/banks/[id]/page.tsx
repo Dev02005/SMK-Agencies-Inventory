@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Bank account" };
 export default function BankAccountPage({ params }: PageProps<"/money/banks/[id]">) {
   return (
     <div className="animate-fade-up">
-      <BackLink href="/money/banks">Banks</BackLink>
+      <BackLink href="/money?view=bank">Receipts &amp; payments</BackLink>
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <Account params={params} />
       </Suspense>

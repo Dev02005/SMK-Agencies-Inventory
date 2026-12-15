@@ -28,8 +28,11 @@ function StatusChip({ load }: { load: VehicleLoadView }) {
   );
 }
 
-/** All suspense loads as one table: load, date, vehicle, godown, items, status, and Bill to a party / Delete. */
-export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
+/**
+ * Suspense loads as a table: load, date, vehicle, items, status, and Bill to a party / Delete. Under a godown's heading
+ * the godown isn't repeated; `showGodown` (the See all page's one table) adds it.
+ */
+export function SuspenseTable({ loads, showGodown = false }: { loads: VehicleLoadView[]; showGodown?: boolean }) {
   // While waiting: Bill to a party (like Approve on godown sales), and three dots to edit (when billed) or delete.
   const billButton = (l: VehicleLoadView) =>
     stateOf(l) === "waiting" ? (
@@ -67,8 +70,8 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
             {l.sample && <Chip tone="accent">Sample</Chip>}
           </span>
         ),
-        // The godown is the group's heading, so it isn't repeated on each load.
-        subtitle: [formatShortDate(l.date), itemsText(l)].join(" · "),
+        // Under a godown's heading the godown isn't repeated on each load.
+        subtitle: [formatShortDate(l.date), showGodown && l.godownName, itemsText(l)].filter(Boolean).join(" · "),
         meta: (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <StatusChip load={l} />
@@ -101,6 +104,9 @@ export function SuspenseTable({ loads }: { loads: VehicleLoadView[] }) {
             </>
           ),
         },
+        ...(showGodown
+          ? [{ key: "godown", header: "From godown", cell: (l: VehicleLoadView) => <span className="text-ink-secondary">{l.godownName}</span> }]
+          : []),
         {
           key: "items",
           header: "Items",

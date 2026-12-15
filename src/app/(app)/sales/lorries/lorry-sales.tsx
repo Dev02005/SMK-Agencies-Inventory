@@ -1,0 +1,166 @@
+import { LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
+import { LorryProgress } from "@/components/lorries/lorry-progress";
+import { lorryMissing, soldBills } from "@/lib/lorries";
+import { SectionCard } from "@/components/ui/blocks";
+import { ButtonLink } from "@/components/ui/button";
+import { DataTools } from "@/components/ui/data-tools";
+import { UrlFilterSort } from "@/components/ui/filter-sort";
+import { JumpToRecentButton } from "@/components/ui/jump-to-recent";
+import { UrlSearch } from "@/components/ui/url-search";
+import { ExportTable } from "@/components/ui/export-table";
+import { getFirms, getLorries, getParties, getProducts } from "@/lib/data";
+import { defaultPresets, inDateFilter, salesPresets } from "@/lib/date-filter";
+import { cn } from "@/lib/cn";
+import { formatDate, formatINR } from "@/lib/format";
+import { lorryCost, lorryLeft, lorrySaleValue, lorryState, type LorryState } from "@/lib/lorries";
+import { pageDateFilter } from "@/lib/page-dates";
+import { describeQuantities } from "@/lib/quantities";
+import { isBuyer } from "@/lib/party-kinds";
+
+const tabs: { value: LorryState; label: string }[] = [
+  { value: "selling", label: "Selling lorries" },
+  { value: "sold", label: "Sold out lorries" },
+];
+
+/**
+ * The lorries, filtered by dates (today first on the main page, this month on See all; no All dates, as on every list), selling or sold out, and the
+ * search; the main page also has the See all button.
+ */
+export async function Lorries({ searchParams, recent = false }: { searchParams: Promise<Record<string, string | string[] | undefined>>; recent?: boolean }) {
+  const presets = recent ? salesPresets : defaultPresets;
+  const [all, products, dates, firms, params, allParties] = await Promise.all([
+    getLorries(),
+    getProducts(),
+    pageDateFilter(searchParams, presets),
+    getFirms(),
+    searchParams,
+    getParties(),
+  ]);
+
+  const parties = allParties
+    .filter((p) => p.kind === "cash" || isBuyer(p.kind))
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      place: p.place,
+      kind: p.kind,
+      creditLimit: p.creditLimit,
+      outstanding: Math.max(p.balance, 0),
+      mobile: p.mobile,
+    }));
+
+  // Two lists: lorries still selling (the default) and lorries sold out.
+  const show: LorryState = params.show === "sold" ? "sold" : "selling";
+  // The sale bills dated in the period; a lorry shows when it was bought then or sold any of these.
+  const billsIn = (l: (typeof all)[number]) => soldBills(l).filter((b) => inDateFilter(b.date, dates));
+  const dated = all.filter((l) => dates.kind === "all" || inDateFilter(l.invoiceDate, dates) || billsIn(l).length > 0);
+  const count = (state: LorryState) => dated.filter((l) => lorryState(l) === state).length;
+  const newestFirst = params.sort === "newest";
+  // Search: truck, company, invoice, driver's phone, and each bill's number, buyer and place.
+  const q = (typeof params.q === "string" ? params.q : "").trim().toLowerCase();
+  const matches = (l: (typeof all)[number]) =>
+    !q ||
+    [l.lorryNo, l.companyName, l.invoiceNo, l.driverMobile, firms.find((f) => f.id === l.firmId)?.name, ...soldBills(l).flatMap((b) => [b.billNo, b.soldTo, b.cashName, b.place])]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(q);
+  const lorries = dated
+    .filter((l) => lorryState(l) === show && matches(l))
+    .sort((a, b) => (newestFirst ? -1 : 1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
+  const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
+  return (
+    <div className="space-y-4">
+      {/* One Filter & sort button: dates, selling or sold out, and the order. */}
+      <DataTools
+        title="Lorry sales"
+        presets={presets}
+        filters={
+          <>
+            <UrlFilterSort
+              presets={presets}
+              result={`Show ${lorries.length} ${lorries.length === 1 ? "lorry" : "lorries"}`}
+              filters={[
+                { param: "show", title: "Lorries", options: tabs.map((t) => ({ value: t.value, label: `${t.label} (${count(t.value)})` })) },
+                { param: "sort", title: "Sort by", options: [{ value: "oldest", label: "Oldest first" }, { value: "newest", label: "Newest first" }] },
+              ]}
+            />
+            {recent && <JumpToRecentButton href="/sales/lorries/all" what="lorry sales" />}
+          </>
+        }
+      >
+        <UrlSearch placeholder="Search truck, company, bill or buyer" className="min-w-0 flex-1 md:w-80 md:flex-none" />
+      </DataTools>
+      <h2 className="text-[15px] font-semibold text-ink">
+        {show === "sold" ? "Sold out lorries" : "Selling lorries"} <span className="font-normal tabular-nums text-ink-secondary">{lorries.length}</span>
+      </h2>
+      {/* What Download gives: the lorry sale bills in the chosen dates, only lorry sales. */}
+      <ExportTable
+        title="Lorry sale bills"
+        columns={["Date", "Bill no.", "Truck number", "Company", "Customer", "Place", "Phone", "Bags", "Amount"]}
+        rows={lorries.flatMap((l) =>
+          billsIn(l).map((b) => {
+            const p = parties.find((x) => x.id === b.partyId || (b.soldTo && x.name.toLowerCase() === b.soldTo.toLowerCase()));
+            return [
+              b.date ? formatDate(b.date) : "",
+              b.billNo,
+              l.lorryNo,
+              l.companyName,
+              p?.name ?? b.cashName ?? b.soldTo ?? "",
+              p?.place ?? b.place ?? "",
+              p?.mobile ?? b.cashMobile ?? "",
+              b.qty,
+              formatINR(b.amount),
+            ];
+          }),
+        )}
+      />
+      {lorries.length === 0 && (
+        <SectionCard>
+          {all.length === 0
+            ? "No lorries yet. Add one under Purchases › Lorry."
+            : show === "selling"
+              ? dates.kind === "all" ? "No lorry is selling right now." : "No lorry selling for these dates."
+              : dates.kind === "all" ? "No lorry has sold out yet." : "No lorry sold out on these dates."}
+          {q && " Try another search."}
+        </SectionCard>
+      )}
+      {lorries.map((l) => {
+        const cost = lorryCost(l);
+        const value = l.sold?.value ?? lorrySaleValue(l);
+        const left = lorryLeft(l).filter((x) => x.qty > 0);
+        return (
+          <SectionCard key={l.id} title={<LorryTitle lorry={l} />} action={<LorryStateChip lorry={l} />}>
+            <LorryMeta lorry={l} firmName={firmName(l.firmId)} />
+            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <Figure label="Came on it" value={describeQuantities(l.lines, products)} />
+              <Figure label={l.sold ? "Sold out on" : "Left on it"} value={l.sold ? formatDate(l.sold.on) : left.length ? describeQuantities(left, products) : "Nothing"} />
+              <Figure label={l.sold ? "Sold for" : "Sold so far"} value={formatINR(value)} strong />
+              {/* Margin only once it is sold out: before that the sale so far is set against the whole lorry's invoice. */}
+              {cost && l.sold ? <Figure label="Margin" value={formatINR(l.sold.value - cost)} tone={l.sold.value >= cost ? "good" : "danger"} /> : null}
+            </dl>
+            <div className="mt-4">
+              <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={billsIn(l)} parties={parties} editHref={`/sales/lorries/${l.id}`} />
+            </div>
+            {lorryMissing(l).length > 0 && (
+              <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">Missing: {lorryMissing(l).join(", ")}</p>
+            )}
+            {l.sale?.notes && <p className="mt-2 text-[13px] text-ink-secondary">{l.sale.notes}</p>}
+            <ButtonLink href={`/sales/lorries/${l.id}`} variant={l.sold ? "secondary" : "primary"} className="mt-4">
+              {l.sold ? "View or correct" : "Update sale"}
+            </ButtonLink>
+          </SectionCard>
+        );
+      })}
+    </div>
+  );
+}
+
+function Figure({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: "good" | "danger" }) {
+  return (
+    <div>
+      <dt className="text-[13px] text-ink-secondary">{label}</dt>
+      <dd className={cn("text-[15px] tabular-nums", strong && "text-[17px] font-semibold", tone === "good" ? "text-good" : tone === "danger" ? "text-danger" : "text-ink")}>{value}</dd>
+    </div>
+  );
+}

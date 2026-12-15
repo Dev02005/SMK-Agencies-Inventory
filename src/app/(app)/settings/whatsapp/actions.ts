@@ -40,7 +40,7 @@ export async function sendTestWhatsAppAction({
       partyName: recipientName,
       partyMobile: mobile,
       amount: 45000,
-      mode: "upi",
+      mode: "bank",
       date: new Date().toISOString().slice(0, 10),
       balanceAfter: 12500,
       remarks: "Payment received for 100 bags Deccan PPC",

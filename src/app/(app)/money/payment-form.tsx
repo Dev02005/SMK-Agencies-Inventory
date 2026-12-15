@@ -30,6 +30,7 @@ export function PaymentForm({
   today,
   firm,
   initial,
+  fixedMode,
 }: {
   kind: "receipt" | "payment";
   parties: PartyOption[];
@@ -40,12 +41,15 @@ export function PaymentForm({
   firm: { name: string; phone: string; address?: string };
   /** Editing a saved receipt or payment: the form starts with it and saves the changes (it keeps its number). */
   initial?: Receipt | Payment;
+  /** A new entry made from the Cash or Bank list: that mode, with no switch on the form. */
+  fixedMode?: "cash" | "bank";
 }) {
   const id = useId();
   const toast = useToast();
   const [partyId, setPartyId] = useState(initial?.partyId ?? "");
   const [amount, setAmount] = useState(initial ? String(initial.amount) : "");
-  const [mode, setMode] = useState<PaymentMode>(initial?.mode ?? "cash");
+  // Cash or bank only; an older UPI, cheque or NEFT entry opens as Bank.
+  const [mode, setMode] = useState<PaymentMode>(initial ? (initial.mode === "cash" ? "cash" : "bank") : (fixedMode ?? "cash"));
   const [bankAccountId, setBankAccountId] = useState(initial?.bankAccountId ?? "");
   const [reference, setReference] = useState(initial?.reference ?? "");
   const [date, setDate] = useState(initial?.date ?? today);
@@ -78,7 +82,7 @@ export function PaymentForm({
     : value <= 0
       ? "Enter the amount."
       : mode !== "cash" && !reference.trim()
-        ? `Enter the ${mode === "cheque" ? "cheque number" : "UTR / reference"}.`
+        ? "Enter the UTR, cheque number or reference."
         : null;
 
   async function save() {
@@ -198,18 +202,18 @@ export function PaymentForm({
             className="h-16 text-[28px] font-semibold tracking-[-0.4px]"
           />
         </Field>
-        <Segmented
-          label="Payment mode"
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "cash", label: "Cash" },
-            { value: "upi", label: "UPI" },
-            { value: "cheque", label: "Cheque" },
-            // Receipts can come by NEFT; payments are made by cash, UPI or cheque only.
-            ...(isReceipt ? [{ value: "neft" as const, label: "NEFT" }] : []),
-          ]}
-        />
+        {/* A new entry is cash or bank from the list it was made from; only an edit can move it between them. */}
+        {!fixedMode && (
+          <Segmented
+            label="Payment mode"
+            value={mode}
+            onChange={setMode}
+            options={[
+              { value: "cash", label: "Cash" },
+              { value: "bank", label: "Bank" },
+            ]}
+          />
+        )}
         {mode !== "cash" && (
           <>
             {banks.length > 0 && (
@@ -244,7 +248,7 @@ export function PaymentForm({
                 </span>
               </div>
             )}
-            <Field label={mode === "cheque" ? "Cheque number" : "UTR / reference"} htmlFor={`${id}-ref`}>
+            <Field label="UTR / cheque no." htmlFor={`${id}-ref`}>
               <input id={`${id}-ref`} className={inputClass} value={reference} onChange={(e) => setReference(e.target.value)} />
             </Field>
           </>
@@ -281,7 +285,7 @@ export function PaymentForm({
           className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-divider px-4 py-3 text-[15px] text-ink-secondary hover:bg-card-subtle"
         >
           <Camera size={20} strokeWidth={1.75} className="text-accent" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{photo ?? `Add a photo of the ${mode === "cheque" ? "cheque" : "slip"} (optional)`}</span>
+          <span className="min-w-0 flex-1 truncate">{photo ?? `Add a photo of the slip or cheque (optional)`}</span>
           <input
             id={`${id}-photo`}
             type="file"

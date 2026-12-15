@@ -221,3 +221,18 @@
 - Chose: a product's `hidden` flag (Customer app switch) keeps it off the customer's page only; `active` stays "in use" and still takes it out of new sales, purchases, quotations and orders.
 - Over: reusing `active` for the portal, as the old Settings › Products "Available" button did (it also hid the product from staff billing, though its label said billing was unaffected).
 - Why: the owner wants to stop customers ordering an item without the staff losing it on bills. Stock for customers is separate again: by hand, or "Follow godown stock", which only marks a product out when it has stock records and they total zero.
+
+## [2026-12-15] Payment method is Cash or Bank only
+- Chose: new receipts and payments save "cash" or "bank"; the old "upi", "cheque" and "neft" values stay on saved entries and every label reads them as Bank.
+- Over: rewriting saved entries, or keeping UPI, cheque and NEFT as choices.
+- Why: the owner wants only cash and bank; leaving old values untouched means nothing saved changes, and grouping by Cash or Bank (analytics, reports) keeps the totals right.
+
+## [2026-12-15] Signing in marks attendance; the admin authorises it
+- Chose: a staff member's first sign-in of the day records them present at that time, waiting for an admin on the Attendance calendar; the admin can also set present, half day, leave or absent for anyone, which counts as authorised.
+- Over: staff tapping Mark attendance only (still there), or marking from the app layout on every page load.
+- Why: the owner asked that signing in shows in attendance; the sign-in action is the one place that runs once per sign-in, and the mark is wrapped so it can never stop someone signing in.
+
+## [2026-12-15] The owner's checklist isn't behind the Personal PIN
+- Chose: Personal › Activities sits behind the PIN like the rest of Personal, but ticking and editing the checklist only checks the owner role, so the dashboard's side panel works without unlocking.
+- Over: the PIN on every tick.
+- Why: the owner asked for it on the dashboard to tick through the day; the dashboard is already owner-only.

@@ -67,7 +67,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
       regions: sumBy(data.sales, (s) => s.region, (s) => s.total),
       types: sumBy(data.sales, (s) => s.partyType, (s) => s.total),
       godowns: sumBy(data.sales, (s) => s.godown, (s) => s.total),
-      modes: sumBy(data.receipts, (r) => r.mode, (r) => r.amount),
+      modes: sumBy(data.receipts, (r) => (r.mode === "cash" ? "cash" : "bank"), (r) => r.amount),
       heads: sumBy(data.expenses, (e) => e.headLabel, (e) => e.amount),
     };
   }, [data]);
@@ -140,7 +140,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
       regions: pieSlices(sumBy(sales, (s) => s.region, (s) => s.total), allTime.regions),
       types: pieSlices(sumBy(sales, (s) => s.partyType, (s) => s.total), allTime.types),
       godowns: pieSlices(sumBy(sales, (s) => s.godown, (s) => s.total), allTime.godowns),
-      modes: pieSlices(sumBy(receipts, (r) => r.mode, (r) => r.amount), allTime.modes, modeLabel),
+      modes: pieSlices(sumBy(receipts, (r) => (r.mode === "cash" ? "cash" : "bank"), (r) => r.amount), allTime.modes, modeLabel),
       heads: pieSlices(sumBy(expenses, (e) => e.headLabel, (e) => e.amount), allTime.heads),
     };
 
@@ -525,7 +525,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
           icon={Landmark}
           iconTone="good"
           action={
-            <ButtonLink href="/money/banks" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+            <ButtonLink href="/money?view=bank" variant="secondary" size="sm" trailingIcon={ChevronRight}>
               Banks
             </ButtonLink>
           }

@@ -11,7 +11,7 @@ export default function NewBankEntryPage({ searchParams }: PageProps<"/money/ban
   return (
     <div className="animate-fade-up mx-auto max-w-[640px]">
       <PageHeader
-        back={<BackLink href="/money/banks">Banks</BackLink>}
+        back={<BackLink href="/money?view=bank">Receipts &amp; payments</BackLink>}
         title="New bank entry"
         subtitle="For money that isn't a receipt, payment or expense: deposits, withdrawals, transfers, charges, interest"
       />
