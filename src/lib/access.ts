@@ -14,6 +14,9 @@ const access: [path: string, roles: Role[]][] = [
   // Closed by default for everyone but the owner: the owner turns it on per staff member in People › access.
   ["/leads", []],
   ["/quotations", ["owner", "office", "field"]],
+  // The Customer app: what customers, dealers and sub-dealers see in their portal. Banners stay the owner's.
+  ["/customer-app/banners", ["owner"]],
+  ["/customer-app", ["owner", "office"]],
   ["/purchases/lorries", ["owner"]],
   ["/purchases", ["owner", "office", "godown"]],
   ["/money/payments", ["owner", "office"]],
@@ -52,6 +55,7 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/orders", label: "Orders", group: "Sales", hint: "Customer orders & dispatch status" },
   { path: "/leads", label: "Leads", group: "Sales", hint: "Log finds from the field; owner converts to a party" },
   { path: "/quotations", label: "Quotations", group: "Sales", hint: "Create & share quotations" },
+  { path: "/customer-app", label: "Customer app", group: "Sales", hint: "Products, categories, prices, stock & banners customers see" },
   { path: "/purchases", label: "Purchases", group: "Sales", hint: "Godown inward purchases" },
   { path: "/purchases/lorries", label: "Lorry purchases", group: "Sales", hint: "Company lorry purchases" },
   { path: "/money", label: "Receipts & payments", group: "Money", hint: "Receipts & party ledger" },
@@ -70,7 +74,6 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/personal", label: "Personal", group: "Insights & Private", hint: "Chits, rents, personal banks" },
   { path: "/settings/firm", label: "Settings › Firm", group: "Settings", hint: "Firm names, GSTIN & addresses" },
   { path: "/settings/godowns", label: "Settings › Godowns", group: "Settings", hint: "Godowns & linked items" },
-  { path: "/settings/products", label: "Settings › Products", group: "Settings", hint: "Catalog items, categories & units" },
   { path: "/settings/reminders", label: "Settings › Reminders", group: "Settings", hint: "Reminder templates & schedules" },
   { path: "/settings/expense-heads", label: "Settings › Expense heads", group: "Settings", hint: "Manage expense categories" },
   { path: "/settings/lists", label: "Settings › Lists", group: "Settings", hint: "Party types, regions, rent drivers" },
@@ -91,7 +94,9 @@ function matchedAccessEntry(pathname: string): [string, Role[]] | undefined {
 /** Filters an untrusted/saved list down to valid module paths. */
 export function cleanAccessPaths(paths: unknown): string[] | undefined {
   if (!Array.isArray(paths)) return undefined;
-  return [...new Set(paths.filter((p): p is string => typeof p === "string" && ALL_MODULE_PATHS.has(p)))];
+  // Settings › Products moved to the Customer app: whoever could open it keeps it there.
+  const moved = paths.map((p) => (p === "/settings/products" ? "/customer-app" : p));
+  return [...new Set(moved.filter((p): p is string => typeof p === "string" && ALL_MODULE_PATHS.has(p)))];
 }
 
 /** The default assignable module paths for a given role. */

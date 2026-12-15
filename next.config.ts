@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
     // Offline banner plus automatic retry of page loads and saves once the connection is back.
     useOffline: true,
   },
+  // Settings › Products and Settings › Customer banners moved to Sales › Customer app; old links and bookmarks still land.
+  async redirects() {
+    return [
+      { source: "/settings/products", destination: "/customer-app", permanent: false },
+      { source: "/settings/banners", destination: "/customer-app/banners", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

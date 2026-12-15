@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { SiteDoodle } from "@/components/sign-in/site-doodle";
 import { requireCustomer } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
-import { getAppName, getBanners, getCustomerAccount, getCustomerOrders, getCustomerQuotations, getFirm, getLoyaltyBalance, getProducts } from "@/lib/data";
+import { getAppName, getBanners, getCustomerAccount, getCustomerOrders, getCustomerCatalogue, getCustomerQuotations, getFirm, getLoyaltyBalance } from "@/lib/data";
 import { formatDate, formatINR, todayISO } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { lineQty } from "@/lib/quantities";
@@ -14,6 +14,7 @@ import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
 import { customerSignOut } from "./actions";
 import { BannerPanel } from "./banner-panel";
+import { Catalogue } from "./catalogue";
 import { PlaceOrder } from "./place-order";
 import { SetPinDialog } from "./set-pin-dialog";
 import { StatementView } from "./statement-view";
@@ -39,18 +40,19 @@ export default function PortalPage() {
 
 async function Account() {
   const { partyId } = await requireCustomer();
-  const [account, firm, app, wa, quotations, orders, products, banners, loyaltyPoints] = await Promise.all([
+  const [account, firm, app, wa, quotations, orders, catalogue, banners, loyaltyPoints] = await Promise.all([
     getCustomerAccount(partyId),
     getFirm(),
     getAppName(),
     getWhatsAppConfig(),
     getCustomerQuotations(partyId),
     getCustomerOrders(partyId),
-    getProducts(),
+    getCustomerCatalogue(),
     getBanners({ shown: true }),
     getLoyaltyBalance(partyId),
   ]);
-  const orderable = products.filter((p) => p.active);
+  // What the owner shows them in the Customer app; only what is in stock can be ordered.
+  const orderable = catalogue.flatMap((c) => c.products).filter((p) => p.inStock);
 
   if (!account) {
     return (
@@ -150,7 +152,7 @@ async function Account() {
       </header>
 
       <main id="main" data-firm={firm.name} data-short={app.shortName} tabIndex={-1} className="mx-auto w-full max-w-[960px] space-y-6 px-4 pb-16 pt-6 focus:outline-none md:px-8">
-        {/* The admin's advertisements (Settings › Customer banners), first thing under the header. */}
+        {/* The admin's advertisements (Customer app › Banners), first thing under the header. */}
         <BannerPanel banners={banners} />
         {(payLines.length > 0 || firm.phone) && (
           <section aria-labelledby="pay-title" className="surface p-5 md:p-6" data-export-skip>
@@ -187,6 +189,8 @@ async function Account() {
             )}
           </section>
         )}
+
+        <Catalogue groups={catalogue} />
 
         {orderable.length > 0 && <PlaceOrder products={orderable} />}
 

@@ -19,7 +19,7 @@ import { defaultPresets, inDateFilter, salesPresets } from "@/lib/date-filter";
 import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/format";
 import { billName, saleStatus, transportLabels } from "@/lib/labels";
 import { variantOf } from "@/lib/product-options";
-import { lineQty, sumQuantities } from "@/lib/quantities";
+import { lineMT, lineQty, sumQuantities } from "@/lib/quantities";
 import { toMT } from "@/lib/sales";
 import { useViewAs } from "@/lib/roles";
 import type { TransportMode } from "@/lib/sales";
@@ -158,7 +158,7 @@ export function SalesList({
       .slice(0, 3);
     // "PPC" alone, unless two brands' PPC are both in the top three.
     const short = top.map((t) => (t.p ? variantOf(t.p) : productName(t.id)));
-    return top.map((t, i) => ({ id: t.id, label: short.filter((x) => x === short[i]).length > 1 ? productName(t.id) : short[i], qty: lineQty(t.n, t.p) }));
+    return top.map((t, i) => ({ id: t.id, label: short.filter((x) => x === short[i]).length > 1 ? productName(t.id) : short[i], qty: lineMT(t.n, t.p) }));
   };
   // One godown open at a time: opening one closes the one that was open.
   const toggle = (name: string) => setOpened((all) => (all.includes(name) ? [] : [name]));
@@ -389,7 +389,7 @@ export function SalesList({
       {recent && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
           <StatCard label="Sales" value={formatINR(saved.reduce((s, x) => s + x.total, 0))} hint={`${saved.length} ${saved.length === 1 ? "bill" : "bills"}`} />
-          <StatCard label="Cement" value={`${formatNumber(qty.bags)} bags`} hint={`${formatNumber(qty.cementMT)} MT`} />
+          <StatCard label="Cement" value={`${formatNumber(Math.round(qty.cementMT * 100) / 100)} MT`} hint="billed" />
           <StatCard label="Steel" value={`${formatNumber(qty.steelMT)} MT`} hint={`${formatNumber(qty.kg)} kg`} />
           <StatCard
             label="Waiting approval"

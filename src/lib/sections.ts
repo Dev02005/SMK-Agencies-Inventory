@@ -19,6 +19,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  Smartphone,
   Store,
   ShoppingCart,
   Truck,
@@ -90,6 +91,15 @@ const sections: Section[] = [
     tone: "blue",
     roles: rolesFor("/quotations"),
     action: { label: "New quotation", href: "/quotations/new" },
+  },
+  {
+    href: "/customer-app",
+    title: "Customer app",
+    description: "What customers see: products, categories, prices, stock and banners",
+    icon: Smartphone,
+    tone: "blue",
+    roles: rolesFor("/customer-app"),
+    action: { label: "Add product", href: "/customer-app/products/new" },
   },
   {
     href: "/purchases",
@@ -211,7 +221,7 @@ const sections: Section[] = [
   {
     href: "/settings",
     title: "Settings",
-    description: "Your account and password, install the app, firm, godowns, products and users",
+    description: "Your account and password, install the app, firm, godowns and users",
     icon: Settings,
     tone: "grey",
     roles: everyone,
@@ -224,7 +234,7 @@ const byHref = (href: string) => sections.find((s) => s.href === href)!;
 /** The sidebar's groups; when the sidebar is narrowed, each named group shows as its own icon with its pages beside it. */
 export const sidebarGroups: { label?: string; icon?: LucideIcon; items: Section[] }[] = [
   { items: [home] },
-  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/leads", "/quotations", "/purchases"].map(byHref) },
+  { label: "Sales", icon: Store, items: ["/sales", "/orders", "/leads", "/quotations", "/customer-app", "/purchases"].map(byHref) },
   { label: "Money", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
   { label: "Records", icon: FolderOpen, items: ["/stock", "/parties", "/attendance", "/people", "/fleet"].map(byHref) },
   { label: "Insights", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },

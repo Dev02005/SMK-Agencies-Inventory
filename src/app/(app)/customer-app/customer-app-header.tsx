@@ -1,0 +1,20 @@
+import type { ReactNode } from "react";
+import { PageHeader } from "@/components/ui/page-header";
+import { SubNav } from "@/components/ui/sub-nav";
+
+/** The title and the three tabs over every Customer app page. */
+export function CustomerAppHeader({ actions }: { actions?: ReactNode }) {
+  return (
+    <>
+      <PageHeader title="Customer app" subtitle="What customers, dealers and sub-dealers see when they sign in to their page" actions={actions} />
+      <SubNav
+        label="Customer app"
+        items={[
+          { href: "/customer-app", label: "Products & prices" },
+          { href: "/customer-app/categories", label: "Categories" },
+          { href: "/customer-app/banners", label: "Banners", roles: ["owner"] },
+        ]}
+      />
+    </>
+  );
+}

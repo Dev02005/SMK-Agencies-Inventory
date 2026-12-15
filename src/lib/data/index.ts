@@ -25,6 +25,9 @@ import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, remove
 import { loadFirms } from "./firms";
 import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
+import { readProductCategories, writeProductCategories } from "./product-categories";
+import type { ProductStock } from "./types";
+import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { mobileOf } from "@/lib/mobile";
@@ -456,6 +459,212 @@ export async function setProductActive(id: string, active: boolean): Promise<Pro
     saveLocalProduct(base.products, updated);
     return updated;
   });
+}
+
+// ── Customer app: the catalogue customers see in the portal ───────────────────
+
+export type ProductEdit = {
+  brand: string;
+  variant: string;
+  category: string;
+  unit: string;
+  /** A new picture (data URL), null to take it off, undefined to keep it. */
+  image?: string | null;
+  price?: number;
+  stock: ProductStock;
+  note?: string;
+  /** In use on every screen (sales, purchases, quotations, the portal). */
+  active: boolean;
+  /** Kept off the customer's page only. */
+  hidden: boolean;
+};
+
+/** Customer app: changes any field of a product. Bills keep pointing at it by id, so old bills show the new name. */
+export async function updateProduct(id: string, edit: ProductEdit): Promise<Product | string> {
+  return saving(() => {
+    const product = base.products.find((p) => p.id === id);
+    if (!product) return "This product is no longer there. Reload the page.";
+    const name = `${edit.brand} ${edit.variant}`.trim();
+    if (base.products.some((p) => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) return "Another product already has this brand and name.";
+    const sameName = product.brand === edit.brand && (product.variant ?? "") === edit.variant;
+    const updated: Product = {
+      ...product,
+      // An unchanged brand and type keep the saved name exactly as it was.
+      name: sameName ? product.name : name,
+      brand: edit.brand,
+      variant: edit.variant,
+      category: edit.category,
+      unit: edit.unit as Product["unit"],
+      image: edit.image === null ? undefined : (edit.image ?? product.image),
+      price: edit.price,
+      stock: edit.stock,
+      note: edit.note,
+      active: edit.active,
+      hidden: edit.hidden || undefined,
+    };
+    saveLocalProduct(base.products, updated);
+    return updated;
+  });
+}
+
+/** Customer app: only the price customers see (undefined clears it, "Ask for price"). */
+export async function setProductPrice(id: string, price: number | undefined): Promise<boolean> {
+  return saving(() => {
+    const product = base.products.find((p) => p.id === id);
+    if (!product) return false;
+    saveLocalProduct(base.products, { ...product, price });
+    return true;
+  });
+}
+
+/** Customer app: shows a product on the customer's page or keeps it off. Staff screens are unaffected. */
+export async function setProductHidden(id: string, hidden: boolean): Promise<boolean> {
+  return saving(() => {
+    const product = base.products.find((p) => p.id === id);
+    if (!product) return false;
+    saveLocalProduct(base.products, { ...product, hidden: hidden || undefined });
+    return true;
+  });
+}
+
+/** Customer app: in stock, out of stock, or follow the godown stock. */
+export async function setProductStock(id: string, stock: ProductStock): Promise<boolean> {
+  return saving(() => {
+    const product = base.products.find((p) => p.id === id);
+    if (!product) return false;
+    saveLocalProduct(base.products, { ...product, stock });
+    return true;
+  });
+}
+
+const sameCategory = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** Cement and steel are kept in small letters (the screens check them by that name); any other as typed. */
+const categoryKey = (name: string) => (["cement", "steel"].includes(name.trim().toLowerCase()) ? name.trim().toLowerCase() : name.trim());
+
+/** Good bags (or kg, pieces…) of each product across every godown, and which products have any stock record at all. */
+function stockByProduct() {
+  const totals = new Map<string, number>();
+  for (const m of localStockMovements()) {
+    if (m.damaged) continue;
+    totals.set(m.productId, (totals.get(m.productId) ?? 0) + m.qty);
+  }
+  return totals;
+}
+
+/** Whether customers see a product as in stock: by hand, or from the godown stock (a product never stocked counts as in stock). */
+function inStockFor(p: Product, totals: Map<string, number>) {
+  if (p.stock === "out") return false;
+  if (p.stock === "auto") return !totals.has(p.id) || (totals.get(p.id) ?? 0) > 0;
+  return true;
+}
+
+export type ProductCategory = { name: string; label: string; shown: boolean; count: number; saved: boolean };
+
+/** Every category, in the owner's order (saved ones first, then any only products name), with how many products each has. */
+export async function getProductCategories(): Promise<ProductCategory[]> {
+  await live();
+  const saved = readProductCategories();
+  const out: ProductCategory[] = saved.map((c) => ({ name: c.name, label: categoryLabel(c.name), shown: c.shown, count: 0, saved: true }));
+  for (const p of base.products) {
+    const row = out.find((c) => sameCategory(c.name, p.category));
+    if (row) row.count++;
+    else out.push({ name: p.category, label: categoryLabel(p.category), shown: true, count: 1, saved: false });
+  }
+  return out;
+}
+
+/** The saved list with every category a product names added at the end, so a change never drops one. */
+function categoryList() {
+  const list = readProductCategories();
+  for (const p of base.products) if (!list.some((c) => sameCategory(c.name, p.category))) list.push({ name: p.category, shown: true });
+  return list;
+}
+
+/** Customer app: a new, empty category. */
+export async function addProductCategory(name: string): Promise<string | null> {
+  return saving(() => {
+    const list = categoryList();
+    if (list.some((c) => sameCategory(c.name, name))) return "That category is already in the list.";
+    writeProductCategories([...list, { name: categoryKey(name), shown: true }]);
+    return null;
+  });
+}
+
+/** Customer app: renames a category, and every product in it. */
+export async function renameProductCategory(from: string, to: string): Promise<string | null> {
+  return saving(() => {
+    const list = categoryList();
+    if (!list.some((c) => sameCategory(c.name, from))) return "This category is no longer there. Reload the page.";
+    if (!sameCategory(from, to) && list.some((c) => sameCategory(c.name, to))) return "Another category already has that name.";
+    const name = categoryKey(to);
+    writeProductCategories(list.map((c) => (sameCategory(c.name, from) ? { ...c, name } : c)));
+    for (const p of base.products.filter((x) => sameCategory(x.category, from))) saveLocalProduct(base.products, { ...p, category: name });
+    return null;
+  });
+}
+
+/** Customer app: shows or hides a whole category on the customer's page. Billing is unaffected. */
+export async function setProductCategoryShown(name: string, shown: boolean): Promise<string | null> {
+  return saving(() => {
+    const list = categoryList();
+    if (!list.some((c) => sameCategory(c.name, name))) return "This category is no longer there. Reload the page.";
+    writeProductCategories(list.map((c) => (sameCategory(c.name, name) ? { ...c, shown } : c)));
+    return null;
+  });
+}
+
+/** Customer app: moves a category one place up or down on the customer's page. */
+export async function moveProductCategory(name: string, by: -1 | 1): Promise<string | null> {
+  return saving(() => {
+    const list = categoryList();
+    const at = list.findIndex((c) => sameCategory(c.name, name));
+    if (at < 0) return "This category is no longer there. Reload the page.";
+    const to = at + by;
+    if (to < 0 || to >= list.length) return null;
+    [list[at], list[to]] = [list[to], list[at]];
+    writeProductCategories(list);
+    return null;
+  });
+}
+
+/** Customer app: deletes a category, only once no product is in it. */
+export async function deleteProductCategory(name: string): Promise<string | null> {
+  return saving(() => {
+    const used = base.products.filter((p) => sameCategory(p.category, name)).length;
+    if (used > 0) return `${used} ${used === 1 ? "product is" : "products are"} in this category. Move or delete ${used === 1 ? "it" : "them"} first.`;
+    writeProductCategories(readProductCategories().filter((c) => !sameCategory(c.name, name)));
+    return null;
+  });
+}
+
+export type CatalogueProduct = Product & { categoryLabel: string; inStock: boolean; stockQty: number | null };
+
+/** Customer app: every product with its category label, stock across all godowns and whether customers see it in stock. */
+export async function getCatalogueProducts(): Promise<CatalogueProduct[]> {
+  await live();
+  const totals = stockByProduct();
+  return base.products.map((p) => ({ ...p, categoryLabel: categoryLabel(p.category), inStock: inStockFor(p, totals), stockQty: totals.has(p.id) ? (totals.get(p.id) ?? 0) : null }));
+}
+
+/**
+ * The customer portal's catalogue: shown products of shown categories, grouped in the owner's order, each with its
+ * price and in/out of stock. Reads no staff session, so the portal can call it.
+ */
+export async function getCustomerCatalogue(): Promise<{ name: string; label: string; products: (Product & { inStock: boolean })[] }[]> {
+  await live();
+  const totals = stockByProduct();
+  const order = categoryList();
+  return order
+    .filter((c) => c.shown)
+    .map((c) => ({
+      name: c.name,
+      label: categoryLabel(c.name),
+      products: base.products
+        .filter((p) => p.active && !p.hidden && sameCategory(p.category, c.name))
+        .sort((a, b) => a.brand.localeCompare(b.brand) || a.name.localeCompare(b.name))
+        .map((p) => ({ ...p, inStock: inStockFor(p, totals) })),
+    }))
+    .filter((c) => c.products.length > 0);
 }
 
 // ── Parties and ledgers ──────────────────────────────────────────────────────
@@ -2869,6 +3078,18 @@ export async function setBannerShown(id: string, active: boolean) {
     const b = localBanners().find((x) => x.id === id);
     if (!b) return { ok: false as const, problem: "This banner is no longer there. Reload the page." };
     saveLocalBanner({ ...b, active });
+    return { ok: true as const };
+  });
+}
+
+/** Changes a banner's title, link or picture (admins only); the caller has checked them. */
+export async function updateBanner(id: string, input: { image?: string; title?: string; link?: string }) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return { ok: false as const, problem: "Only an admin can change banners." };
+  return saving(() => {
+    const b = localBanners().find((x) => x.id === id);
+    if (!b) return { ok: false as const, problem: "This banner is no longer there. Reload the page." };
+    saveLocalBanner({ ...b, image: input.image ?? b.image, title: input.title, link: input.link });
     return { ok: true as const };
   });
 }

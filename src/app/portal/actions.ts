@@ -7,7 +7,7 @@ import { requireCustomer } from "@/lib/auth";
 import { checkCustomerPin, setCustomerPin } from "@/lib/customer-pins";
 import { CUSTOMER_COOKIE, newCustomerSession } from "@/lib/customer-session";
 import { revalidatePath } from "next/cache";
-import { addCustomerOrder, findBuyerByMobile, getAppName, getParty, getProducts, type CustomerOrderInput } from "@/lib/data";
+import { addCustomerOrder, findBuyerByMobile, getAppName, getCustomerCatalogue, getParty, type CustomerOrderInput } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { customerPinProblem } from "@/lib/password-rules";
 
@@ -83,13 +83,14 @@ export async function customerSignOut() {
 export type PlaceOrderResult = { ok: true; orderNo: number } | { ok: false; problem: string };
 
 /**
- * The customer places an order from the portal. Only their own account (from the sign-in), active products and
+ * The customer places an order from the portal. Only their own account (from the sign-in), products shown to them and
+ * in stock (Customer app), and
  * whole positive quantities are taken; it then waits for the admin's approval like any staff order.
  */
 export async function placeOrder(input: CustomerOrderInput): Promise<PlaceOrderResult> {
   const { partyId } = await requireCustomer();
   if (!(await getParty(partyId))) return { ok: false, problem: "We couldn't find your account. Please call us." };
-  const products = (await getProducts()).filter((p) => p.active);
+  const products = (await getCustomerCatalogue()).flatMap((c) => c.products).filter((p) => p.inStock);
   const lines = (Array.isArray(input?.lines) ? input.lines : [])
     .map((l) => ({ productId: String(l?.productId ?? ""), qty: Number(l?.qty) }))
     .filter((l) => products.some((p) => p.id === l.productId) && Number.isFinite(l.qty) && l.qty > 0 && l.qty <= 100000)

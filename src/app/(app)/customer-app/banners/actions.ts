@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addBanner, deleteBanner, setBannerShown } from "@/lib/data";
+import { addBanner, deleteBanner, setBannerShown, updateBanner } from "@/lib/data";
 
 const MAX_IMAGE = 2_000_000;
 const IMAGE_PREFIX = "data:image/jpeg;base64,";
@@ -31,7 +31,7 @@ function checkLink(link: unknown): string | undefined | null {
 }
 
 const done = () => {
-  revalidatePath("/settings/banners");
+  revalidatePath("/customer-app", "layout");
   revalidatePath("/portal");
 };
 
@@ -42,6 +42,18 @@ export async function addBannerAction(input: { image: string; title?: string; li
   if (link === null) return { ok: false as const, problem: "The link must start with https:// (or be a page of this app, like /portal)." };
   const title = typeof input?.title === "string" ? input.title.trim().replace(/\s+/g, " ").slice(0, 80) : "";
   const result = await addBanner({ image, title: title || undefined, link });
+  if (result.ok) done();
+  return result;
+}
+
+/** Changes a banner's title and link, and its picture when a new one is chosen. */
+export async function updateBannerAction(id: string, input: { image?: string; title?: string; link?: string }) {
+  const image = input?.image === undefined ? undefined : checkImage(input.image);
+  if (image === null) return { ok: false as const, problem: "Choose a picture (JPG or PNG) of a smaller size." };
+  const link = checkLink(input?.link);
+  if (link === null) return { ok: false as const, problem: "The link must start with https:// (or be a page of this app, like /portal)." };
+  const title = typeof input?.title === "string" ? input.title.trim().replace(/\s+/g, " ").slice(0, 80) : "";
+  const result = await updateBanner(String(id), { image, title: title || undefined, link });
   if (result.ok) done();
   return result;
 }

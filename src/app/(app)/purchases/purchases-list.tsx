@@ -221,7 +221,7 @@ export function PurchasesList({
       {recent && (
         <StatRow>
           <StatCard label="Purchased" value={formatINR(approved.reduce((s, p) => s + p.total, 0))} hint={`${approved.length} ${approved.length === 1 ? "lorry" : "lorries"}`} />
-          <StatCard label="Cement" value={`${formatNumber(periodQty.bags)} bags`} hint={`${formatNumber(periodQty.cementMT)} MT`} />
+          <StatCard label="Cement" value={`${formatNumber(Math.round(periodQty.cementMT * 100) / 100)} MT`} hint="bought" />
           <StatCard label="Steel" value={`${formatNumber(periodQty.steelMT)} MT`} hint={`${formatNumber(periodQty.kg)} kg`} />
           <StatCard label="Waiting approval" value={waiting} tone={waiting > 0 ? "warning" : undefined} hint={waiting === 1 ? "purchase, any date" : "purchases, any date"} />
         </StatRow>

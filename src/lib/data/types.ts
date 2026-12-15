@@ -48,9 +48,19 @@ export type Product = {
   active: boolean;
   /** Optional picture of the product (data URL or image URL). */
   image?: string;
+  /** Kept off the customer's page (Customer app). Staff screens still list it; `active` is what takes it out of use everywhere. */
+  hidden?: boolean;
+  /** The price customers see in the portal, per unit (Customer app). Unset: "Ask for price". Bills are still priced by the owner. */
+  price?: number;
+  /** In stock or out of stock for customers: set by hand ("in", "out") or from the godown stock ("auto"). Unset means in stock. */
+  stock?: ProductStock;
+  /** A short line for customers under the name, like "53 grade, 50 kg bag". */
+  note?: string;
   /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
+
+export type ProductStock = "in" | "out" | "auto";
 
 export type Profile = {
   id: string;

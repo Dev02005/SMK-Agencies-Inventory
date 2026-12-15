@@ -216,3 +216,8 @@
 - Chose: donuts with six checked colours (colour-blind safe in this order) plus grey "Other"; a slice keeps its colour by its all-dates rank; every donut has a legend with amount and share. Ordered things (receivables ageing) stay a segmented bar, and long lists (top customers) stay ranked bars.
 - Over: a colour per rank in the period, or pies for everything.
 - Why: the owner asked for pie charts; fixed colours keep "Gara" the same colour in every period, and the legend figures keep it readable without telling colours apart.
+
+## [2026-12-15] "Shown to customers" is its own flag, apart from "in use"
+- Chose: a product's `hidden` flag (Customer app switch) keeps it off the customer's page only; `active` stays "in use" and still takes it out of new sales, purchases, quotations and orders.
+- Over: reusing `active` for the portal, as the old Settings › Products "Available" button did (it also hid the product from staff billing, though its label said billing was unaffected).
+- Why: the owner wants to stop customers ordering an item without the staff losing it on bills. Stock for customers is separate again: by hand, or "Follow godown stock", which only marks a product out when it has stock records and they total zero.

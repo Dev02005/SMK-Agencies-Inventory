@@ -295,7 +295,9 @@ export function withLocalSuppliers(base: Party[]): Party[] {
 
 // ── Products: local-data/products.json (added from Settings › Products; no rates: the owner prices each bill) ──────
 
-type LocalProduct = { id: string; name?: string; brand: string; variant: string; category: string; unit: string; active?: boolean; image?: string; original?: boolean };
+type LocalProduct = { id: string; name?: string; brand: string; variant: string; category: string; unit: string; active?: boolean; hidden?: boolean; image?: string; price?: number; stock?: string; note?: string; original?: boolean };
+
+const productStocks = ["in", "out", "auto"] as const;
 
 function isProduct(p: unknown): p is LocalProduct {
   const x = p as Partial<LocalProduct> | null;
@@ -313,6 +315,10 @@ const toProduct = (p: LocalProduct): Product => ({
   unit: p.unit,
   active: p.active ?? true,
   image: typeof p.image === "string" ? p.image : undefined,
+  hidden: p.hidden === true ? true : undefined,
+  price: typeof p.price === "number" && Number.isFinite(p.price) && p.price > 0 ? p.price : undefined,
+  stock: productStocks.find((s) => s === p.stock),
+  note: typeof p.note === "string" && p.note.trim() ? p.note.trim() : undefined,
   original: true,
 });
 
@@ -326,10 +332,24 @@ export function withLocalProducts(): Product[] {
 
 /** Saves a product into products.json and into `products`, the list every screen reads, so new bills offer it straight away. */
 export function saveLocalProduct(products: Product[], product: Product) {
-  const entry: LocalProduct = { id: product.id, brand: product.brand, variant: product.variant ?? product.name, category: product.category, unit: product.unit, active: product.active, image: product.image };
+  const entry: LocalProduct = {
+    id: product.id,
+    name: product.name,
+    brand: product.brand,
+    variant: product.variant ?? product.name,
+    category: product.category,
+    unit: product.unit,
+    active: product.active,
+    hidden: product.hidden || undefined,
+    image: product.image,
+    price: product.price,
+    stock: product.stock,
+    note: product.note,
+  };
   deletedProductIds = deletedProductIds.filter((id) => id !== product.id);
   const at = productEntries.findIndex((p) => p.id === product.id);
-  if (at >= 0) productEntries[at] = { ...productEntries[at], ...entry };
+  // Replaced, not merged, so a field cleared on Edit (picture, price, note) really goes.
+  if (at >= 0) productEntries[at] = { ...entry, original: productEntries[at].original };
   else productEntries.push(entry);
   // Marked as the firm's own straight away, as it would be when read back from the file.
   const saved = { ...product, original: true };
