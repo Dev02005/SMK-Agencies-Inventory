@@ -34,6 +34,7 @@ import { Catalogue, type CatalogueGroup } from "@/app/portal/catalogue";
 import { CartCheckoutModal, type CartItem } from "@/app/portal/place-order";
 import { StatementView } from "@/app/portal/statement-view";
 import { AccountPanel, type AccountProfileProps } from "./account-panel";
+import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
 export type PortalTab = "home" | "orders" | "wallet" | "account";
 
@@ -215,7 +216,7 @@ export function CustomerAppShell({
       <header className="sticky top-0 z-20 border-b border-[#e5e7eb] bg-white/95 backdrop-blur">
         <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-3.5 py-2.5 @md:gap-4 @md:px-6 @2xl:py-3">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Image src="/logo-mark-clear.png" alt={firm.name} width={38} height={38} className="size-8 shrink-0 object-contain @md:size-9" />
+            <Image src={PRIMARY_LOGO} alt={firm.name} width={38} height={38} unoptimized className="size-8 shrink-0 object-contain @md:size-9" />
             <div className="min-w-0">
               <p className="truncate text-[14px] font-bold tracking-[-0.2px] text-[#0f172a] @md:text-[15.5px]">{firm.name}</p>
               <p className="truncate text-[11px] font-medium text-[#64748b] @md:text-[11.5px]">

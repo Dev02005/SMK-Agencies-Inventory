@@ -9,7 +9,7 @@ import { pdfFromJpegs } from "./pdf";
  */
 /** The bank printed on a quotation: the one tied to its firm in Settings › Firm details. */
 export type QuotationBank = { bank: string; name?: string; accountNo: string; ifsc?: string; branch?: string };
-export type QuotationFirm = { name: string; address: string; gstin: string; phone: string; bank?: QuotationBank };
+export type QuotationFirm = { name: string; address: string; gstin: string; phone: string; bank?: QuotationBank; /** The firm's logo address (firmLogoUrl); the app's own file when missing. */ logoUrl?: string };
 
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
 const INK = "#1d1d1f";
@@ -54,17 +54,17 @@ function toJpeg(canvas: HTMLCanvasElement) {
 }
 
 /** The firm's real logo, for the letterhead; not drawn at all if it can't load (the rest of the PDF still works). */
-function loadLogo() {
+function loadLogo(src: string) {
   return new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => resolve(null);
-    img.src = "/logo.png";
+    img.src = src;
   });
 }
 
 export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: string): Promise<Blob> {
-  const logo = await loadLogo();
+  const logo = await loadLogo(firm.logoUrl ?? "/logo.png");
   const pages: HTMLCanvasElement[] = [];
   let ctx!: CanvasRenderingContext2D;
   let y = 0;

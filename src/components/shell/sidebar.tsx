@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { activeHref, sidebarGroups, toneClasses, toneDot, toneText } from "@/lib/sections";
 import { SidebarFlyout } from "./sidebar-flyout";
+import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
 export function Sidebar({
   pathname,
@@ -69,7 +70,7 @@ export function Sidebar({
           onClick={onNavigate}
           className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed && "justify-center p-1")}
         >
-          <Image src="/logo.png" alt="SKA" width={110} height={46} className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
+          <Image src={PRIMARY_LOGO} alt="SKA" width={110} height={46} unoptimized className={cn("h-auto shrink-0 object-contain", collapsed ? "w-11" : "w-14")} />
           {!collapsed && (
             <div className="min-w-0">
               {/* The whole name, on two lines when it needs them ("Sri Kameswari / Agencies"), never cut short. */}

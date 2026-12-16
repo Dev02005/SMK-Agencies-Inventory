@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Firm } from "@/lib/data/types";
+import { firmLogoUrl } from "@/lib/firm-logo";
 
 /**
  * A4 page for bills, quotations and statements: white sheet on screen, plain page when printed.
@@ -20,7 +21,7 @@ export function Letterhead({ firm, owner }: { firm: Firm; owner: string }) {
       <div className="flex items-center gap-4 px-6 py-5 md:px-10">
         {/* The real logo, not a placeholder; a plain img since this sheet is also captured straight to a PDF/picture. */}
         {/* eslint-disable-next-line @next/next/no-img-element -- captured to canvas for PDF/JPG export; next/image would break that */}
-        <img src="/logo.png" alt="" className="h-14 w-auto shrink-0 object-contain" />
+        <img src={firmLogoUrl(firm)} alt="" className="h-14 w-auto shrink-0 object-contain" />
         <div className="min-w-0 flex-1">
           <p className="text-[22px] font-bold uppercase leading-tight tracking-[-0.3px] md:text-[26px]">{firm.name}</p>
           <p className="text-[12px] text-[#6e6e73]">Wholesale dealers in cement &amp; iron · {firm.address}</p>

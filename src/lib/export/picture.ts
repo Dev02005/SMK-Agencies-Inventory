@@ -1,5 +1,6 @@
 import { pdfFromJpegs } from "./pdf";
 import { shownValue, type ExportDoc } from "./table";
+import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
 /**
  * Tables drawn onto a canvas, the way they look in the app (light theme): one tall JPEG picture, or A4 pages for
@@ -27,7 +28,7 @@ function loadLogo(): Promise<HTMLImageElement | null> {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = "/logo.png";
+      img.src = PRIMARY_LOGO;
     });
   }
   return logoPromise;

@@ -6,6 +6,7 @@ import { QuotationSheet } from "@/components/print/quotation-sheet";
 import { requireCustomer } from "@/lib/auth";
 import { getCustomerQuotations, getOwnerName, getQuotationFirm } from "@/lib/data";
 import { DownloadQuotation } from "./download-quotation";
+import { firmLogoUrl } from "@/lib/firm-logo";
 
 export const metadata: Metadata = { title: "Quotation", robots: { index: false, follow: false } };
 
@@ -34,7 +35,7 @@ async function QuotationForCustomer({ params }: { params: PageProps<"/portal/quo
         </BackLink>
         <DownloadQuotation
           quotation={quotation}
-          firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank }}
+          firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank, logoUrl: firmLogoUrl(firm) }}
           owner={owner}
         />
       </div>

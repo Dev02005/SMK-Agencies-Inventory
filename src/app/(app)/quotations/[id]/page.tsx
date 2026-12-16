@@ -14,6 +14,7 @@ import { quotationStatus } from "@/lib/labels";
 import { isBuyer } from "@/lib/party-kinds";
 import { deleteQuotationAction } from "../actions";
 import { SendQuotation } from "./send-quotation";
+import { firmLogoUrl } from "@/lib/firm-logo";
 
 export const metadata: Metadata = { title: "Quotation" };
 
@@ -56,7 +57,7 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
 
       <SendQuotation
         quotation={quotation}
-        firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank }}
+        firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank, logoUrl: firmLogoUrl(firm) }}
         owner={owner}
         accountName={account?.name}
       />

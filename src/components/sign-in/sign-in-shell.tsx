@@ -5,6 +5,7 @@ import { getAppName, getFirm, getGodowns, getOwnerName, getProducts } from "@/li
 import { siteDescriptionFor, siteUrl } from "@/lib/site";
 import { SiteDoodle } from "./site-doodle";
 import { SteelMesh } from "./steel-mesh";
+import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
 /** Shown for a moment while the firm's details load: the same split, so nothing jumps. */
 export function SignInFallback({ variant }: { variant: "staff" | "customer" }) {
@@ -106,7 +107,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
     name: firm.name,
     description: siteDescriptionFor(firm),
     url: `${siteUrl}/login`,
-    logo: `${siteUrl}/logo.png`,
+    logo: `${siteUrl}${PRIMARY_LOGO}`,
     telephone: `+91${firm.phone}`,
     taxID: firm.gstin,
     address: { "@type": "PostalAddress", streetAddress: firm.address, addressCountry: "IN" },
@@ -158,11 +159,12 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         {/* TOP BRAND HEADER */}
         <div className="relative z-10 flex items-center gap-3 animate-rise">
           <Image
-            src="/logo-mark-clear.png"
+            src={PRIMARY_LOGO}
             alt="SKA"
             width={56}
             height={56}
             priority
+            unoptimized
             className="size-12 sm:size-13 shrink-0 object-contain"
           />
           <div>
@@ -219,7 +221,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
         <div className="w-full max-w-[400px] animate-rise [animation-delay:120ms]">
           {/* Phone and tablet brand header (the dark showcase panel is desktop only) */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <Image src="/logo.png" alt="SKA" width={110} height={46} priority className="h-auto w-14 shrink-0 object-contain" />
+            <Image src={PRIMARY_LOGO} alt="SKA" width={110} height={46} priority unoptimized className="h-auto w-14 shrink-0 object-contain" />
             <div className="min-w-0">
               <p className="font-serif text-[18px] font-semibold leading-tight tracking-tight text-[#0f172a]">{app.name}</p>
               <p className="mt-0.5 text-[12.5px] font-medium text-[#b45309]">{app.tagline}</p>

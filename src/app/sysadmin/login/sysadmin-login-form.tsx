@@ -7,6 +7,7 @@ import { useId, useState, useTransition } from "react";
 import { CODE_LENGTH } from "@/lib/password-rules";
 import { rememberSignedIn } from "@/lib/roles";
 import { sysAdminSignIn } from "../actions";
+import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
 const inputClass =
   "h-11 w-full rounded-xl border border-divider bg-card px-3.5 text-[15px] text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/15";
@@ -41,7 +42,7 @@ export function SysAdminLoginForm({ appName }: { appName: string }) {
   return (
     <div className="surface p-6 sm:p-8 shadow-sm">
       <div className="mb-6 flex items-center gap-3">
-        <Image src="/logo.png" alt={appName} width={44} height={44} className="h-9 w-auto shrink-0 object-contain" priority />
+        <Image src={PRIMARY_LOGO} alt={appName} width={44} height={44} unoptimized className="h-9 w-auto shrink-0 object-contain" priority />
         <div className="min-w-0">
           <p className="truncate text-[15px] font-semibold text-ink">{appName}</p>
           <p className="inline-flex items-center gap-1 text-[12px] font-medium text-accent">
