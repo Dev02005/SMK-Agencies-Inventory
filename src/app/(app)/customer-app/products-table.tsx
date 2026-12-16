@@ -1,10 +1,11 @@
 "use client";
 
-import { Package, Search } from "lucide-react";
+import { Package } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/filters";
 import { RowActions } from "@/components/ui/row-actions";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
@@ -51,11 +52,7 @@ export function ProductsTable({ products, categories }: { products: CataloguePro
               </CategoryChip>
             ))}
         </div>
-        <label className="relative block md:w-64">
-          <span className="sr-only">Search products</span>
-          <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" aria-hidden />
-          <input className={cn(inputClass, "h-10 pl-9 text-[15px]")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products" />
-        </label>
+        <SearchInput value={query} onChange={setQuery} placeholder="Search products" className="w-full md:w-72" />
       </div>
 
       {groups.length === 0 ? (

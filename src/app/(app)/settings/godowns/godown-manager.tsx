@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import { Building2, Check, Package, Pencil, Plus, Search, Users, Warehouse, X, Layers, CheckSquare, Square } from "lucide-react";
+import { Building2, Check, Package, Pencil, Plus, Users, Warehouse, X, Layers, CheckSquare, Square } from "lucide-react";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { Field, inputClass } from "@/components/ui/field";
+import { SearchInput } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import type { Godown, Product, Profile } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
@@ -155,15 +156,7 @@ export function GodownManager({
         </div>
 
         {/* Search */}
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
-          <input
-            className={cn(inputClass, "pl-9 text-[13px]")}
-            placeholder="Search godowns by name or place..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </div>
+        <SearchInput value={search} onChange={setSearch} placeholder="Search godowns by name or place..." />
 
         {/* List of Godown Cards */}
         <div className="divide-y divide-hairline">
@@ -714,15 +707,12 @@ function GodownForm({
 
             {/* Product search & tools */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2 border-t border-hairline">
-              <div className="relative flex-1">
-                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-                <input
-                  className={cn(inputClass, "pl-8 text-[12px] py-1.5")}
-                  placeholder="Filter items by name or variant..."
-                  value={productSearch}
-                  onChange={(e) => setProductSearch(e.target.value)}
-                />
-              </div>
+              <SearchInput
+                value={productSearch}
+                onChange={setProductSearch}
+                placeholder="Filter items by name or variant..."
+                className="flex-1"
+              />
               <div className="flex items-center justify-end gap-2 text-[12px]">
                 <button
                   type="button"

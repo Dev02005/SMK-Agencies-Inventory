@@ -9,6 +9,7 @@ import { Chip } from "@/components/ui/chip";
 import { inputClass } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
+import { VoiceMicButton, useVoiceSupported } from "@/components/ui/voice-search";
 import type { CustomerAccessConfig, EmployeeAccessConfig, StaffAccessRole } from "@/lib/app-name-defaults";
 import { roleLabels } from "@/lib/labels";
 import {
@@ -44,8 +45,9 @@ const toggleItem = (list: string[], id: string, include: boolean) =>
   include ? (list.includes(id) ? list : [...list, id]) : list.filter((x) => x !== id);
 
 function SearchInputBox({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  const voiceSupported = useVoiceSupported();
   return (
-    <div className="relative w-full sm:w-52">
+    <div className="relative w-full sm:w-56">
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-tertiary" aria-hidden />
       <input
         type="search"
@@ -53,8 +55,9 @@ function SearchInputBox({ value, onChange, placeholder }: { value: string; onCha
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         aria-label={placeholder}
-        className={`${inputClass} h-9 pl-9 text-[14px]`}
+        className={`${inputClass} h-9 pl-9 text-[14px] ${voiceSupported ? "pr-9" : "pr-3"}`}
       />
+      <VoiceMicButton onTranscript={onChange} className="absolute right-2 top-1/2 -translate-y-1/2" iconSize={14} />
     </div>
   );
 }

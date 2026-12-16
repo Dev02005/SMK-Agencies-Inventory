@@ -1,8 +1,9 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { VoiceMicButton, useVoiceSupported } from "@/components/ui/voice-search";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { home, visibleSections } from "@/lib/sections";
@@ -12,6 +13,7 @@ export function SearchBox({ role, accessPaths, className }: { role: Role; access
   const router = useRouter();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const voiceSupported = useVoiceSupported();
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -86,9 +88,38 @@ export function SearchBox({ role, accessPaths, className }: { role: Role; access
         }}
         placeholder="Search screens"
         aria-label="Search screens"
-        className="h-9 w-full rounded-full bg-black/[0.06] pl-10 pr-16 text-[16px] text-ink placeholder:text-ink-tertiary focus:bg-card focus:outline-none focus:ring-2 focus:ring-accent/40"
+        className={cn(
+          "h-9 w-full rounded-full bg-black/[0.06] pl-10 text-[16px] text-ink placeholder:text-ink-tertiary focus:bg-card focus:outline-none focus:ring-2 focus:ring-accent/40 [&::-webkit-search-cancel-button]:hidden",
+          voiceSupported ? (query ? "pr-20 sm:pr-28" : "pr-10 sm:pr-22") : query ? "pr-10 sm:pr-22" : "pr-4 sm:pr-16",
+        )}
       />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 rounded-md border border-divider px-1.5 text-[11px] text-ink-secondary">
+      {query && (
+        <button
+          type="button"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            setQuery("");
+            inputRef.current?.focus();
+          }}
+          aria-label="Clear search"
+          className={cn(
+            "absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-hairline text-ink-secondary",
+            voiceSupported ? "right-10 sm:right-21" : "right-2.5 sm:right-14",
+          )}
+        >
+          <X size={13} strokeWidth={2.25} aria-hidden />
+        </button>
+      )}
+      <VoiceMicButton
+        onTranscript={(text) => {
+          setQuery(text);
+          setActive(0);
+          setOpen(true);
+          inputRef.current?.focus();
+        }}
+        className="absolute right-2.5 top-1/2 -translate-y-1/2 sm:right-14"
+      />
+      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-divider px-1.5 text-[11px] text-ink-secondary sm:inline-block">
         Ctrl K
       </kbd>
       {showList && (

@@ -1,29 +1,8 @@
 "use client";
 
-import { Mic, Search, X } from "lucide-react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { Search, X } from "lucide-react";
+import { VoiceMicButton, useVoiceSupported } from "@/components/ui/voice-search";
 import { cn } from "@/lib/cn";
-
-interface SpeechRecognitionLike extends EventTarget {
-  lang: string;
-  interimResults: boolean;
-  maxAlternatives: number;
-  start(): void;
-  stop(): void;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: (() => void) | null;
-}
-type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
-
-/** The microphone button needs a secure context (https, or localhost) and a browser that speaks the Web Speech API. */
-function speechRecognitionCtor(): SpeechRecognitionCtor | undefined {
-  if (typeof window === "undefined") return undefined;
-  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
-}
-// Support doesn't change after the page loads: no subscription needed, just the server/client snapshots.
-const neverChanges = () => () => {};
 
 export function SearchInput({
   value,
@@ -36,32 +15,7 @@ export function SearchInput({
   placeholder: string;
   className?: string;
 }) {
-  const supported = useSyncExternalStore(neverChanges, () => Boolean(speechRecognitionCtor()), () => false);
-  const [listening, setListening] = useState(false);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-
-  function toggleListening() {
-    if (listening) {
-      recognitionRef.current?.stop();
-      setListening(false);
-      return;
-    }
-    const Ctor = speechRecognitionCtor();
-    if (!Ctor) return;
-    const recognition = new Ctor();
-    recognition.lang = "en-IN";
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onresult = (event) => {
-      const transcript = event.results[0]?.[0]?.transcript;
-      if (transcript) onChange(transcript);
-    };
-    recognition.onend = () => setListening(false);
-    recognition.onerror = () => setListening(false);
-    recognitionRef.current = recognition;
-    recognition.start();
-    setListening(true);
-  }
+  const supported = useVoiceSupported();
 
   return (
     <div className={cn("relative", className)}>
@@ -95,20 +49,7 @@ export function SearchInput({
           <X size={13} strokeWidth={2.25} aria-hidden />
         </button>
       )}
-      {supported && (
-        <button
-          type="button"
-          onClick={toggleListening}
-          aria-label={listening ? "Stop voice search" : "Search by voice"}
-          aria-pressed={listening}
-          className={cn(
-            "absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full transition-colors",
-            listening ? "animate-pulse bg-danger text-white" : "text-ink-tertiary hover:text-ink",
-          )}
-        >
-          <Mic size={15} strokeWidth={1.9} aria-hidden />
-        </button>
-      )}
+      <VoiceMicButton onTranscript={onChange} className="absolute right-2.5 top-1/2 -translate-y-1/2" />
     </div>
   );
 }

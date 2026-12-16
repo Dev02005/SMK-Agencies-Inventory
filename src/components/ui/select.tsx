@@ -3,6 +3,7 @@
 import { Check, ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { fieldButtonClass, fieldSizes, PopoverPanel, usePopover } from "@/components/ui/popover";
+import { VoiceMicButton } from "@/components/ui/voice-search";
 import { cn } from "@/lib/cn";
 import { markEdited } from "@/lib/unsaved";
 
@@ -192,7 +193,15 @@ export function Select({
           setActive(0);
         }}
         onKeyDown={onListKey}
-        className="h-11 w-full rounded-xl border border-hairline bg-card-subtle pl-10 pr-3 text-[16px] text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+        className="h-11 w-full rounded-xl border border-hairline bg-card-subtle pl-10 pr-10 text-[16px] text-ink placeholder:text-ink-tertiary focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25"
+      />
+      <VoiceMicButton
+        onTranscript={(text) => {
+          setQuery(text);
+          setActive(0);
+          searchRef.current?.focus();
+        }}
+        className="absolute right-4 top-1/2 mt-1 -translate-y-1/2"
       />
     </div>
   );

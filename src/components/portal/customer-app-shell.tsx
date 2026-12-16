@@ -33,6 +33,7 @@ import { BannerPanel } from "@/app/portal/banner-panel";
 import { Catalogue, type CatalogueGroup } from "@/app/portal/catalogue";
 import { CartCheckoutModal, type CartItem } from "@/app/portal/place-order";
 import { StatementView } from "@/app/portal/statement-view";
+import { VoiceMicButton, useVoiceSupported } from "@/components/ui/voice-search";
 import { AccountPanel, type AccountProfileProps } from "./account-panel";
 import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
@@ -113,6 +114,7 @@ export function CustomerAppShell({
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [cartMap, setCartMap] = useState<Record<string, number>>({});
   const [cartOpen, setCartOpen] = useState(false);
+  const voiceSupported = useVoiceSupported();
 
   const isPreview = mode === "preview";
   const orderable = catalogue.flatMap((c) => c.products).filter((p) => p.inStock);
@@ -273,18 +275,23 @@ export function CustomerAppShell({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search cement, steel or brands..."
                 aria-label="Search products"
-                className="h-11 w-full rounded-2xl border border-[#e5e7eb] bg-white pl-10 pr-10 text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-[#f97316]/15"
+                className={`h-11 w-full rounded-2xl border border-[#e5e7eb] bg-white pl-10 text-[14px] text-[#0f172a] placeholder:text-[#94a3b8] focus:border-[#f97316] focus:outline-none focus:ring-2 focus:ring-[#f97316]/15 [&::-webkit-search-cancel-button]:hidden ${
+                  voiceSupported ? "pr-18" : "pr-10"
+                }`}
               />
               {search && (
                 <button
                   type="button"
                   onClick={() => setSearch("")}
                   aria-label="Clear search"
-                  className="absolute right-2.5 top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-[#64748b] hover:bg-[#f1f5f9]"
+                  className={`absolute top-1/2 grid size-7 -translate-y-1/2 place-items-center rounded-full text-[#64748b] hover:bg-[#f1f5f9] ${
+                    voiceSupported ? "right-10" : "right-2.5"
+                  }`}
                 >
                   <X size={15} aria-hidden />
                 </button>
               )}
+              <VoiceMicButton onTranscript={setSearch} className="absolute right-2.5 top-1/2 size-7 -translate-y-1/2" />
             </div>
 
             {/* Special Offers Carousel */}

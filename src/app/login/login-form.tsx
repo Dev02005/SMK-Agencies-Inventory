@@ -3,6 +3,7 @@
 import { AlertCircle, ArrowRight, Check, ChevronDown, Eye, EyeOff, LoaderCircle, Search, ShieldCheck, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useId, useRef, useState, useTransition } from "react";
+import { VoiceMicButton } from "@/components/ui/voice-search";
 import { typedMobile } from "@/lib/mobile";
 import { CODE_LENGTH } from "@/lib/password-rules";
 import { rememberSignedIn } from "@/lib/roles";
@@ -294,9 +295,10 @@ export function LoginForm({ people, allowDirectory = true }: { people: SignInPer
                           onChange={(e) => setSearchQuery(e.target.value)}
                           placeholder="Search"
                           aria-label="Search names"
-                          className="h-9 w-full rounded-xl border border-transparent bg-[#f8fafc] pr-3 pl-9 text-[14px] focus:border-[#0068d1]/30 focus:outline-none"
+                          className="h-9 w-full rounded-xl border border-transparent bg-[#f8fafc] pr-9 pl-9 text-[14px] focus:border-[#0068d1]/30 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
                           autoFocus
                         />
+                        <VoiceMicButton onTranscript={setSearchQuery} className="absolute right-2 top-1/2 -translate-y-1/2" iconSize={14} />
                       </div>
                     </div>
                   )}
