@@ -237,7 +237,7 @@ function EditBankPanel({ account, firms, onClose }: { account: BankAccount; firm
       return;
     }
     toast("Bank account removed");
-    router.push("/money?view=bank");
+    router.push("/money/banks");
     router.refresh();
   }
 

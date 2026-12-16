@@ -28,6 +28,7 @@ export function QuotationForm({
   today,
   quoteNo,
   terms: defaultTerms,
+  firms = [],
   initial,
 }: {
   clients: Client[];
@@ -35,11 +36,14 @@ export function QuotationForm({
   today: string;
   quoteNo: string;
   terms: string[];
+  /** The owner's firms: the quotation is from one of them (its letterhead and bank details). */
+  firms?: { id: string; name: string; primary: boolean }[];
   /** Editing: the saved quotation, filled in. */
   initial?: Quotation;
 }) {
   const id = useId();
   const toast = useToast();
+  const [firmId, setFirmId] = useState(initial?.firmId ?? firms.find((f) => f.primary)?.id ?? firms[0]?.id ?? "");
   const [clientId, setClientId] = useState(initial?.partyId && clients.some((c) => c.id === initial.partyId) ? initial.partyId : "");
   const [clientName, setClientName] = useState(initial?.clientName ?? "");
   const [gstin, setGstin] = useState(initial?.clientGstin ?? "");
@@ -102,6 +106,7 @@ export function QuotationForm({
       });
 
     const input = {
+      firmId: firmId || undefined,
       quoteNo,
       date,
       clientName: clientName.trim(),
@@ -143,6 +148,11 @@ export function QuotationForm({
             <DatePicker id={`${id}-date`} label="Date" value={date} onChange={setDate} />
           </Field>
         </div>
+        {firms.length > 1 && (
+          <Field label="Firm" htmlFor={`${id}-firm`} hint="Its name, GSTIN and bank go on the quotation">
+            <Select id={`${id}-firm`} label="Firm" value={firmId} onChange={setFirmId} options={firms.map((f) => ({ value: f.id, label: f.name, hint: f.primary ? "Primary firm" : undefined }))} />
+          </Field>
+        )}
         <Field label="Existing party" htmlFor={`${id}-client`} hint="Or leave this and type a new client below">
           <Select
             id={`${id}-client`}

@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/lib/data";
 import { FIRMS_TAG, readFirmsFile, writeFirmsFile } from "@/lib/data/firms";
 import { saving } from "@/lib/data/store";
 
-export type FirmInput = { id?: string; name: string; gstin: string; phone: string; address: string; primary: boolean };
+export type FirmInput = { id?: string; name: string; gstin: string; phone: string; address: string; primary: boolean; quoteBankId?: string };
 export type SaveFirmResult = { ok: true } | { ok: false; problem: string };
 
 // State code, PAN (5 letters, 4 digits, a letter), entity number, Z, check character: 37ABCDE1234F1Z5.
@@ -40,7 +40,9 @@ export async function saveFirm(input: FirmInput): Promise<SaveFirmResult> {
     let id = existing?.id ?? `firm-${slug}`;
     for (let n = 2; !existing && firms.some((f) => f.id === id); n++) id = `firm-${slug}-${n}`;
 
-    const firm = { id, name, gstin, phone, address, primary: Boolean(input.primary) || Boolean(existing?.primary) };
+    // The bank printed on this firm's quotations: one of the business accounts, or none.
+    const quoteBankId = typeof input?.quoteBankId === "string" && input.quoteBankId.trim() ? input.quoteBankId.trim() : undefined;
+    const firm = { id, name, gstin, phone, address, primary: Boolean(input.primary) || Boolean(existing?.primary), ...(quoteBankId ? { quoteBankId } : {}) };
     let next = existing ? firms.map((f) => (f.id === id ? firm : f)) : [...firms, firm];
     if (firm.primary) next = next.map((f) => ({ ...f, primary: f.id === id }));
 

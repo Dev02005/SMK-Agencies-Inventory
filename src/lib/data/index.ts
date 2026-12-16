@@ -28,7 +28,7 @@ import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile }
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
 import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } from "./local-data";
-import type { ProductStock } from "./types";
+import type { Firm, ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
@@ -1596,6 +1596,17 @@ export async function deleteQuotation(id: string): Promise<string | null> {
 /** What the form sends: everything but the id and the sending history. */
 export type QuotationInput = Omit<Quotation, "id" | "whatsappSentAt" | "portalSharedAt">;
 
+/**
+ * A quotation's firm (its own, else the primary firm) with the bank tied to that firm for quotations, for the
+ * letterhead and the bank details at the foot.
+ */
+export async function getQuotationFirm(firmId?: string): Promise<Firm & { bank?: { bank: string; name?: string; accountNo: string; ifsc?: string; branch?: string } }> {
+  const [firms] = await Promise.all([loadFirms(), live()]);
+  const firm = firms.find((f) => f.id === firmId) ?? firms.find((f) => f.primary) ?? firms[0];
+  const account = firm.quoteBankId ? base.bankAccounts.find((a) => a.id === firm.quoteBankId) : undefined;
+  return account ? { ...firm, bank: { bank: account.bank, name: account.name, accountNo: account.accountNo, ifsc: account.ifsc, branch: account.branch } } : firm;
+}
+
 export async function updateQuotation(id: string, input: QuotationInput): Promise<Quotation> {
   return saving(() => {
     const old = localQuotations().find((q) => q.id === id);
@@ -3042,6 +3053,17 @@ export async function markMyAttendance(): Promise<{ ok: true } | { ok: false; pr
 }
 
 /**
+ * Staff (everyone but the owner role) may not date a new order, sale or purchase before today: a reason to refuse,
+ * or null. The owner and the other admins can still enter a past day.
+ */
+export async function backdatedProblem(date: string | undefined, what: string): Promise<string | null> {
+  const me = await getCurrentUser();
+  if (me.role === "owner") return null;
+  await live();
+  return typeof date === "string" && date < today ? `Only an admin can enter a ${what} on a past date. Use today's date.` : null;
+}
+
+/**
  * Signing in marks the day: the first sign-in of the day records the person present at that time, waiting for an admin
  * to authorise it on the Attendance calendar. Never throws, so it can never stop a sign-in.
  */
@@ -3057,10 +3079,15 @@ export async function markAttendanceOnSignIn(profileId: string): Promise<void> {
   }
 }
 
-/** The people whose attendance is kept: everyone who signs in except the owner (drivers don't sign in). */
-export async function getAttendanceStaff(): Promise<{ id: string; name: string; role: Role }[]> {
+/**
+ * The people whose attendance is kept: every staff member but the owner, our own drivers among them (they drive the
+ * commercial FOR vehicles). Rented vehicles' drivers are a separate list, not staff, so they are never here. A driver
+ * comes with their fixed vehicle when one is set.
+ */
+export async function getAttendanceStaff(): Promise<{ id: string; name: string; role: Role; vehicleNo?: string }[]> {
   await live();
-  return base.profiles.filter((p) => p.active && p.role !== "owner" && p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName, role: p.role }));
+  const vehicleOf = (id: string) => base.vehicles.find((v) => v.category !== "rented" && v.driverId === id);
+  return base.profiles.filter((p) => p.active && p.role !== "owner").map((p) => ({ id: p.id, name: p.fullName, role: p.role, vehicleNo: vehicleOf(p.id)?.number }));
 }
 
 /**
@@ -3379,7 +3406,7 @@ export async function getLead(id: string) {
   return (await getLeads()).find((l) => l.id === id);
 }
 
-export type AddLeadInput = { name: string; place?: string; mobile?: string; kind?: string; notes?: string; photo?: string; lat: number; lng: number; interests?: string[] };
+export type AddLeadInput = { name: string; place?: string; mobile?: string; kind?: string; notes?: string; photo?: string; lat: number; lng: number; interests?: string[]; items?: { productId: string; qty: number }[] };
 
 /** Leads › New lead: a staff member's find from the field, saved straight away for the owner to review. */
 export async function addLead(input: AddLeadInput): Promise<Lead> {

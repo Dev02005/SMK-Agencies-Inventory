@@ -3,6 +3,8 @@
 import { Camera, CircleCheck, LoaderCircle, MapPin, TriangleAlert, X } from "lucide-react";
 import { useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { filledLines, ItemLines, newLine, toNumber, type ItemLine } from "@/components/forms/item-lines";
+import type { Product } from "@/lib/data/types";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
@@ -33,7 +35,7 @@ async function shrinkPhoto(file: File): Promise<string> {
 
 type Fix = { lat: number; lng: number } | null;
 
-export function LeadForm({ kinds, categories = [] }: { kinds: PartyType[]; categories?: { value: string; label: string }[] }) {
+export function LeadForm({ kinds, categories = [], products = [] }: { kinds: PartyType[]; categories?: { value: string; label: string }[]; products?: Product[] }) {
   const id = useId();
   const toast = useToast();
   const router = useRouter();
@@ -45,6 +47,8 @@ export function LeadForm({ kinds, categories = [] }: { kinds: PartyType[]; categ
   const [notes, setNotes] = useState("");
   const [interests, setInterests] = useState<string[]>([]);
   const toggleInterest = (v: string) => setInterests((all) => (all.includes(v) ? all.filter((x) => x !== v) : [...all, v]));
+  // The items they want, like a sale's lines (no rate): optional, only lines with a quantity are kept.
+  const [lines, setLines] = useState<ItemLine[]>(() => (products[0] ? [newLine(1, products[0])] : []));
   const [photo, setPhoto] = useState<string | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [fix, setFix] = useState<Fix>(null);
@@ -91,7 +95,8 @@ export function LeadForm({ kinds, categories = [] }: { kinds: PartyType[]; categ
   async function save() {
     if (missing || saving || !fix) return;
     setSaving(true);
-    const result = await createLeadAction({ name, place, mobile, kind, notes, interests, photo: photo ?? undefined, lat: fix.lat, lng: fix.lng });
+    const items = filledLines(lines).map((l) => ({ productId: l.productId, qty: toNumber(l.qty) }));
+    const result = await createLeadAction({ name, place, mobile, kind, notes, interests, items, photo: photo ?? undefined, lat: fix.lat, lng: fix.lng });
     setSaving(false);
     if (!result.ok) {
       toast(result.problem, "error");
@@ -158,6 +163,13 @@ export function LeadForm({ kinds, categories = [] }: { kinds: PartyType[]; categ
                 );
               })}
             </div>
+          </div>
+        )}
+        {products.length > 0 && (
+          <div>
+            <p className="text-[14px] font-medium text-ink">Items they want</p>
+            <p className="mb-2 text-[13px] text-ink-secondary">Optional: the brand, type and how much, like on a sale.</p>
+            <ItemLines lines={lines} onChange={setLines} products={products} withRate={false} />
           </div>
         )}
         <Field label="Notes" htmlFor={`${id}-notes`}>

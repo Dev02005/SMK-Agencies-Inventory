@@ -10,9 +10,10 @@ export function CustomerAppHeader({ actions }: { actions?: ReactNode }) {
       <SubNav
         label="Customer app"
         items={[
-          { href: "/customer-app", label: "Products & prices" },
-          { href: "/customer-app/categories", label: "Categories" },
+          // The owner's order: what customers see first (banners), then how products are grouped, then the products.
           { href: "/customer-app/banners", label: "Banners", roles: ["owner"] },
+          { href: "/customer-app/categories", label: "Categories" },
+          { href: "/customer-app", label: "Products & prices" },
           { href: "/customer-app/preview", label: "Preview" },
         ]}
       />

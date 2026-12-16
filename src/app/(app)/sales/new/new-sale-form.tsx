@@ -11,7 +11,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { cn } from "@/lib/cn";
-import { formatINR, formatNumber } from "@/lib/format";
+import { formatINR, formatNumber, todayISO } from "@/lib/format";
 import { typedMobile } from "@/lib/mobile";
 import {
   checkCredit,
@@ -573,7 +573,7 @@ export function NewSaleForm({
               </Field>
             )}
             <Field label="Bill date" htmlFor={`${id}-date`}>
-              <DatePicker id={`${id}-date`} label="Bill date" value={invoiceDate} onChange={setInvoiceDate} />
+              <DatePicker id={`${id}-date`} label="Bill date" value={invoiceDate} onChange={setInvoiceDate} min={isOwner ? undefined : todayISO()} />
             </Field>
           </div>
         </section>

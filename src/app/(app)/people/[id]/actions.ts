@@ -54,7 +54,7 @@ export async function updateStaff(
   if (res.ok) {
     revalidatePath("/people");
     revalidatePath(`/people/${id}`);
-    revalidatePath("/people/mapping");
+    revalidatePath("/people", "layout");
     revalidatePath("/settings/users");
     revalidatePath("/settings/godowns");
     revalidatePath("/fleet", "layout");

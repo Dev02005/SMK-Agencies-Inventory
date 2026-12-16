@@ -6,7 +6,8 @@ import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { DeleteLeadButton } from "./lead-buttons";
 import { ConvertLeadForm } from "./convert-form";
-import { getCurrentUser, getLead, getPartyTypes, getProfiles } from "@/lib/data";
+import { getCurrentUser, getLead, getPartyTypes, getProducts, getProfiles } from "@/lib/data";
+import { lineQty } from "@/lib/quantities";
 import { formatDate } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { categoryLabel } from "@/lib/product-options";
@@ -26,7 +27,7 @@ export default function LeadPage({ params }: PageProps<"/leads/[id]">) {
 
 async function LeadDetail({ params }: { params: PageProps<"/leads/[id]">["params"] }) {
   const { id } = await params;
-  const [lead, user] = await Promise.all([getLead(id), getCurrentUser()]);
+  const [lead, user, products] = await Promise.all([getLead(id), getCurrentUser(), getProducts()]);
   if (!lead) notFound();
   const canManage = user.role === "owner" || user.role === "office";
   const mapHref = lead.lat != null && lead.lng != null ? `https://www.google.com/maps?q=${lead.lat},${lead.lng}` : undefined;
@@ -54,6 +55,17 @@ async function LeadDetail({ params }: { params: PageProps<"/leads/[id]">["params
               { label: "Mobile", value: lead.mobile },
               { label: "Looks like", value: lead.kind ? partyKindLabel(lead.kind) : undefined },
               { label: "Interested in", value: lead.interests?.length ? lead.interests.map(categoryLabel).join(", ") : undefined },
+              {
+                label: "Items they want",
+                value: lead.items?.length
+                  ? lead.items
+                      .map((i) => {
+                        const p = products.find((x) => x.id === i.productId);
+                        return `${p?.name ?? "Item"} ${lineQty(i.qty, p)}`;
+                      })
+                      .join(", ")
+                  : undefined,
+              },
               { label: "Notes", value: lead.notes },
               {
                 label: "Location",

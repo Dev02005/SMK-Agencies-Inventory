@@ -62,7 +62,7 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
   revalidatePath("/settings/users");
   revalidatePath("/people");
   revalidatePath(`/people/${res.user.id}`);
-  revalidatePath("/people/mapping");
+  revalidatePath("/people", "layout");
   revalidatePath("/settings/godowns");
   revalidatePath("/sysadmin");
   revalidatePath("/login");

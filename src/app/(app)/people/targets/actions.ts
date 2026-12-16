@@ -15,6 +15,6 @@ export async function setTargetAction(profileId: string, sales: number, collecti
   } catch (err) {
     return { ok: false, problem: err instanceof Error ? err.message : "Couldn't save the target." };
   }
-  revalidatePath("/people/targets");
+  revalidatePath("/people", "layout");
   return { ok: true };
 }

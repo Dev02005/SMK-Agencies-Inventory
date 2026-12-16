@@ -26,5 +26,5 @@ async function NewLeadForm() {
   const categories = [...new Set(products.filter((p) => p.active).map((p) => p.category).filter(Boolean))]
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
     .map((value) => ({ value, label: categoryLabel(value) }));
-  return <LeadForm kinds={kinds} categories={categories} />;
+  return <LeadForm kinds={kinds} categories={categories} products={products.filter((p) => p.active)} />;
 }

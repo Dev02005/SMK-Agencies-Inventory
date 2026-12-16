@@ -6,6 +6,9 @@ import { useState, useTransition } from "react";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { DataTools } from "@/components/ui/data-tools";
+import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
+import { SearchInput } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -15,9 +18,9 @@ import { roleLabels } from "@/lib/labels";
 import type { Role } from "@/lib/data/types";
 import { clearAttendanceAction, markAttendanceAction, setAttendanceAction, verifyAttendanceAction, verifyAttendanceDayAction } from "./actions";
 
-type Staff = { id: string; name: string; role: Role };
+type Staff = { id: string; name: string; role: Role; vehicleNo?: string };
 
-const statusLabel: Record<AttendanceStatus, string> = { present: "Present", half: "Half day", leave: "Leave", absent: "Absent" };
+const statusLabel: Record<AttendanceStatus, string> = { present: "Full day", half: "Half day", leave: "Leave", absent: "Absent" };
 const statusTone: Record<AttendanceStatus, "good" | "accent" | "neutral" | "danger"> = { present: "good", half: "accent", leave: "neutral", absent: "danger" };
 const viaLabel = { "sign-in": "signed in", self: "marked", admin: "set by admin" } as const;
 const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
@@ -43,7 +46,7 @@ const shiftMonth = (month: string, by: number) => {
  * Attendance with a month calendar. Staff are marked present when they sign in (or tap Mark attendance); the admin
  * picks a day to authorise each person, or sets present, half day, leave or absent. Everyone else sees their own month.
  */
-export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today }: { myToday: AttendanceRecord | null; mine: AttendanceRecord[]; isOwner: boolean; all: AttendanceRecord[]; staff: Staff[]; today: string }) {
+export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today, hideToday = false }: { myToday: AttendanceRecord | null; mine: AttendanceRecord[]; isOwner: boolean; all: AttendanceRecord[]; staff: Staff[]; today: string; hideToday?: boolean }) {
   const router = useRouter();
   const toast = useToast();
   const [marking, startMark] = useTransition();
@@ -64,7 +67,7 @@ export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today }: {
 
   return (
     <div className="space-y-4">
-      {!isOwner && (
+      {!isOwner && !hideToday && (
         <SectionCard title="Today" icon={CalendarCheck}>
           {!myToday ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -168,14 +171,41 @@ export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today }: {
 }
 
 /** The admin's view of one day: every staff member, what they marked, and Authorise or a change. */
+type Show = "all" | AttendanceStatus | "waiting" | "unmarked";
+type Order = "name" | "time" | "role";
+const showLabels: Record<Show, string> = { all: "Everyone", present: "Full day", half: "Half day", leave: "Leave", absent: "Absent", waiting: "Waiting", unmarked: "Not marked" };
+const orderLabels: Record<Order, string> = { name: "Name A to Z", time: "Marked first", role: "By role" };
+
 function DayPanel({ day, entries, staff }: { day: string; entries: AttendanceRecord[]; staff: Staff[] }) {
   const router = useRouter();
   const toast = useToast();
   const [pending, start] = useTransition();
+  const [role, setRole] = useState<Role | "all">("all");
+  const [show, setShow] = useState<Show>("all");
+  const [order, setOrder] = useState<Order>("name");
+  const [query, setQuery] = useState("");
   const waiting = entries.filter((e) => !e.verified).length;
-  // Everyone on the staff list, and anyone with an entry who has since left it.
-  const people = [...staff, ...entries.filter((e) => !staff.some((s) => s.id === e.profileId)).map((e) => ({ id: e.profileId, name: e.name, role: "office" as Role }))];
-  const marked = people.filter((p) => entries.some((e) => e.profileId === p.id)).length;
+  // Everyone on the staff list (with the drivers of our FOR vehicles), and anyone with an entry who has since left it.
+  const everyone: Staff[] = [...staff, ...entries.filter((e) => !staff.some((s) => s.id === e.profileId)).map((e) => ({ id: e.profileId, name: e.name, role: "office" as Role }))];
+  const marked = everyone.filter((p) => entries.some((e) => e.profileId === p.id)).length;
+  const entryOf = (id: string) => entries.find((x) => x.profileId === id);
+  const roles = [...new Set(everyone.map((p) => p.role))];
+  const people = everyone
+    .filter((p) => role === "all" || p.role === role)
+    .filter((p) => !query.trim() || `${p.name} ${p.vehicleNo ?? ""} ${roleLabels[p.role] ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((p) => {
+      const e = entryOf(p.id);
+      if (show === "all") return true;
+      if (show === "unmarked") return !e;
+      if (show === "waiting") return Boolean(e && !e.verified);
+      return Boolean(e && e.verified && e.status === show);
+    })
+    .sort((a, b) => {
+      if (order === "time") return (entryOf(a.id)?.markedAt ?? "~").localeCompare(entryOf(b.id)?.markedAt ?? "~") || a.name.localeCompare(b.name);
+      if (order === "role") return (roleLabels[a.role] ?? a.role).localeCompare(roleLabels[b.role] ?? b.role) || a.name.localeCompare(b.name);
+      return a.name.localeCompare(b.name);
+    });
+  const filters = (role !== "all" ? 1 : 0) + (show !== "all" ? 1 : 0) + (order !== "name" ? 1 : 0);
 
   const run = (work: () => Promise<{ ok: boolean; problem?: string }>, message: string) =>
     start(async () => {
@@ -185,9 +215,49 @@ function DayPanel({ day, entries, staff }: { day: string; entries: AttendanceRec
       router.refresh();
     });
 
+  const dayTitle = dayName.format(new Date(`${day}T00:00:00Z`));
   return (
+    <>
+    {/* The same row as every list, under the calendar: Filter & sort, search, then Download and Share of this day. */}
+    <DataTools
+      title={`Attendance ${dayTitle}`}
+      dated={false}
+      exportTables={[
+        {
+          title: `Attendance · ${dayTitle}`,
+          columns: [{ label: "Name" }, { label: "Role" }, { label: "Day" }, { label: "Marked" }, { label: "Authorised" }],
+          rows: people.map((p) => {
+            const e = entryOf(p.id);
+            return [p.name, roleLabels[p.role] ?? p.role, e ? statusLabel[e.status] : "Not marked", e ? formatTime(e.markedAt) : "", e ? (e.verified ? "Yes" : "Waiting") : ""];
+          }),
+        },
+      ]}
+      filters={
+            <ListFilterSort
+              active={filters}
+              result={`Show ${people.length} ${people.length === 1 ? "person" : "people"}`}
+              onClear={() => {
+                setRole("all");
+                setShow("all");
+                setOrder("name");
+              }}
+            >
+              <FilterSection title="Day" summary={showLabels[show]} changed={show !== "all"}>
+                <Choices<Show> label="Day" value={show} onChange={setShow} options={(Object.keys(showLabels) as Show[]).map((v) => ({ value: v, label: showLabels[v] }))} />
+              </FilterSection>
+              <FilterSection title="Role" summary={role === "all" ? "Every role" : (roleLabels[role] ?? role)} changed={role !== "all"}>
+                <Choices<Role | "all"> label="Role" value={role} onChange={setRole} options={[{ value: "all", label: "Every role" }, ...roles.map((r) => ({ value: r, label: roleLabels[r] ?? r }))]} />
+              </FilterSection>
+              <FilterSection title="Sort by" summary={orderLabels[order]} changed={order !== "name"}>
+                <Choices<Order> label="Sort by" value={order} onChange={setOrder} options={(Object.keys(orderLabels) as Order[]).map((v) => ({ value: v, label: orderLabels[v] }))} />
+              </FilterSection>
+            </ListFilterSort>
+      }
+    >
+      <SearchInput value={query} onChange={setQuery} placeholder="Search name or vehicle" className="min-w-0 flex-1 md:w-72 md:flex-none" />
+    </DataTools>
     <SectionCard
-      title={dayName.format(new Date(`${day}T00:00:00Z`))}
+      title={dayTitle}
       action={
         waiting > 0 ? (
           <Button size="sm" disabled={pending} onClick={() => run(() => verifyAttendanceDayAction(day), `${waiting} authorised`)}>
@@ -197,7 +267,8 @@ function DayPanel({ day, entries, staff }: { day: string; entries: AttendanceRec
       }
     >
       <p className="-mt-1 mb-2 text-[13px] text-ink-secondary">
-        {marked} of {people.length} marked{waiting > 0 ? ` · ${waiting} waiting for you` : ""}
+        {marked} of {everyone.length} marked{waiting > 0 ? ` · ${waiting} waiting for you` : ""}
+        {filters > 0 || query.trim() ? ` · showing ${people.length}` : ""}
       </p>
       <ul className="divide-y divide-hairline">
         {people.map((p) => {
@@ -208,6 +279,7 @@ function DayPanel({ day, entries, staff }: { day: string; entries: AttendanceRec
                 <span className="block font-medium text-ink">{p.name}</span>
                 <span className="block text-[12.5px] text-ink-secondary">
                   {roleLabels[p.role] ?? p.role}
+                  {p.vehicleNo ? ` · ${p.vehicleNo}` : ""}
                   {e ? ` · ${e.via ? viaLabel[e.via] : "marked"} at ${formatTime(e.markedAt)}` : " · not marked"}
                   {e?.note ? ` · ${e.note}` : ""}
                 </span>
@@ -248,8 +320,9 @@ function DayPanel({ day, entries, staff }: { day: string; entries: AttendanceRec
             </li>
           );
         })}
-        {people.length === 0 && <li className="py-3 text-[14px] text-ink-secondary">No staff on the list yet.</li>}
+        {people.length === 0 && <li className="py-3 text-[14px] text-ink-secondary">{everyone.length === 0 ? "No staff on the list yet." : "Nobody matches these filters."}</li>}
       </ul>
     </SectionCard>
+    </>
   );
 }

@@ -7,7 +7,9 @@ import { pdfFromJpegs } from "./pdf";
  * terms), so it can be shared on WhatsApp or downloaded. Long quotations run onto more pages, with the item headings
  * repeated.
  */
-export type QuotationFirm = { name: string; address: string; gstin: string; phone: string };
+/** The bank printed on a quotation: the one tied to its firm in Settings › Firm details. */
+export type QuotationBank = { bank: string; name?: string; accountNo: string; ifsc?: string; branch?: string };
+export type QuotationFirm = { name: string; address: string; gstin: string; phone: string; bank?: QuotationBank };
 
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
 const INK = "#1d1d1f";
@@ -272,6 +274,28 @@ export async function quotationPdf(q: Quotation, firm: QuotationFirm, owner: str
         y += 19;
       });
     });
+    y += 16;
+  }
+
+  // Bank details: the bank tied to this firm in Settings › Firm details.
+  if (firm.bank) {
+    const b = firm.bank;
+    const rows: [string, string][] = [
+      ["Account name", firm.name],
+      ["Bank", [b.bank, b.branch].filter(Boolean).join(", ")],
+      ["Account no.", b.accountNo],
+      ...(b.ifsc ? [["IFSC", b.ifsc] as [string, string]] : []),
+    ];
+    room(40 + rows.length * 19);
+    text("BANK DETAILS:", X, y, { size: 13, weight: 700 });
+    ctx.font = font(13, 700);
+    rule(X, y + 4, X + ctx.measureText("BANK DETAILS:").width, y + 4, INK);
+    y += 24;
+    for (const [label, value] of rows) {
+      text(label, X, y, { size: 13, color: GREY });
+      text(value, X + 130, y, { size: 13, weight: 600 });
+      y += 19;
+    }
     y += 16;
   }
 

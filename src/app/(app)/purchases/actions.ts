@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addPurchase, approvePurchase, deletePurchase, getCurrentUser, getProducts, getPurchase, updatePurchase, type AddPurchaseInput } from "@/lib/data";
+import { addPurchase, approvePurchase, backdatedProblem, deletePurchase, getCurrentUser, getProducts, getPurchase, updatePurchase, type AddPurchaseInput } from "@/lib/data";
 import { checkDamaged } from "@/lib/damaged-bags";
 
 async function checkedDamaged(input: AddPurchaseInput) {
@@ -22,6 +22,8 @@ export async function createPurchaseAction(input: AddPurchaseInput) {
   try {
     const user = await getCurrentUser();
     if (user.role !== "owner" && user.role !== "office" && user.role !== "godown") return { ok: false as const, error: "You can't record purchases." };
+    const backdated = await backdatedProblem(input?.invoiceDate, "purchase");
+    if (backdated) return { ok: false as const, error: backdated };
     const damaged = await checkedDamaged(input);
     if (typeof damaged === "string") return { ok: false as const, error: damaged };
     const purchase = await addPurchase({ ...input, damaged }, { pending: user.role !== "owner", createdBy: user.id });

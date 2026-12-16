@@ -1,9 +1,10 @@
 import { Letterhead, PrintFooter, PrintSheet } from "@/components/print/print-sheet";
 import type { Firm, Quotation } from "@/lib/data/types";
 import { formatDate, formatINR, rupeesInWords } from "@/lib/format";
+import type { QuotationBank } from "@/lib/export/quotation-pdf";
 
 /** The quotation on the firm's letterhead, the same layout as its paper quotations (numbered like 12/2023-2024). */
-export function QuotationSheet({ quotation, firm, owner }: { quotation: Quotation; firm: Firm; owner: string }) {
+export function QuotationSheet({ quotation, firm, owner }: { quotation: Quotation; firm: Firm & { bank?: QuotationBank }; owner: string }) {
   const grandTotal = quotation.lines.reduce((s, l) => s + l.qty * l.rate, 0) + (quotation.charges ?? []).reduce((s, c) => s + c.amount, 0);
   const details = [
     ["Client's name", quotation.clientName, quotation.clientGstin],
@@ -88,6 +89,27 @@ export function QuotationSheet({ quotation, firm, owner }: { quotation: Quotatio
             <li key={t}>{t}</li>
           ))}
         </ol>
+
+        {/* The bank tied to this firm in Settings › Firm details, for paying against the quotation. */}
+        {firm.bank && (
+          <>
+            <p className="mt-6 font-semibold underline underline-offset-4">BANK DETAILS:</p>
+            <dl className="mt-2 grid grid-cols-[130px_1fr] gap-x-3 gap-y-0.5">
+              <dt>Account name</dt>
+              <dd className="font-medium">{firm.name}</dd>
+              <dt>Bank</dt>
+              <dd>{[firm.bank.bank, firm.bank.branch].filter(Boolean).join(", ")}</dd>
+              <dt>Account no.</dt>
+              <dd className="font-medium tabular-nums">{firm.bank.accountNo}</dd>
+              {firm.bank.ifsc && (
+                <>
+                  <dt>IFSC</dt>
+                  <dd className="font-medium">{firm.bank.ifsc}</dd>
+                </>
+              )}
+            </dl>
+          </>
+        )}
 
         <p className="mt-6">Thanking you.</p>
         <p className="mt-1">Yours truly</p>

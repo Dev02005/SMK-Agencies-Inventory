@@ -10,6 +10,7 @@ import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getCurrentUser, getEmployee, getGodowns, getToday, getVehicles } from "@/lib/data";
+import { PersonTabContent, PersonTabsNav, tabsFor, type PersonTab } from "./person-tabs";
 import { StaffEditor } from "./staff-editor";
 import { formatBalance, formatDate, formatINR, formatMonth, formatNumber, formatShortDate } from "@/lib/format";
 import { orderStatus, paymentModeLabels, roleLabels, saleStatus } from "@/lib/labels";
@@ -17,21 +18,24 @@ import { OwnerPage } from "@/components/auth/owner-only";
 
 export const metadata: Metadata = { title: "Person" };
 
-function EmployeePageContent({ params }: PageProps<"/people/[id]">) {
+function EmployeePageContent({ params, searchParams }: PageProps<"/people/[id]">) {
   return (
     <>
       <BackLink href="/people">People</BackLink>
       <Suspense fallback={<ListSkeleton rows={8} />}>
-        <Employee params={params} />
+        <Employee params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function Employee({ params }: { params: PageProps<"/people/[id]">["params"] }) {
-  const { id } = await params;
+async function Employee({ params, searchParams }: { params: PageProps<"/people/[id]">["params"]; searchParams: PageProps<"/people/[id]">["searchParams"] }) {
+  const [{ id }, sp] = await Promise.all([params, searchParams]);
   const e = await getEmployee(id);
   if (!e) notFound();
+  // Their own tabs: tours, targets and parties for sales staff; pay and attendance for everyone but the owner.
+  const tabs = tabsFor(e.role);
+  const tab: PersonTab = tabs.find((t) => t.key === sp.tab)?.key ?? "overview";
   const [today, me, vehicles, godowns] = await Promise.all([getToday(), getCurrentUser(), getVehicles(), getGodowns()]);
   // Our own lorries and vans a driver can be put on, with who drives each now.
   const ownVehicles = vehicles
@@ -64,6 +68,12 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
         }
       />
 
+      <PersonTabsNav id={e.id} tabs={tabs} current={tab} />
+
+      {tab !== "overview" ? (
+        <PersonTabContent id={e.id} name={e.fullName} tab={tab} />
+      ) : (
+      <>
       {/* Dynamic role-aware metrics bar */}
       <StatRow className="mb-4">
         {isDriver ? (
@@ -150,8 +160,8 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
                 { label: "Loan / advance balance", value: e.loanBalance ? <span className="text-warning">{formatINR(e.loanBalance)}</span> : "None" },
               ]}
             />
-            <ButtonLink href="/people/salary" variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
-              Salary sheet
+            <ButtonLink href={`/people/${e.id}?tab=salary`} variant="secondary" size="sm" trailingIcon={ChevronRight} className="mt-3">
+              Salary & loans
             </ButtonLink>
           </SectionCard>
         </RoleGuard>
@@ -382,7 +392,7 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
           title={`Parties (${e.parties.length})`}
           className="mt-4"
           action={
-            <ButtonLink href="/people/mapping" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+            <ButtonLink href={`/people/${e.id}?tab=mapping`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
               Change mapping
             </ButtonLink>
           }
@@ -409,7 +419,7 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
           title="Tour plan"
           className="mt-4"
           action={
-            <ButtonLink href="/people/tours" variant="secondary" size="sm" trailingIcon={ChevronRight}>
+            <ButtonLink href={`/people/${e.id}?tab=tours`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
               All visits
             </ButtonLink>
           }
@@ -424,6 +434,8 @@ async function Employee({ params }: { params: PageProps<"/people/[id]">["params"
             ))}
           </ul>
         </SectionCard>
+      )}
+      </>
       )}
     </>
   );

@@ -10,6 +10,7 @@ import { SubmitBar } from "@/components/ui/submit-bar";
 import { useToast } from "@/components/ui/toast";
 import { Select } from "@/components/ui/select";
 import { DatePicker } from "@/components/ui/date-picker";
+import { useUserAccess } from "@/lib/roles";
 import type { Godown, Product, Purchase } from "@/lib/data/types";
 import { cn } from "@/lib/cn";
 import { formatINR } from "@/lib/format";
@@ -50,6 +51,8 @@ export function PurchaseForm({
   // What was typed in the company search when "New supplier" was picked; null while that form is closed.
   const [newSupplier, setNewSupplier] = useState<string | null>(null);
   const [invoiceNo, setInvoiceNo] = useState(initial?.invoiceNo ?? "");
+  // Staff can't date a new purchase before today (the server checks it too); admins can.
+  const { role } = useUserAccess();
   const [invoiceDate, setInvoiceDate] = useState(initial?.invoiceDate ?? today);
   const [lorryNo, setLorryNo] = useState(initial?.lorryNo ?? "");
   const [driverMobile, setDriverMobile] = useState(initial?.driverMobile ?? "");
@@ -188,7 +191,7 @@ export function PurchaseForm({
             />
           </Field>
           <Field label="Company invoice date" htmlFor={`${id}-invdate`}>
-            <DatePicker id={`${id}-invdate`} label="Company invoice date" value={invoiceDate} onChange={setInvoiceDate} />
+            <DatePicker id={`${id}-invdate`} label="Company invoice date" value={invoiceDate} onChange={setInvoiceDate} min={initial || role === "owner" ? undefined : today} />
           </Field>
         </div>
         <div className="grid gap-4 sm:grid-cols-3">

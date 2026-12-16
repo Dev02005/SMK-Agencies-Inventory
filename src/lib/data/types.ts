@@ -21,6 +21,8 @@ export type Firm = {
   phone: string;
   /** The one firm sales are billed from; purchases can be in any firm. */
   primary: boolean;
+  /** The business bank account printed on this firm's quotations (Settings › Firm details). */
+  quoteBankId?: string;
 };
 export type Godown = {
   id: string;
@@ -233,6 +235,8 @@ export type QuotationStatus = "draft" | "sent" | "accepted" | "expired";
 
 export type Quotation = {
   id: string;
+  /** Which of the owner's firms it is from (its letterhead and bank); the primary firm when missing. */
+  firmId?: string;
   quoteNo: string;
   date: string;
   clientName: string;
@@ -573,6 +577,8 @@ export type Lead = {
   lng: number;
   /** The product categories they are interested in (cement, steel, any category added later). */
   interests?: string[];
+  /** Items they asked for, with how much (optional), picked like a sale's items. */
+  items?: { productId: string; qty: number }[];
   status: "open" | "converted";
   /** Set once the owner converts it to a real party. */
   convertedPartyId?: string;

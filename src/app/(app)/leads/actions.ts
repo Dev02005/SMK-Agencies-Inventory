@@ -42,9 +42,16 @@ export async function createLeadAction(input: AddLeadInput): Promise<{ ok: true 
   // Only categories products are saved under count.
   const categories = new Set((await getProducts()).map((p) => p.category).filter(Boolean));
   const interests = [...new Set((Array.isArray(input.interests) ? input.interests : []).filter((c): c is string => typeof c === "string" && categories.has(c)))];
+  // Items they asked for: products in use, a positive quantity, at most 20 lines.
+  const productIds = new Set((await getProducts()).filter((p) => p.active).map((p) => p.id));
+  const items = (Array.isArray(input.items) ? input.items : [])
+    .map((l) => ({ productId: String(l?.productId ?? ""), qty: Number(l?.qty) }))
+    .filter((l) => productIds.has(l.productId) && Number.isFinite(l.qty) && l.qty > 0 && l.qty <= 100000)
+    .slice(0, 20);
   await addLead({
     name,
     interests: interests.length > 0 ? interests : undefined,
+    items: items.length > 0 ? items : undefined,
     place: text(input.place, 60) || undefined,
     mobile: mobile || undefined,
     kind: text(input.kind, 30) || undefined,

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getParties, getProducts, getQuotations, getQuotationTerms } from "@/lib/data";
+import { getFirms, getParties, getProducts, getQuotations, getQuotationTerms } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { QuotationForm } from "./quotation-form";
 import { isBuyer } from "@/lib/party-kinds";
@@ -31,7 +31,7 @@ function financialYear(iso: string) {
 async function FormForToday() {
   await connection();
   const today = todayISO();
-  const [parties, products, quotations, terms] = await Promise.all([getParties(), getProducts(), getQuotations(), getQuotationTerms()]);
+  const [firms, parties, products, quotations, terms] = await Promise.all([getFirms(), getParties(), getProducts(), getQuotations(), getQuotationTerms()]);
   const fy = financialYear(today);
   const used = quotations.filter((q) => q.quoteNo.endsWith(fy)).map((q) => Number(q.quoteNo.split("/")[0]));
   const nextQuoteNo = `${String(Math.max(0, ...used) + 1).padStart(2, "0")}/${fy}`;
@@ -46,6 +46,7 @@ async function FormForToday() {
       today={today}
       quoteNo={nextQuoteNo}
       terms={terms}
+      firms={firms.map((f) => ({ id: f.id, name: f.name, primary: f.primary }))}
     />
   );
 }

@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { QuotationSheet } from "@/components/print/quotation-sheet";
 import { requireCustomer } from "@/lib/auth";
-import { getCustomerQuotations, getFirm, getOwnerName } from "@/lib/data";
+import { getCustomerQuotations, getOwnerName, getQuotationFirm } from "@/lib/data";
 import { DownloadQuotation } from "./download-quotation";
 
 export const metadata: Metadata = { title: "Quotation", robots: { index: false, follow: false } };
@@ -25,7 +25,7 @@ async function QuotationForCustomer({ params }: { params: PageProps<"/portal/quo
   // Only a quotation the firm put in this customer's own account opens here.
   const quotation = (await getCustomerQuotations(partyId)).find((q) => q.id === id);
   if (!quotation) notFound();
-  const [firm, owner] = await Promise.all([getFirm(), getOwnerName()]);
+  const [firm, owner] = await Promise.all([getQuotationFirm(quotation.firmId), getOwnerName()]);
 
   return (
     <main className="mx-auto w-full max-w-[860px] px-4 pb-16 pt-5 md:px-8">
@@ -35,7 +35,7 @@ async function QuotationForCustomer({ params }: { params: PageProps<"/portal/quo
         </Link>
         <DownloadQuotation
           quotation={quotation}
-          firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone }}
+          firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank }}
           owner={owner}
         />
       </div>

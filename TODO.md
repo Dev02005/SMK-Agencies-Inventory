@@ -1,10 +1,13 @@
 # To Do (top = highest priority)
 
 ## Next up
-- [ ] Save godown sales for real: number each bill from the shared series on save (like lorry bills), keep cash customer name and phone, vehicle costs and freight per bag, and move stock out of the godown.
-- [ ] Save godown purchases for real: stock into the chosen godown and the supplier's ledger.
+- [x] Save godown sales for real (done 2026-11-06).
+- [x] Save godown purchases for real (done 2026-11-06).
 - [ ] Ask every staff member to change their sign-in code from 000000 (Settings › Account).
-- [ ] Assign each driver to their commercial vehicle (People › driver › Edit, or Vehicles › vehicle › Edit).
+- [ ] Assign each driver to their commercial vehicle (People › driver › Edit, or Vehicles › vehicle › Edit); Attendance then shows the vehicle beside them.
+- [ ] Tie a bank to each firm in Settings › Firm details (Bank on quotations) so quotations print bank details.
+- [ ] Check the customer page with a customer's sign-in (tabs Home, Products, Purchases, Statement, Account).
+- [ ] Check the activities checklist wording against the notebook (Personal › Activities › Edit list).
 - [ ] Fix the one driver whose mobile number has only 9 digits on the staff list (People shows it in orange).
 - [ ] Delete the mock data in src/lib/data/mock.ts (and its imports and `samples` flags in index.ts) when the owner says.
 - [ ] Try adding and deleting a party type once on the live app (Settings > Lists > Party types) when the owner agrees; it was checked without saving.

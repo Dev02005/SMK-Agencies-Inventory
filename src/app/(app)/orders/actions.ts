@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { cleanCharges } from "@/lib/sales";
-import { addOrder, deleteOrder, getCurrentUser, updateOrder, updateOrderStatus, type Order, type OrderStatus } from "@/lib/data";
+import { addOrder, backdatedProblem, deleteOrder, getCurrentUser, updateOrder, updateOrderStatus, type Order, type OrderStatus } from "@/lib/data";
 
 /**
  * New order: placed by the person signed in, whose name the order shows. The owner's own orders are approved at
@@ -11,6 +11,8 @@ import { addOrder, deleteOrder, getCurrentUser, updateOrder, updateOrderStatus, 
 export async function createOrderAction(input: Omit<Order, "id" | "orderNo">) {
   const me = await getCurrentUser();
   if (me.role === "driver") return { ok: false as const, error: "You can't place orders." };
+  const backdated = await backdatedProblem(input?.date, "order");
+  if (backdated) return { ok: false as const, error: backdated };
   try {
     const order = await addOrder({ ...input, charges: cleanCharges(input.charges), source: "staff", takenBy: me.id, status: me.role === "owner" ? "confirmed" : "new", saleIds: [] });
     revalidatePath("/orders");

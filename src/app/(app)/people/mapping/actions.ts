@@ -23,8 +23,7 @@ export async function reassignPartyAction(partyId: string, staffId: string): Pro
     brands: party.brands,
   });
   if (!ok) return { ok: false, problem: "Couldn't reassign this party." };
-  revalidatePath("/people/mapping");
+  revalidatePath("/people", "layout");
   revalidatePath(`/parties/${party.id}`);
-  revalidatePath("/people/targets");
   return { ok: true };
 }

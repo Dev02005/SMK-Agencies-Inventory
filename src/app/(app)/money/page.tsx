@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { Landmark } from "lucide-react";
 import { ListSkeleton } from "@/components/ui/blocks";
+import { IconButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBusinessBankOptions, getCurrentUser, getParties, getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
 import { getBankLines } from "@/lib/data/bank-lines";
-import { BanksMenu } from "./banks-menu";
 import { MoneyLists } from "./money-lists";
 import { NewMoneyMenu } from "./new-money-menu";
 
@@ -18,7 +19,7 @@ export default function MoneyPage({ searchParams }: PageProps<"/money">) {
         subtitle="Money received from parties and paid to companies"
         actions={
           <>
-            {/* Banks (owner and office): pick a bank to upload its statement. */}
+            {/* Banks (owner and office): its own page with every bank; open one to upload its statement. */}
             <Suspense fallback={null}>
               <Banks />
             </Suspense>
@@ -62,7 +63,12 @@ async function MoneyData({ searchParams }: { searchParams: PageProps<"/money">["
 }
 
 async function Banks() {
-  const [user, banks] = await Promise.all([getCurrentUser(), getBusinessBankOptions()]);
+  const user = await getCurrentUser();
   if (user.role !== "owner" && user.role !== "office") return null;
-  return <BanksMenu banks={banks} />;
+  return (
+    // Just the bank symbol, like the + beside it.
+    <IconButtonLink href="/money/banks" label="Banks">
+      <Landmark size={19} strokeWidth={1.9} aria-hidden />
+    </IconButtonLink>
+  );
 }

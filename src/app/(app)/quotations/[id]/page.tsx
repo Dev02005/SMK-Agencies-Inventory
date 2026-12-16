@@ -9,7 +9,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { RoleGuard } from "@/components/ui/sub-nav";
-import { findBuyerByMobile, getFirm, getOwnerName, getParty, getQuotation } from "@/lib/data";
+import { findBuyerByMobile, getOwnerName, getParty, getQuotation, getQuotationFirm } from "@/lib/data";
 import { quotationStatus } from "@/lib/labels";
 import { isBuyer } from "@/lib/party-kinds";
 import { deleteQuotationAction } from "../actions";
@@ -29,7 +29,7 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
   const { id } = await params;
   const quotation = await getQuotation(id);
   if (!quotation) notFound();
-  const [firm, owner] = await Promise.all([getFirm(), getOwnerName()]);
+  const [firm, owner] = await Promise.all([getQuotationFirm(quotation.firmId), getOwnerName()]);
   // Whose portal account it can go to: the party picked on the form, or else the buyer with its contact number.
   const picked = quotation.partyId ? await getParty(quotation.partyId) : undefined;
   const account = picked && isBuyer(picked.kind) ? picked : quotation.contact ? await findBuyerByMobile(quotation.contact) : undefined;
@@ -56,7 +56,7 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
 
       <SendQuotation
         quotation={quotation}
-        firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone }}
+        firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank }}
         owner={owner}
         accountName={account?.name}
       />

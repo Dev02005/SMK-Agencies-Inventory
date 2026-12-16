@@ -28,6 +28,7 @@ export function readFirmsFile(): Firm[] {
     address: f.address?.trim() ?? "",
     phone: f.phone?.trim() ?? "",
     primary: Boolean(f.primary),
+    ...(typeof f.quoteBankId === "string" && f.quoteBankId ? { quoteBankId: f.quoteBankId } : {}),
   }));
   if (firms.length === 0) return [blankFirm];
   const primary = firms.find((f) => f.primary) ?? firms[0];

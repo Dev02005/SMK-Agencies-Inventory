@@ -54,16 +54,19 @@ export function LeadsBoard({ leads, canConvert, recent = false }: { leads: Row[]
         meta: (
           <span className="flex items-center gap-1.5">
             {l.lat != null && l.lng != null && (
-              <a
-                href={`https://www.google.com/maps?q=${l.lat},${l.lng}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={(e) => e.stopPropagation()}
+              // A button, not a link: the whole phone row is already a link to the lead, and a link can't sit in a link.
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  window.open(`https://www.google.com/maps?q=${l.lat},${l.lng}`, "_blank", "noopener,noreferrer");
+                }}
                 aria-label={`Open ${l.name}'s location in Google Maps`}
                 className="grid size-8 place-items-center rounded-lg text-link"
               >
                 <MapPin size={16} strokeWidth={1.9} aria-hidden />
-              </a>
+              </button>
             )}
             <Chip tone={l.status === "converted" ? "good" : "accent"}>{l.status === "converted" ? "Converted" : "Open"}</Chip>
             <LeadShare lead={l} />

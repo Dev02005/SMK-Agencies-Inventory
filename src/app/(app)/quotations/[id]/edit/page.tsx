@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getParties, getProducts, getQuotation, getQuotationTerms, getToday } from "@/lib/data";
+import { getFirms, getParties, getProducts, getQuotation, getQuotationTerms, getToday } from "@/lib/data";
 import { isBuyer } from "@/lib/party-kinds";
 import { QuotationForm } from "../../new/quotation-form";
 
@@ -23,7 +23,7 @@ async function EditForm({ params }: { params: PageProps<"/quotations/[id]/edit">
   const { id } = await params;
   const quotation = await getQuotation(id);
   if (!quotation) notFound();
-  const [parties, products, terms, today] = await Promise.all([getParties(), getProducts(), getQuotationTerms(), getToday()]);
+  const [firms, parties, products, terms, today] = await Promise.all([getFirms(), getParties(), getProducts(), getQuotationTerms(), getToday()]);
   const clients = parties
     .filter((p) => isBuyer(p.kind))
     .map((p) => ({ id: p.id, name: p.name, place: p.place, gstin: p.gstin, mobile: p.mobile, email: p.email }));
@@ -43,6 +43,7 @@ async function EditForm({ params }: { params: PageProps<"/quotations/[id]/edit">
         today={today}
         quoteNo={quotation.quoteNo}
         terms={terms}
+        firms={firms.map((f) => ({ id: f.id, name: f.name, primary: f.primary }))}
         initial={quotation}
       />
     </>

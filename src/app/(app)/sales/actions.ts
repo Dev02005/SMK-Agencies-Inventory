@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addSale, approveSale, deleteSale, getCurrentUser, getGodowns, getParties, getProducts, getSale, getStockBalances, rejectSale, updateSale, type AddSaleInput, type ApproveSaleInput, type UpdateSaleInput } from "@/lib/data";
+import { addSale, approveSale, backdatedProblem, deleteSale, getCurrentUser, getGodowns, getParties, getProducts, getSale, getStockBalances, rejectSale, updateSale, type AddSaleInput, type ApproveSaleInput, type UpdateSaleInput } from "@/lib/data";
 
 /** Only the owner prices, approves or rejects a staff sale. */
 const notOwner = async () => (await getCurrentUser()).role !== "owner";
@@ -20,6 +20,8 @@ function revalidateSalePaths(saleId?: string) {
 
 export async function createSaleAction(input: AddSaleInput) {
   try {
+    const backdated = await backdatedProblem(input?.billDate, "sale");
+    if (backdated) return { ok: false as const, error: backdated };
     const sale = await addSale(input);
     revalidateSalePaths(sale.id);
     return { ok: true as const, sale };
