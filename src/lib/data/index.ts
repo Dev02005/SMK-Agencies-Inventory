@@ -31,7 +31,8 @@ import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } fro
 import type { Firm, ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderPaymentStatus, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import { isOpenOrderStatus } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
 
@@ -2008,7 +2009,7 @@ export async function updatePayment(id: string, input: Omit<Payment, "id" | "pay
   return saving(() => {
     const old = localPayments().find((p) => p.id === id);
     if (!old) throw new Error("This payment is no longer there. Reload the page.");
-    const { partyId, date, amount, mode, reference, remarks, bankAccountId } = input;
+    const { partyId, date, amount, mode, reference, remarks, bankAccountId, paidBy } = input;
     const meta = bankMetaOf(mode, bankAccountId, firms);
     return saveLocalPayment({
       id,
@@ -2019,6 +2020,8 @@ export async function updatePayment(id: string, input: Omit<Payment, "id" | "pay
       mode,
       reference,
       remarks,
+      // Who paid out the cash; a bank payment has nobody.
+      paidBy: mode === "cash" && paidBy && base.profiles.some((p) => p.id === paidBy) ? paidBy : undefined,
       ...meta,
     });
   });
@@ -2041,6 +2044,7 @@ export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Prom
     const meta = bankMetaOf(input.mode, input.bankAccountId, firms);
     const payment: Payment = {
       ...input,
+      paidBy: input.mode === "cash" && input.paidBy && base.profiles.some((p) => p.id === input.paidBy) ? input.paidBy : undefined,
       ...(meta.bankAccountId || input.mode === "cash" ? meta : {}),
       id,
       paymentNo,
@@ -2823,7 +2827,7 @@ export async function getEmployee(id: string) {
     editable: isEditableUser(id),
     assignedGodownIds: assignedGodowns.map((g) => g.id),
     parties,
-    target: (await getTargets()).find((t) => t.profileId === id),
+    target: computeTargetFor(id, today),
     visits: (await getVisits()).filter((v) => v.profileId === id),
     loans: (await getLoans()).filter((l) => l.profileId === id),
     slips: notStoredYet.salarySlips.filter((s) => s.profileId === id),
@@ -2947,31 +2951,47 @@ export async function getVisits() {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** This month's sales & collections target for every field staff member with parties assigned, actual vs target. */
+function computeTargetFor(profileId: string, day: string) {
+  const month = day.slice(0, 7);
+  const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+  const saved = localTargets().find((t) => t.profileId === profileId && t.month === month);
+  const mine = new Set(base.parties.filter((p) => p.assignedTo === profileId).map((p) => p.id));
+  const bills = localSales().filter(
+    (s) => s.status === "saved" && s.billDate.startsWith(month) && (mine.size > 0 ? mine.has(s.partyId) : s.createdBy === profileId),
+  );
+  const collected = localReceipts()
+    .filter((r) => r.date.startsWith(month) && (mine.size > 0 ? mine.has(r.partyId) : r.collectedBy === profileId))
+    .reduce((s, r) => s + r.amount, 0);
+  return {
+    profileId,
+    month,
+    sales: saved?.sales ?? 0,
+    collections: saved?.collections ?? 0,
+    name: staffName(profileId),
+    salesActual: bills.reduce((s, x) => s + x.total, 0),
+    bagsActual: bills.flatMap((s) => s.lines).filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + l.qty, 0),
+    collectionsActual: collected,
+    /** Share of the month gone, to judge whether progress is on track. */
+    monthElapsed: Number(day.slice(8, 10)) / daysInMonth,
+  };
+}
+
+/** Individual monthly sales & collections target for one person (works for every role and admin). */
+export async function getPersonTarget(profileId: string) {
+  await live();
+  return computeTargetFor(profileId, today);
+}
+
+/** This month's sales & collections target for staff with field role, sub-dealer mapping, mapped parties, or saved targets. */
 export async function getTargets() {
   await live();
   const month = today.slice(0, 7);
-  const daysInMonth = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
   const withParties = new Set(base.parties.flatMap((p) => (p.assignedTo ? [p.assignedTo] : [])));
-  const staffIds = base.profiles.filter((p) => p.role === "field" && (p.active || withParties.has(p.id))).map((p) => p.id);
-  return staffIds.map((profileId) => {
-    const saved = localTargets().find((t) => t.profileId === profileId && t.month === month);
-    const mine = new Set(base.parties.filter((p) => p.assignedTo === profileId).map((p) => p.id));
-    const bills = localSales().filter((s) => mine.has(s.partyId) && s.status === "saved" && s.billDate.startsWith(month));
-    const collected = localReceipts().filter((r) => mine.has(r.partyId) && r.date.startsWith(month)).reduce((s, r) => s + r.amount, 0);
-    return {
-      profileId,
-      month,
-      sales: saved?.sales ?? 0,
-      collections: saved?.collections ?? 0,
-      name: staffName(profileId),
-      salesActual: bills.reduce((s, x) => s + x.total, 0),
-      bagsActual: bills.flatMap((s) => s.lines).filter((l) => base.products.find((p) => p.id === l.productId)?.unit === "bag").reduce((s, l) => s + l.qty, 0),
-      collectionsActual: collected,
-      /** Share of the month gone, to judge whether progress is on track. */
-      monthElapsed: Number(today.slice(8, 10)) / daysInMonth,
-    };
-  });
+  const withSavedTargets = new Set(localTargets().filter((t) => t.month === month).map((t) => t.profileId));
+  const staffIds = base.profiles
+    .filter((p) => p.role === "field" || withParties.has(p.id) || withSavedTargets.has(p.id) || Boolean(p.accessPaths?.includes("/people/mapping")))
+    .map((p) => p.id);
+  return staffIds.map((profileId) => computeTargetFor(profileId, today));
 }
 
 /** People › Targets: sets a staff member's sales & collections target for the current month, owner and office only. */
@@ -3265,6 +3285,27 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
   });
 }
 
+/** Admin/employee updates offline payment status independently of order fulfilment status. */
+export async function updateOrderPaymentStatus(
+  id: string,
+  input: { paymentStatus: OrderPaymentStatus; paidAmount?: number; paymentRef?: string },
+): Promise<Order> {
+  return saving(() => {
+    const all = localOrders();
+    const found = all.find((o) => o.id === id);
+    if (!found) throw new Error("Order not found");
+    const updated: Order = {
+      ...found,
+      paymentStatus: input.paymentStatus,
+      paidAmount: input.paidAmount !== undefined ? Math.max(0, input.paidAmount) : found.paidAmount,
+      paymentRef: input.paymentRef?.trim() || undefined,
+      paymentUpdatedAt: new Date().toISOString(),
+    };
+    saveLocalOrder(updated);
+    return updated;
+  });
+}
+
 /** Deletes an order (owner only); the bills sent against it stay. */
 export async function deleteOrder(id: string) {
   const me = await getCurrentUser();
@@ -3323,33 +3364,69 @@ export async function deleteBanner(id: string) {
   return saving(() => (removeLocalBanner(id) ? { ok: true as const } : { ok: false as const, problem: "This banner is no longer there. Reload the page." }));
 }
 
-/** A customer's own orders in the portal, newest first, with each item's name and how much has been sent. */
+/** A customer's own orders in the portal, newest first, with prices, totals, fulfilment and separate payment status. */
 export async function getCustomerOrders(partyId: string) {
   await live();
+  const godownName = (id?: string) => base.godowns.find((g) => g.id === id)?.name ?? "Our godown";
+  const productOf = (id: string) => base.products.find((x) => x.id === id);
   return localOrders()
     .filter((o) => o.partyId === partyId)
     .sort((a, b) => b.date.localeCompare(a.date) || b.orderNo - a.orderNo)
     .map((o) => {
       const bills = o.saleIds.map((id) => localSales().find((s) => s.id === id)).filter((s): s is Sale => Boolean(s));
+      const lines = o.lines.map((l) => {
+        const p = productOf(l.productId);
+        const sent = bills.flatMap((b) => b.lines).filter((x) => x.productId === l.productId).reduce((s, x) => s + x.qty, 0);
+        const rate = l.rate ?? p?.price;
+        const amount = l.amount ?? (rate ? Math.round(rate * l.qty * 100) / 100 : undefined);
+        return { productId: l.productId, name: p?.name ?? "Item", unit: p?.unit ?? "bag", qty: l.qty, rate, amount, sent };
+      });
+      const computedTotal = lines.reduce((sum, l) => sum + (l.amount ?? 0), 0);
+      const totalAmount = o.totalAmount ?? (computedTotal > 0 ? Math.round(computedTotal * 100) / 100 : undefined);
       return {
         id: o.id,
         orderNo: o.orderNo,
         date: o.date,
         status: o.status,
+        paymentStatus: o.paymentStatus ?? ("unpaid" as OrderPaymentStatus),
+        paidAmount: o.paidAmount,
+        paymentRef: o.paymentRef,
+        paymentUpdatedAt: o.paymentUpdatedAt,
+        fulfilment: o.fulfilment ?? ("delivery" as const),
+        contactName: o.contactName,
+        contactMobile: o.contactMobile,
         deliverBy: o.deliverBy,
         destination: o.destination,
-        lines: o.lines.map((l) => {
-          const p = base.products.find((x) => x.id === l.productId);
-          const sent = bills.flatMap((b) => b.lines).filter((x) => x.productId === l.productId).reduce((s, x) => s + x.qty, 0);
-          return { productId: l.productId, name: p?.name ?? "Item", unit: p?.unit ?? "bag", qty: l.qty, sent };
-        }),
+        remarks: o.remarks,
+        totalAmount,
+        lines,
+        bills: bills
+          .filter((b) => b.status === "saved")
+          .map((b) => ({
+            id: b.id,
+            billNo: String(b.billNo ?? ""),
+            date: b.billDate,
+            from: godownName(b.godownId),
+            amount: b.total,
+            items: b.lines.map((bl) => {
+              const p = productOf(bl.productId);
+              return { name: p?.name ?? "Item", qty: bl.qty, unit: p?.unit ?? "bag" };
+            }),
+          })),
       };
     });
 }
 
-export type CustomerOrderInput = { lines: { productId: string; qty: number }[]; deliverBy?: string; destination?: string; remarks?: string };
+export type CustomerOrderInput = {
+  lines: { productId: string; qty: number }[];
+  fulfilment?: "delivery" | "collection";
+  contactName?: string;
+  contactMobile?: string;
+  deliverBy?: string;
+  destination?: string;
+  remarks?: string;
+};
 
-/** The customer places an order in the portal: it waits for the admin's approval like a staff member's order. */
 /** Loyalty points a customer earns for each order they place themselves through the portal. */
 const LOYALTY_POINTS_PER_ORDER = 10;
 
@@ -3357,6 +3434,16 @@ export async function addCustomerOrder(partyId: string, input: CustomerOrderInpu
   await live();
   return saving(() => {
     const orderNo = localOrders().reduce((max, o) => Math.max(max, o.orderNo), 0) + 1;
+    const party = base.parties.find((p) => p.id === partyId);
+    const lines = input.lines.map((l) => {
+      const product = base.products.find((p) => p.id === l.productId);
+      const rate = product?.price;
+      const amount = rate ? Math.round(rate * l.qty * 100) / 100 : undefined;
+      return { productId: l.productId, qty: l.qty, ...(rate ? { rate, amount } : {}) };
+    });
+    const total = lines.reduce((sum, l) => sum + (l.amount ?? 0), 0);
+    const totalAmount = total > 0 ? Math.round(total * 100) / 100 : undefined;
+
     const order: Order = {
       id: `ord-${Date.now()}`,
       orderNo,
@@ -3364,11 +3451,16 @@ export async function addCustomerOrder(partyId: string, input: CustomerOrderInpu
       date: today,
       source: "customer",
       takenBy: partyId,
+      fulfilment: input.fulfilment === "collection" ? "collection" : "delivery",
+      contactName: input.contactName || party?.name,
+      contactMobile: input.contactMobile || party?.mobile,
       deliverBy: input.deliverBy || undefined,
       destination: input.destination || undefined,
-      lines: input.lines,
+      lines,
+      totalAmount,
       saleIds: [],
       status: "new",
+      paymentStatus: "unpaid",
       remarks: input.remarks || undefined,
     };
     saveLocalOrder(order);
@@ -3496,7 +3588,7 @@ export async function getGodownHome() {
         godownName: godowns.find((g) => g.id === s.godownId)?.name,
         transportMode: s.transportMode,
       })),
-    pendingOrders: orders.filter((o) => o.status === "confirmed" || o.status === "partly_dispatched"),
+    pendingOrders: orders.filter((o) => o.status === "confirmed" || o.status === "processing" || o.status === "partly_dispatched"),
   };
 }
 
@@ -4296,7 +4388,7 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     return { id: g.id, name: g.name, goodBags, goodKg, damagedUnits, totalMT };
   });
 
-  const openOrderList = orders.filter((o) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched");
+  const openOrderList = orders.filter((o) => isOpenOrderStatus(o.status));
 
   return {
     today,

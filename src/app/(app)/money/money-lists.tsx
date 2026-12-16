@@ -1,6 +1,6 @@
 "use client";
 
-import { Landmark } from "lucide-react";
+import { Building2, Landmark, UserRound } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { BankLinesList, type BankLinePerson } from "@/components/money/bank-lines-panel";
 import { StatCard, StatRow } from "@/components/ui/blocks";
@@ -202,6 +202,14 @@ export function MoneyLists({
         ].filter((g) => g.rows.length > 0 || g.lines.length > 0)
       : []),
   ];
+  // Cash side: grouped by the employee who had the cash (collected it, or paid it out), A to Z, the office last.
+  const cashRows: { amount: number; by?: string }[] =
+    tab === "receipts" ? filter(receipts).map((r) => ({ ...r, by: r.collectedBy })) : filter(payments).map((p) => ({ ...p, by: p.paidBy }));
+  const people = [...new Set(cashRows.map((r) => r.by).filter((b): b is string => Boolean(b)))].sort((a, b) => (staff[a] ?? a).localeCompare(staff[b] ?? b));
+  const cashGroups = [
+    ...people.map((id) => ({ key: id, name: staff[id] ?? "Former staff", rows: cashRows.filter((r) => r.by === id) })),
+    { key: "office", name: "At the office", rows: cashRows.filter((r) => !r.by) },
+  ].filter((g) => g.rows.length > 0);
   // The first bank with entries to assign opens; else the first with any receipts or payments.
   const withLines = bankGroups.findIndex((g) => g.lines.length > 0);
   const firstWithRows = withLines >= 0 ? withLines : Math.max(0, bankGroups.findIndex((g) => g.rows.length > 0));
@@ -315,10 +323,24 @@ export function MoneyLists({
             </GodownGroup>
           ))}
         </div>
-      ) : tab === "receipts" ? (
-        receiptsTable(filter(receipts), "No receipts match.")
       ) : (
-        paymentsTable(filter(payments), "No payments match.")
+        // Cash: one group per employee who collected (receipts) or paid out (payments) the cash, then the office.
+        <div className="space-y-3">
+          {cashGroups.length === 0 && <div className="surface px-5 py-12 text-center text-[15px] text-ink-secondary">{tab === "receipts" ? "No receipts match." : "No payments match."}</div>}
+          {cashGroups.map((g, i) => (
+            <GodownGroup
+              key={g.key}
+              name={g.name}
+              icon={g.key === "office" ? Building2 : UserRound}
+              line={g.key === "office" ? (tab === "receipts" ? "Received at the office" : "Paid at the office") : tab === "receipts" ? "Cash they collected" : "Cash they paid out"}
+              value={formatINR(g.rows.reduce((sum, r) => sum + r.amount, 0))}
+              valueLabel={`${g.rows.length} ${tab === "receipts" ? (g.rows.length === 1 ? "receipt" : "receipts") : g.rows.length === 1 ? "payment" : "payments"}`}
+              defaultOpen={i === 0}
+            >
+              {tab === "receipts" ? receiptsTable(g.rows as typeof receipts, "No receipts.") : paymentsTable(g.rows as typeof payments, "No payments.")}
+            </GodownGroup>
+          ))}
+        </div>
       )}
     </div>
   );

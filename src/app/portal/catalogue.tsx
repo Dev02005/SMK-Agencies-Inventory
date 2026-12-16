@@ -1,81 +1,145 @@
 "use client";
 
-import { ChevronDown, Package } from "lucide-react";
+import { ChevronDown, Minus, Package, Plus, ShoppingCart } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import type { Product } from "@/lib/data/types";
 import { formatINR } from "@/lib/format";
 import { perUnitLabel } from "@/lib/product-options";
 
-type Group = { name: string; label: string; products: (Product & { inStock: boolean })[] };
+export type CatalogueGroup = { name: string; label: string; products: (Product & { inStock: boolean })[] };
 
-/** How many products a category shows before "Show all", so a long list doesn't make the page endless. */
 const FIRST = 6;
 
 /**
- * What we sell, as the owner set it up in the Customer app: each category in the owner's order, its first few
- * products (Show all opens the rest), each with its picture, price per unit (or "Ask for price") and stock.
+ * Products displayed cleanly by category for the Customer App home screen with direct Shopping Cart actions.
  */
-export function Catalogue({ groups }: { groups: Group[] }) {
+export function Catalogue({
+  groups,
+  cartQuantities = {},
+  onAddToCart,
+  onStepCart,
+}: {
+  groups: CatalogueGroup[];
+  cartQuantities?: Record<string, number>;
+  onAddToCart?: (productId: string) => void;
+  onStepCart?: (productId: string, delta: number) => void;
+}) {
   const [open, setOpen] = useState<string[]>([]);
   if (groups.length === 0) return null;
   return (
-    <section aria-labelledby="catalogue-title" className="surface @container p-4 md:p-6" data-export-skip>
-      <h2 id="catalogue-title" className="text-[17px] font-semibold tracking-[-0.3px] text-ink">
-        Our products and prices
-      </h2>
-      <p className="mt-0.5 text-[13px] text-ink-secondary">Prices can change; we confirm the final price on your bill.</p>
-      <div className="mt-4 space-y-5">
+    <section aria-labelledby="catalogue-title" className="space-y-5" data-export-skip>
+      <div className="flex items-baseline justify-between gap-2 px-0.5">
+        <div>
+          <h2 id="catalogue-title" className="text-[17px] font-bold tracking-[-0.2px] text-[#0f172a]">
+            Products by Category
+          </h2>
+          <p className="text-[12.5px] text-[#64748b]">Prices may vary; final rates are confirmed on your bill.</p>
+        </div>
+      </div>
+
+      <div className="space-y-6">
         {groups.map((g) => {
           const all = open.includes(g.name);
           const shown = all ? g.products : g.products.slice(0, FIRST);
           const more = g.products.length - FIRST;
           return (
-            <div key={g.name}>
-              <h3 className="mb-2 flex items-baseline justify-between gap-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
-                {g.label}
-                <span className="text-[12px] font-normal normal-case tracking-normal text-ink-tertiary">
-                  {g.products.length} {g.products.length === 1 ? "product" : "products"}
+            <div key={g.name} id={`cat-${g.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`} className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2 px-0.5">
+                <h3 className="text-[15px] font-bold text-[#0f172a]">{g.label}</h3>
+                <span className="text-[12px] font-medium text-[#64748b]">
+                  {g.products.length} {g.products.length === 1 ? "item" : "items"}
                 </span>
-              </h3>
-              <ul className="grid gap-2 @lg:grid-cols-2 @3xl:grid-cols-3">
+              </div>
+
+              <ul className="grid grid-cols-2 gap-2.5 @md:grid-cols-3 @md:gap-3.5 @2xl:grid-cols-4 @5xl:grid-cols-5">
                 {shown.map((p) => (
-                  <li key={p.id} className="flex items-center gap-2.5 rounded-xl border border-hairline bg-card p-2.5">
-                    {p.image ? (
-                      <span className="relative size-11 shrink-0 overflow-hidden rounded-lg border border-hairline">
-                        <Image src={p.image} alt="" fill unoptimized className="object-cover" />
+                  <li
+                    key={p.id}
+                    className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition hover:border-[#cbd5e1]"
+                  >
+                    <div className="relative h-28 w-full overflow-hidden bg-[#f8fafc] @md:h-32 @2xl:h-36">
+                      {p.image ? (
+                        <Image src={p.image} alt={p.name} fill unoptimized className="object-contain p-2" />
+                      ) : (
+                        <div className="grid size-full place-items-center bg-gradient-to-br from-[#fff7ed] to-[#f8fafc] text-[#ea580c]">
+                          <Package size={26} strokeWidth={1.6} aria-hidden />
+                        </div>
+                      )}
+                      <span
+                        className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm @md:text-[10.5px] ${
+                          p.inStock ? "bg-[#ecfdf5]/95 text-[#047857]" : "bg-white/95 text-[#dc2626]"
+                        }`}
+                      >
+                        {p.inStock ? "In stock" : "Out of stock"}
                       </span>
-                    ) : (
-                      <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-card-subtle text-ink-tertiary">
-                        <Package size={19} strokeWidth={1.8} aria-hidden />
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14.5px] font-semibold text-ink">{p.name}</span>
-                      {p.note && <span className="block truncate text-[12px] text-ink-secondary">{p.note}</span>}
-                      <span className="flex flex-wrap items-baseline gap-x-2">
-                        {p.price ? (
-                          <span className="text-[14.5px] font-semibold tabular-nums text-ink">
-                            {formatINR(p.price)}
-                            <span className="text-[12px] font-normal text-ink-secondary"> per {perUnitLabel(p.unit)}</span>
-                          </span>
-                        ) : (
-                          <span className="text-[12.5px] text-ink-secondary">Ask for price</span>
+                    </div>
+
+                    <div className="flex flex-1 flex-col p-2.5 @md:p-3">
+                      <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-[#0f172a] @md:text-[13.5px]">{p.name}</p>
+                      {p.note && <p className="mt-0.5 line-clamp-1 text-[11px] text-[#64748b]">{p.note}</p>}
+
+                      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2.5">
+                        <div className="min-w-0">
+                          {p.price ? (
+                            <p className="text-[13.5px] font-bold tabular-nums text-[#0f172a] @md:text-[14px]">
+                              {formatINR(p.price)}
+                              <span className="text-[10.5px] font-normal text-[#64748b]"> / {perUnitLabel(p.unit)}</span>
+                            </p>
+                          ) : (
+                            <p className="text-[11.5px] font-medium text-[#64748b]">Ask for price</p>
+                          )}
+                        </div>
+
+                        {p.inStock && onAddToCart && (
+                          (cartQuantities[p.id] ?? 0) > 0 && onStepCart ? (
+                            <div className="inline-flex h-8 shrink-0 items-center overflow-hidden rounded-xl border border-[#f97316] bg-[#fff7ed] text-[#ea580c]">
+                              <button
+                                type="button"
+                                onClick={() => onStepCart(p.id, -1)}
+                                aria-label={`Decrease quantity for ${p.name}`}
+                                className="grid h-full w-7 place-items-center hover:bg-[#ffedd5]"
+                              >
+                                <Minus size={13} strokeWidth={2.5} aria-hidden />
+                              </button>
+                              <span className="min-w-[24px] px-1 text-center text-[12px] font-bold tabular-nums text-[#0f172a]">
+                                {cartQuantities[p.id]}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => onStepCart(p.id, 1)}
+                                aria-label={`Increase quantity for ${p.name}`}
+                                className="grid h-full w-7 place-items-center hover:bg-[#ffedd5]"
+                              >
+                                <Plus size={13} strokeWidth={2.5} aria-hidden />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => onAddToCart(p.id)}
+                              aria-label={`Add ${p.name} to cart`}
+                              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#fff7ed] px-2.5 text-[12px] font-semibold text-[#ea580c] transition-colors hover:bg-[#ffedd5]"
+                            >
+                              <ShoppingCart size={13} strokeWidth={2.3} aria-hidden />
+                              Add
+                            </button>
+                          )
                         )}
-                        <span className={p.inStock ? "text-[12px] font-medium text-good" : "text-[12px] font-medium text-danger"}>{p.inStock ? "In stock" : "Out of stock"}</span>
-                      </span>
-                    </span>
+                      </div>
+                    </div>
                   </li>
                 ))}
               </ul>
+
               {more > 0 && (
                 <button
                   type="button"
                   onClick={() => setOpen((o) => (all ? o.filter((x) => x !== g.name) : [...o, g.name]))}
                   aria-expanded={all}
-                  className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-hairline py-2 text-[13.5px] font-medium text-link transition-colors hover:bg-card-subtle"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#e5e7eb] bg-white py-2 text-[13px] font-semibold text-[#ea580c] transition-colors hover:bg-[#fff7ed]/60"
                 >
-                  {all ? `Show fewer ${g.label.toLowerCase()}` : `Show all ${g.products.length} ${g.label.toLowerCase()}`}
+                  {all ? `Show fewer ${g.label.toLowerCase()}` : `See all ${g.products.length} ${g.label.toLowerCase()}`}
                   <ChevronDown size={15} className={all ? "rotate-180 transition-transform" : "transition-transform"} aria-hidden />
                 </button>
               )}

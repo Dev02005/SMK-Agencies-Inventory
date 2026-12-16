@@ -50,7 +50,7 @@ async function Firms() {
           }
         >
           {/* Keyed by the saved values, so the form starts afresh after a save (e.g. when the primary firm changes). */}
-          <FirmForm key={[firm.name, firm.gstin, firm.phone, firm.address, firm.primary, firm.quoteBankId ?? ""].join("|")} firm={firm} banks={banksFor(firm.id)} />
+          <FirmForm key={[firm.name, firm.gstin, firm.phone, firm.address, firm.primary, firm.quoteBankId ?? "", firm.logoVersion ?? ""].join("|")} firm={firm} banks={banksFor(firm.id)} />
           {!firm.primary && firms.length > 1 && <ConfirmDelete what={firm.name} onDelete={removeFirm.bind(null, firm.id)} className="mt-4" />}
         </SectionCard>
       ))}

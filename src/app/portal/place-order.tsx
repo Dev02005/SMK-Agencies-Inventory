@@ -1,95 +1,518 @@
 "use client";
 
-import { LoaderCircle, ShoppingCart } from "lucide-react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  LoaderCircle,
+  LogIn,
+  Minus,
+  Package,
+  Plus,
+  ShoppingCart,
+  Store,
+  Trash2,
+  Truck,
+  X,
+} from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
-import { filledLines, ItemLines, newLine, toNumber, type ItemLine } from "@/components/forms/item-lines";
+import { useEffect, useId, useState, useTransition } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, inputClass } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import type { Product } from "@/lib/data/types";
-import { todayISO } from "@/lib/format";
+import { formatINR, todayISO } from "@/lib/format";
+import { perUnitLabel } from "@/lib/product-options";
+import { unitLabel } from "@/lib/sales";
 import { placeOrder } from "./actions";
 
+export type CartItem = { product: Product & { inStock: boolean }; qty: number };
+
+type Step = "cart" | "checkout" | "success";
+
 /**
- * The customer's own order: items and quantities, when they need it and where. It goes to us as "Waiting approval";
- * we approve it and send the goods.
+ * Full Shopping Cart -> Checkout -> Order Placed Confirmation modal for registered customers (and preview).
+ * Supports modifying quantities, removing items, reviewing line & total prices, verifying contact & delivery/collection,
+ * generating a unique Order ID, and tracking payment separately offline (zero online payment gateway).
  */
-export function PlaceOrder({ products }: { products: Product[] }) {
+export function CartCheckoutModal({
+  items,
+  signedIn,
+  preview = false,
+  customerDefaults,
+  onSetQty,
+  onRemoveItem,
+  onClearCart,
+  onClose,
+  onViewMyOrders,
+}: {
+  items: CartItem[];
+  signedIn: boolean;
+  preview?: boolean;
+  customerDefaults?: { name: string; mobile?: string; place?: string };
+  onSetQty: (productId: string, qty: number) => void;
+  onRemoveItem: (productId: string) => void;
+  onClearCart: () => void;
+  onClose: () => void;
+  onViewMyOrders: () => void;
+}) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
-  const [lines, setLines] = useState<ItemLine[]>(() => [newLine(1, products[0])]);
+
+  const [step, setStep] = useState<Step>("cart");
+  const [contactName, setContactName] = useState(customerDefaults?.name ?? "");
+  const [contactMobile, setContactMobile] = useState(customerDefaults?.mobile ?? "");
+  const [fulfilment, setFulfilment] = useState<"delivery" | "collection">("delivery");
+  const [destination, setDestination] = useState(customerDefaults?.place ?? "");
   const [deliverBy, setDeliverBy] = useState("");
-  const [destination, setDestination] = useState("");
   const [remarks, setRemarks] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<{ orderNo: number; orderId: string; totalAmount?: number } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  function send() {
-    const items = filledLines(lines).map((l) => ({ productId: l.productId, qty: toNumber(l.qty) }));
-    if (items.length === 0) {
-      setProblem("Choose an item and enter how much you need.");
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const subtotal = items.reduce((sum, item) => sum + (item.product.price ? item.product.price * item.qty : 0), 0);
+  const hasUnpriced = items.some((item) => !item.product.price);
+  const totalQtyCount = items.reduce((sum, item) => sum + item.qty, 0);
+
+  function goToCheckout() {
+    if (items.length === 0) return;
+    setProblem(null);
+    setStep("checkout");
+  }
+
+  function submitOrder() {
+    if (preview) {
+      setProblem("Preview mode — live customers submit orders directly into Admin › Customer orders.");
       return;
     }
+    if (!signedIn) {
+      setProblem("Please sign in to place your order.");
+      return;
+    }
+    const validLines = items
+      .filter((i) => Number.isFinite(i.qty) && i.qty > 0)
+      .map((i) => ({ productId: i.product.id, qty: i.qty }));
+    if (validLines.length === 0) {
+      setProblem("Your cart has no valid items.");
+      return;
+    }
+    if (!contactName.trim()) {
+      setProblem("Verify your contact name before placing the order.");
+      return;
+    }
+    if (fulfilment === "delivery" && !destination.trim()) {
+      setProblem("Enter your delivery village or site address.");
+      return;
+    }
+
     setProblem(null);
     startTransition(async () => {
-      const result = await placeOrder({ lines: items, deliverBy: deliverBy || undefined, destination, remarks });
-      if (!result.ok) {
-        setProblem(result.problem);
+      const res = await placeOrder({
+        lines: validLines,
+        fulfilment,
+        contactName: contactName.trim(),
+        contactMobile: contactMobile.trim(),
+        deliverBy: deliverBy || undefined,
+        destination: fulfilment === "collection" ? "Self collection at godown" : destination.trim(),
+        remarks: remarks.trim() || undefined,
+      });
+      if (!res.ok) {
+        setProblem(res.problem);
         return;
       }
-      toast(`Order #${result.orderNo} sent. We'll confirm it soon.`);
-      setLines([newLine(1, products[0])]);
-      setDeliverBy("");
-      setDestination("");
-      setRemarks("");
+      setPlacedOrder({ orderNo: res.orderNo, orderId: res.orderId, totalAmount: res.totalAmount });
+      setStep("success");
+      onClearCart();
+      toast(`Order #${res.orderNo} placed successfully.`);
       router.refresh();
     });
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} className="surface p-5 md:p-6" data-export-skip>
-      <div className="flex items-start gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
-          <ShoppingCart size={19} strokeWidth={1.9} aria-hidden />
-        </span>
-        <div>
-          <h2 id={`${id}-title`} className="text-[17px] font-semibold tracking-[-0.3px] text-ink">
-            Place an order
-          </h2>
-          <p className="mt-0.5 text-[13px] text-ink-secondary">Tell us what you need. We&apos;ll confirm it and send it. You earn 10 loyalty points with every order.</p>
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-2 sm:items-center sm:p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-title`}
+        className="flex max-h-[90dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 border-b border-[#f1f5f9] px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            {step === "checkout" && (
+              <button
+                type="button"
+                aria-label="Back to cart"
+                onClick={() => setStep("cart")}
+                className="grid size-8 shrink-0 place-items-center rounded-full text-[#475569] hover:bg-[#f1f5f9]"
+              >
+                <ArrowLeft size={17} aria-hidden />
+              </button>
+            )}
+            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff7ed] text-[#ea580c]">
+              {step === "success" ? <CheckCircle2 size={18} aria-hidden /> : <ShoppingCart size={18} aria-hidden />}
+            </span>
+            <div className="min-w-0">
+              <h2 id={`${id}-title`} className="truncate text-[16px] font-bold text-[#0f172a]">
+                {step === "cart"
+                  ? `Shopping Cart (${items.length} ${items.length === 1 ? "item" : "items"})`
+                  : step === "checkout"
+                    ? "Checkout & Confirm Details"
+                    : "Order Submitted"}
+              </h2>
+              <p className="truncate text-[12px] text-[#64748b]">
+                {step === "cart"
+                  ? "Adjust quantities, check individual prices, and review your total."
+                  : step === "checkout"
+                    ? "Verify your contact details and delivery or collection preference."
+                    : "Your order is saved and awaiting employee confirmation."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Close cart"
+            onClick={onClose}
+            className="grid size-8 shrink-0 place-items-center rounded-full text-[#64748b] hover:bg-[#f1f5f9]"
+          >
+            <X size={18} aria-hidden />
+          </button>
         </div>
-      </div>
 
-      <div className="mt-4 space-y-4">
-        <ItemLines lines={lines} onChange={setLines} products={products} withRate={false} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Need it by" htmlFor={`${id}-by`} hint="Optional">
-            <DatePicker id={`${id}-by`} label="Need it by" value={deliverBy} onChange={setDeliverBy} min={todayISO()} clearable />
-          </Field>
-          <Field label="Deliver to" htmlFor={`${id}-to`} hint="Optional: village or site">
-            <input id={`${id}-to`} className={inputClass} value={destination} maxLength={120} onChange={(e) => setDestination(e.target.value)} />
-          </Field>
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+          {step === "success" && placedOrder ? (
+            <div className="space-y-4 py-4 text-center">
+              <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#ecfdf5] text-[#059669]">
+                <CheckCircle2 size={30} aria-hidden />
+              </span>
+              <div>
+                <p className="text-[18px] font-bold text-[#0f172a]">Order #{placedOrder.orderNo} Placed!</p>
+                <p className="mt-1 text-[13px] text-[#64748b]">
+                  Order ID: <span className="font-mono font-semibold text-[#334155]">{placedOrder.orderId}</span>
+                </p>
+              </div>
+              <div className="mx-auto max-w-sm space-y-1.5 rounded-2xl border border-[#e5e7eb] bg-[#f8fafc] p-4 text-left text-[13px]">
+                <div className="flex justify-between">
+                  <span className="text-[#64748b]">Order Status</span>
+                  <span className="font-semibold text-[#a34f00]">New · Awaiting review</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#64748b]">Payment Status</span>
+                  <span className="font-semibold text-[#a34f00]">Unpaid (Offline)</span>
+                </div>
+                <div className="flex justify-between border-t border-[#e2e8f0] pt-1.5">
+                  <span className="text-[#64748b]">Total Amount</span>
+                  <span className="font-bold tabular-nums text-[#0f172a]">
+                    {placedOrder.totalAmount ? formatINR(placedOrder.totalAmount) : "Confirmed on review"}
+                  </span>
+                </div>
+              </div>
+              <p className="mx-auto max-w-sm text-[12.5px] text-[#64748b]">
+                Our team will verify product availability and confirm your order. Offline payment updates will appear in your My Orders section.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="h-10 rounded-xl border border-[#e2e8f0] bg-white px-4 text-[13.5px] font-semibold text-[#334155] hover:bg-[#f8fafc]"
+                >
+                  Continue Browsing
+                </button>
+                <button
+                  type="button"
+                  onClick={onViewMyOrders}
+                  className="h-10 rounded-xl bg-[#f97316] px-5 text-[13.5px] font-semibold text-white hover:bg-[#ea580c]"
+                >
+                  View in My Orders
+                </button>
+              </div>
+            </div>
+          ) : step === "cart" ? (
+            items.length === 0 ? (
+              <div className="py-10 text-center">
+                <ShoppingCart size={28} className="mx-auto text-[#94a3b8]" aria-hidden />
+                <p className="mt-2.5 text-[15px] font-semibold text-[#0f172a]">Your shopping cart is empty</p>
+                <p className="mt-1 text-[13px] text-[#64748b]">Browse products on Home and tap + Add to add items to your cart.</p>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#f97316] px-5 text-[13.5px] font-semibold text-white hover:bg-[#ea580c]"
+                >
+                  Browse Products
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <ul className="divide-y divide-[#f1f5f9] rounded-2xl border border-[#e5e7eb] bg-[#f8fafc]/50">
+                  {items.map(({ product: p, qty }) => {
+                    const lineTotal = p.price ? p.price * qty : undefined;
+                    return (
+                      <li key={p.id} className="flex flex-wrap items-center gap-3 p-3">
+                        <div className="relative size-12 shrink-0 overflow-hidden rounded-xl border border-[#e5e7eb] bg-white">
+                          {p.image ? (
+                            <Image src={p.image} alt={p.name} fill unoptimized className="object-contain p-1" />
+                          ) : (
+                            <div className="grid size-full place-items-center text-[#ea580c]">
+                              <Package size={18} aria-hidden />
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[13.5px] font-semibold text-[#0f172a]">{p.name}</p>
+                          <p className="text-[12px] text-[#64748b]">
+                            {p.price ? `${formatINR(p.price)} / ${perUnitLabel(p.unit)}` : "Ask for price"}
+                            {lineTotal !== undefined && (
+                              <span className="ml-2 font-semibold text-[#0f172a]">= {formatINR(lineTotal)}</span>
+                            )}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center gap-1.5">
+                          <div className="flex h-9 items-center overflow-hidden rounded-xl border border-[#cbd5e1] bg-white">
+                            <button
+                              type="button"
+                              aria-label={`Decrease quantity of ${p.name}`}
+                              onClick={() => onSetQty(p.id, Math.max(1, qty - 1))}
+                              className="grid h-full w-8 place-items-center text-[#475569] hover:bg-[#f1f5f9]"
+                            >
+                              <Minus size={13} aria-hidden />
+                            </button>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`Quantity for ${p.name}`}
+                              value={String(qty)}
+                              onChange={(e) => {
+                                const v = parseFloat(e.target.value.replace(/[^0-9.]/g, ""));
+                                if (Number.isFinite(v) && v > 0) onSetQty(p.id, v);
+                              }}
+                              className="w-12 bg-transparent text-center text-[13.5px] font-semibold tabular-nums text-[#0f172a] focus:outline-none"
+                            />
+                            <button
+                              type="button"
+                              aria-label={`Increase quantity of ${p.name}`}
+                              onClick={() => onSetQty(p.id, qty + 1)}
+                              className="grid h-full w-8 place-items-center text-[#475569] hover:bg-[#f1f5f9]"
+                            >
+                              <Plus size={13} aria-hidden />
+                            </button>
+                          </div>
+                          <span className="hidden text-[11.5px] text-[#64748b] sm:inline">{unitLabel[p.unit] || p.unit}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${p.name} from cart`}
+                            onClick={() => onRemoveItem(p.id)}
+                            className="grid size-8 shrink-0 place-items-center rounded-xl text-[#94a3b8] hover:bg-[#fee2e2] hover:text-[#dc2626]"
+                          >
+                            <Trash2 size={15} aria-hidden />
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                <div className="rounded-2xl border border-[#e5e7eb] bg-[#f8fafc] p-3.5 text-[13.5px]">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#64748b]">Items in cart</span>
+                    <span className="font-semibold text-[#0f172a]">
+                      {items.length} products ({totalQtyCount} total units)
+                    </span>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between border-t border-[#e2e8f0] pt-2 text-[15px]">
+                    <span className="font-bold text-[#0f172a]">Total Order Amount</span>
+                    <span className="font-bold tabular-nums text-[#0f172a]">
+                      {subtotal > 0 ? formatINR(subtotal) : "Price on review"}
+                      {hasUnpriced && subtotal > 0 ? " + unpriced items" : ""}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )
+          ) : (
+            <div className="space-y-4">
+              {/* Contact Information */}
+              <div className="space-y-2.5 rounded-2xl border border-[#e5e7eb] bg-[#f8fafc]/60 p-3.5">
+                <p className="text-[13px] font-bold text-[#0f172a]">1. Verify Contact Information</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="Customer name" htmlFor={`${id}-cname`}>
+                    <input
+                      id={`${id}-cname`}
+                      className={inputClass}
+                      value={contactName}
+                      maxLength={80}
+                      onChange={(e) => setContactName(e.target.value)}
+                    />
+                  </Field>
+                  <Field label="Phone number" htmlFor={`${id}-cmobile`}>
+                    <input
+                      id={`${id}-cmobile`}
+                      className={inputClass}
+                      value={contactMobile}
+                      maxLength={20}
+                      onChange={(e) => setContactMobile(e.target.value)}
+                    />
+                  </Field>
+                </div>
+              </div>
+
+              {/* Delivery or Collection */}
+              <div className="space-y-3 rounded-2xl border border-[#e5e7eb] bg-[#f8fafc]/60 p-3.5">
+                <p className="text-[13px] font-bold text-[#0f172a]">2. Delivery or Collection Details</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFulfilment("delivery")}
+                    aria-pressed={fulfilment === "delivery"}
+                    className={`flex h-11 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition-colors ${
+                      fulfilment === "delivery"
+                        ? "border-[#f97316] bg-[#fff7ed] text-[#ea580c]"
+                        : "border-[#e2e8f0] bg-white text-[#475569] hover:text-[#0f172a]"
+                    }`}
+                  >
+                    <Truck size={16} aria-hidden />
+                    Delivery
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFulfilment("collection")}
+                    aria-pressed={fulfilment === "collection"}
+                    className={`flex h-11 items-center justify-center gap-2 rounded-xl border text-[13.5px] font-semibold transition-colors ${
+                      fulfilment === "collection"
+                        ? "border-[#f97316] bg-[#fff7ed] text-[#ea580c]"
+                        : "border-[#e2e8f0] bg-white text-[#475569] hover:text-[#0f172a]"
+                    }`}
+                  >
+                    <Store size={16} aria-hidden />
+                    Collection / Pickup
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {fulfilment === "delivery" ? (
+                    <Field label="Delivery village / site" htmlFor={`${id}-dest`}>
+                      <input
+                        id={`${id}-dest`}
+                        className={inputClass}
+                        placeholder="Enter delivery location"
+                        value={destination}
+                        maxLength={120}
+                        onChange={(e) => setDestination(e.target.value)}
+                      />
+                    </Field>
+                  ) : (
+                    <div className="rounded-xl border border-[#e2e8f0] bg-white px-3 py-2.5 text-[12.5px] text-[#475569]">
+                      <p className="font-semibold text-[#0f172a]">Godown Self-Collection</p>
+                      <p className="mt-0.5">Collect with your vehicle after confirmation.</p>
+                    </div>
+                  )}
+                  <Field label={fulfilment === "delivery" ? "Need it by" : "Collection date"} htmlFor={`${id}-by`} hint="Optional">
+                    <DatePicker id={`${id}-by`} label="Preferred date" value={deliverBy} onChange={setDeliverBy} min={todayISO()} clearable />
+                  </Field>
+                </div>
+
+                <Field label="Order note" htmlFor={`${id}-note`} hint="Optional">
+                  <input
+                    id={`${id}-note`}
+                    className={inputClass}
+                    placeholder="Any vehicle or unloading instructions"
+                    value={remarks}
+                    maxLength={300}
+                    onChange={(e) => setRemarks(e.target.value)}
+                  />
+                </Field>
+              </div>
+
+              {/* Offline Payment Notice + Total */}
+              <div className="rounded-2xl border border-[#fed7aa] bg-[#fff7ed]/60 p-3.5 text-[12.5px] text-[#9a3412]">
+                <p className="font-semibold">Offline Payment Process</p>
+                <p className="mt-0.5">
+                  No online payment is taken here. Employees confirm your order first, and payments are updated offline once received.
+                </p>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-[#e5e7eb] bg-[#f8fafc] px-4 py-3 text-[15px]">
+                <span className="font-bold text-[#0f172a]">Total Order Amount</span>
+                <span className="font-bold tabular-nums text-[#0f172a]">
+                  {subtotal > 0 ? formatINR(subtotal) : "Confirmed on review"}
+                </span>
+              </div>
+
+              {problem && (
+                <p role="alert" className="rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">
+                  {problem}
+                </p>
+              )}
+            </div>
+          )}
         </div>
-        <Field label="Note for us" htmlFor={`${id}-note`} hint="Optional">
-          <input id={`${id}-note`} className={inputClass} value={remarks} maxLength={300} onChange={(e) => setRemarks(e.target.value)} />
-        </Field>
-        {problem && (
-          <p role="alert" className="text-[14px] text-danger">
-            {problem}
-          </p>
+
+        {/* Footer Actions */}
+        {step !== "success" && items.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#f1f5f9] bg-[#f8fafc] px-4 py-3 sm:px-5">
+            {step === "cart" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="inline-flex h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 text-[13.5px] font-semibold text-[#334155] hover:bg-[#f1f5f9]"
+                >
+                  Continue Shopping
+                </button>
+                {signedIn || preview ? (
+                  <button
+                    type="button"
+                    onClick={goToCheckout}
+                    className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-[#f97316] px-5 text-[14px] font-semibold text-white hover:bg-[#ea580c] sm:flex-initial"
+                  >
+                    Proceed to Checkout
+                  </button>
+                ) : (
+                  <Link
+                    href="/portal/login"
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#f97316] px-5 text-[14px] font-semibold text-white hover:bg-[#ea580c] sm:flex-initial"
+                  >
+                    <LogIn size={15} aria-hidden />
+                    Login to Checkout
+                  </Link>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setStep("cart")}
+                  className="inline-flex h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 text-[13.5px] font-semibold text-[#334155] hover:bg-[#f1f5f9]"
+                >
+                  Back to Cart
+                </button>
+                <button
+                  type="button"
+                  onClick={submitOrder}
+                  disabled={pending}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-xl bg-[#f97316] px-5 text-[14px] font-semibold text-white hover:bg-[#ea580c] disabled:opacity-60 sm:flex-initial"
+                >
+                  {pending && <LoaderCircle size={15} className="animate-spin" aria-hidden />}
+                  {pending ? "Placing Order…" : "Place Order"}
+                </button>
+              </>
+            )}
+          </div>
         )}
-        <button
-          type="button"
-          onClick={send}
-          disabled={pending}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#0c192c] px-5 text-[15px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60 sm:w-auto"
-        >
-          {pending && <LoaderCircle size={17} className="animate-spin" aria-hidden />}
-          {pending ? "Sending…" : "Send order"}
-        </button>
       </div>
-    </section>
+    </div>
   );
 }

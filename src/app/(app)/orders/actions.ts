@@ -1,8 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canUserOpen } from "@/lib/access";
 import { cleanCharges } from "@/lib/sales";
-import { addOrder, backdatedProblem, deleteOrder, getCurrentUser, updateOrder, updateOrderStatus, type Order, type OrderStatus } from "@/lib/data";
+import {
+  addOrder,
+  backdatedProblem,
+  deleteOrder,
+  getCurrentUser,
+  updateOrder,
+  updateOrderPaymentStatus,
+  updateOrderStatus,
+  type Order,
+  type OrderPaymentStatus,
+  type OrderStatus,
+} from "@/lib/data";
 
 /**
  * New order: placed by the person signed in, whose name the order shows. The owner's own orders are approved at
@@ -25,18 +37,40 @@ export async function createOrderAction(input: Omit<Order, "id" | "orderNo">) {
 
 export async function updateOrderStatusAction(orderId: string, status: OrderStatus) {
   const me = await getCurrentUser();
-  // Approving is the owner's (admins'); cancelling the owner's or the office's.
-  if (status === "confirmed" && me.role !== "owner") return { ok: false as const, error: "Only an admin can approve orders." };
-  if (status === "cancelled" && me.role !== "owner" && me.role !== "office") return { ok: false as const, error: "Only an admin or the office can cancel orders." };
-  if (status !== "confirmed" && status !== "cancelled" && me.role !== "owner") return { ok: false as const, error: "Only an admin can change this." };
+  if (!canUserOpen(me.role, "/orders", me.accessPaths)) {
+    return { ok: false as const, error: "You don't have permission to update orders." };
+  }
   try {
     const order = await updateOrderStatus(orderId, status);
     revalidatePath("/orders");
+    revalidatePath("/orders/customer");
     revalidatePath(`/orders/${orderId}`);
+    revalidatePath("/portal");
     revalidatePath("/");
     return { ok: true as const, order };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Failed to update order" };
+  }
+}
+
+/** Authorized admin or employee updates offline payment status independently of order fulfilment status. */
+export async function updateOrderPaymentAction(
+  orderId: string,
+  input: { paymentStatus: OrderPaymentStatus; paidAmount?: number; paymentRef?: string },
+) {
+  const me = await getCurrentUser();
+  if (!canUserOpen(me.role, "/orders", me.accessPaths)) {
+    return { ok: false as const, error: "You don't have permission to update payment status." };
+  }
+  try {
+    const order = await updateOrderPaymentStatus(orderId, input);
+    revalidatePath("/orders");
+    revalidatePath("/orders/customer");
+    revalidatePath(`/orders/${orderId}`);
+    revalidatePath("/portal");
+    return { ok: true as const, order };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Failed to update payment status" };
   }
 }
 

@@ -6,7 +6,8 @@ import { useId, useState, useTransition } from "react";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
 import { DueChip } from "@/components/fleet/fleet-bits";
-import { Field, inputClass } from "@/components/ui/field";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Field } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import { formatDate } from "@/lib/format";
 import { updateVehiclePapers } from "./actions";
@@ -82,12 +83,12 @@ export function PapersEditor({
         >
           {docs.map((d) => (
             <Field key={d.key} label={d.label} htmlFor={`${id}-${d.key}`}>
-              <input
+              <DatePicker
                 id={`${id}-${d.key}`}
-                type="date"
-                className={inputClass}
+                label={d.label}
                 value={values[d.key] ?? ""}
-                onChange={(e) => setValues((v) => ({ ...v, [d.key]: e.target.value || undefined }))}
+                onChange={(v) => setValues((cur) => ({ ...cur, [d.key]: v || undefined }))}
+                clearable
               />
             </Field>
           ))}

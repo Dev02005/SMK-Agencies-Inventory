@@ -200,9 +200,9 @@ async function getNotifications(): Promise<Notice[]> {
 
   // Orders: new ones for the office to confirm, confirmed ones for the godown to load.
   for (const o of orders) {
-    if (o.status === "new") {
+    if (o.status === "new" || o.status === "under_review") {
       notices.push({ id: `order-new-${o.id}`, kind: "order", title: `New order from ${o.partyName}`, body: `Order ${o.orderNo}, taken by ${o.takenByName}. Confirm the rate and date.`, href: `/orders/${o.id}`, date: o.date, tone: "accent", roles: ["owner", "office"] });
-    } else if (o.status === "confirmed" || o.status === "partly_dispatched") {
+    } else if (o.status === "confirmed" || o.status === "processing" || o.status === "partly_dispatched") {
       notices.push({
         id: `order-load-${o.id}-${o.status}`,
         kind: "order",

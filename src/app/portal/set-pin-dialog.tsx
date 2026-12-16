@@ -1,20 +1,29 @@
 "use client";
 
-import { KeyRound, LoaderCircle } from "lucide-react";
+import { KeyRound, LoaderCircle, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState, useTransition } from "react";
 import { useToast } from "@/components/ui/toast";
 import { customerPinProblem } from "@/lib/password-rules";
-import { customerSignOut, setMyPin } from "./actions";
+import { setMyPin } from "./actions";
+
+const SKIP_KEY = "ska-portal-pin-skipped";
 
 /**
- * Shown on every visit until the party sets their own PIN: their first PIN is their mobile number, which others may
- * know. It has no close button; it goes away only once a new PIN is saved (or they sign out).
+ * Optional prompt shown when `requirePinChange` is enabled and the party hasn't set a custom PIN yet.
+ * Always dismissible via "Skip for now" or close button so setting a PIN is never mandatory.
  */
 export function SetPinDialog({ mobile }: { mobile?: string }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
+  const [dismissed, setDismissed] = useState(() => {
+    try {
+      return typeof window !== "undefined" && window.sessionStorage.getItem(SKIP_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
   const [pin, setPin] = useState("");
   const [again, setAgain] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
@@ -22,12 +31,24 @@ export function SetPinDialog({ mobile }: { mobile?: string }) {
 
   // The page behind stays still while the popup is open.
   useEffect(() => {
+    if (dismissed) return;
     const before = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = before;
     };
-  }, []);
+  }, [dismissed]);
+
+  if (dismissed) return null;
+
+  function skip() {
+    try {
+      window.sessionStorage.setItem(SKIP_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+    setDismissed(true);
+  }
 
   const typedProblem = pin.length === 6 ? customerPinProblem(pin, mobile) : undefined;
   const mismatch = again.length === 6 && pin !== again ? "The two PINs don't match." : undefined;
@@ -59,16 +80,24 @@ export function SetPinDialog({ mobile }: { mobile?: string }) {
         aria-modal="true"
         aria-labelledby={`${id}-title`}
         aria-describedby={`${id}-about`}
-        className="animate-sheet-up w-full rounded-t-[22px] bg-card p-6 shadow-[var(--shadow-sheet)] sm:max-w-[420px] sm:animate-pop-in sm:rounded-[22px] sm:shadow-[var(--shadow-raised)]"
+        className="animate-sheet-up relative w-full rounded-t-[22px] bg-card p-6 shadow-[var(--shadow-sheet)] sm:max-w-[420px] sm:animate-pop-in sm:rounded-[22px] sm:shadow-[var(--shadow-raised)]"
       >
+        <button
+          type="button"
+          onClick={skip}
+          aria-label="Skip setting PIN"
+          className="absolute right-4 top-4 grid size-9 place-items-center rounded-xl text-ink-secondary hover:bg-card-subtle hover:text-ink"
+        >
+          <X size={18} aria-hidden />
+        </button>
         <span className="grid size-11 place-items-center rounded-2xl bg-accent-soft text-accent">
           <KeyRound size={20} strokeWidth={2} aria-hidden />
         </span>
         <h2 id={`${id}-title`} className="mt-4 text-[20px] font-semibold tracking-[-0.3px] text-ink">
-          Set your own PIN
+          Set your own PIN (optional)
         </h2>
         <p id={`${id}-about`} className="mt-1 text-[14px] leading-relaxed text-ink-secondary">
-          You signed in with your mobile number. Choose a 6-digit PIN only you know, to keep your account private.
+          You signed in with your mobile number. You can set a 6-digit PIN for privacy, or skip to continue with your mobile number.
         </p>
 
         <form
@@ -129,11 +158,11 @@ export function SetPinDialog({ mobile }: { mobile?: string }) {
             {pending ? "Saving…" : "Save PIN"}
           </button>
         </form>
-        <form action={customerSignOut} className="mt-3 text-center">
-          <button type="submit" className="text-[13px] font-medium text-ink-secondary hover:text-ink">
-            Sign out instead
+        <div className="mt-3 text-center">
+          <button type="button" onClick={skip} className="h-10 w-full rounded-xl text-[14px] font-medium text-ink-secondary hover:bg-card-subtle hover:text-ink">
+            Skip for now
           </button>
-        </form>
+        </div>
       </div>
     </div>
   );

@@ -105,7 +105,7 @@ export async function saveSysAdminAccessAction(input: {
           enabled: Boolean(custRaw.enabled ?? true),
           blockedKinds: cleanIds(custRaw.blockedKinds),
           blockedPartyIds: cleanIds(custRaw.blockedPartyIds),
-          requirePinChange: Boolean(custRaw.requirePinChange ?? true),
+          requirePinChange: Boolean(custRaw.requirePinChange ?? false),
         },
       },
     };

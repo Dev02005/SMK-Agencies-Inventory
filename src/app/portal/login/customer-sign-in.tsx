@@ -17,7 +17,7 @@ const input =
 export function CustomerSignIn({
   firmPhone,
   portalEnabled = true,
-  requirePinChange = true,
+  requirePinChange = false,
 }: {
   firmPhone: string;
   portalEnabled?: boolean;

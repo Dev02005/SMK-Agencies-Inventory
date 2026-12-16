@@ -46,6 +46,12 @@ export function UserAccessFields({
     onChangeAccess([...current]);
   }
 
+  const hasMapping = activeSet.has("/people/mapping");
+
+  function toggleMappingPermission() {
+    togglePath("/people/mapping");
+  }
+
   function toggleCombineRole(extraRole: Role) {
     const rolePaths = defaultPathsForRole(extraRole);
     const current = new Set(accessPaths ?? defaultPaths);
@@ -94,6 +100,26 @@ export function UserAccessFields({
           </div>
         </div>
       )}
+
+      <div className="rounded-xl border border-hairline bg-card-subtle/60 p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[13px] font-medium text-ink">Sub-dealer mapping permission</p>
+            <p className="text-[12px] text-ink-tertiary">Not enabled by default — allocate only to employees who manage sub-dealer parties</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleMappingPermission}
+            aria-pressed={hasMapping}
+            className={cn(
+              "cursor-pointer rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors",
+              hasMapping ? "border-good/50 bg-good-soft text-good" : "border-hairline bg-card text-ink-secondary hover:text-ink",
+            )}
+          >
+            {hasMapping ? "✓ Sub-dealer mapping enabled" : "+ Grant sub-dealer mapping"}
+          </button>
+        </div>
+      </div>
 
       <div className="space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">

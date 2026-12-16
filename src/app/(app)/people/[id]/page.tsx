@@ -9,6 +9,7 @@ import { ButtonLink, iconButtonClass } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
+import { hasMappingPermission } from "@/lib/access";
 import { getCurrentUser, getEmployee, getGodowns, getToday, getVehicles } from "@/lib/data";
 import { PersonTabContent, PersonTabsNav, tabsFor, type PersonTab } from "./person-tabs";
 import { StaffEditor } from "./staff-editor";
@@ -33,15 +34,15 @@ async function Employee({ params, searchParams }: { params: PageProps<"/people/[
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const e = await getEmployee(id);
   if (!e) notFound();
-  // Their own tabs: tours, targets and parties for sales staff; pay and attendance for everyone but the owner.
-  const tabs = tabsFor(e.role);
+  // Individual tabs for this person; Sub-dealer mapping appears dynamically when permitted.
+  const canMap = hasMappingPermission(e);
+  const tabs = tabsFor({ role: e.role, accessPaths: e.accessPaths });
   const tab: PersonTab = tabs.find((t) => t.key === sp.tab)?.key ?? "overview";
   const [today, me, vehicles, godowns] = await Promise.all([getToday(), getCurrentUser(), getVehicles(), getGodowns()]);
   // Our own lorries and vans a driver can be put on, with who drives each now.
   const ownVehicles = vehicles
     .filter((v) => v.category !== "rented" && (v.kind === "lorry" || v.kind === "van"))
     .map((v) => ({ id: v.id, label: v.label, hint: [v.model, v.driverName && v.driverId !== e.id ? `driven by ${v.driverName}` : undefined].filter(Boolean).join(" · ") }));
-  const thisWeek = e.visits.filter((v) => v.date >= today).slice(0, 8);
   const thisMonth = today.slice(0, 7);
   const slip = e.slips.find((s) => s.month === thisMonth);
   const act = e.activity;
@@ -123,31 +124,38 @@ async function Employee({ params, searchParams }: { params: PageProps<"/people/[
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
-        {e.target ? (
-          <SectionCard title={`Targets · ${formatMonth(e.target.month)}`}>
+        <SectionCard
+          title="Cash & work"
+          action={
+            <ButtonLink href={`/money/cash/${e.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+              Cash book
+            </ButtonLink>
+          }
+        >
+          <DetailList
+            items={[
+              { label: "Cash balance", value: formatINR(act.cash.closing) },
+              { label: "Month advances", value: formatINR(act.cash.advances) },
+              { label: "Month spent", value: formatINR(act.cash.spent) },
+              ...(e.areas.length ? [{ label: "Areas", value: e.areas.join(", ") }] : []),
+              ...(e.vehicle ? [{ label: "Vehicle", value: e.vehicle }] : []),
+            ]}
+          />
+        </SectionCard>
+
+        {(e.target.sales > 0 || e.target.collections > 0 || canMap) && (
+          <SectionCard
+            title={`Targets · ${formatMonth(e.target.month)}`}
+            action={
+              <ButtonLink href={`/people/${e.id}?tab=targets`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                Edit target
+              </ButtonLink>
+            }
+          >
             <div className="space-y-4">
               <TargetBar label="Sales" actual={e.target.salesActual} target={e.target.sales} elapsed={e.target.monthElapsed} />
               <TargetBar label="Collections" actual={e.target.collectionsActual} target={e.target.collections} elapsed={e.target.monthElapsed} />
             </div>
-          </SectionCard>
-        ) : (
-          <SectionCard
-            title="Cash & work"
-            action={
-              <ButtonLink href={`/money/cash/${e.id}`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
-                Cash book
-              </ButtonLink>
-            }
-          >
-            <DetailList
-              items={[
-                { label: "Cash balance", value: formatINR(act.cash.closing) },
-                { label: "Month advances", value: formatINR(act.cash.advances) },
-                { label: "Month spent", value: formatINR(act.cash.spent) },
-                ...(e.areas.length ? [{ label: "Areas", value: e.areas.join(", ") }] : []),
-                ...(e.vehicle ? [{ label: "Vehicle", value: e.vehicle }] : []),
-              ]}
-            />
           </SectionCard>
         )}
 
@@ -392,9 +400,11 @@ async function Employee({ params, searchParams }: { params: PageProps<"/people/[
           title={`Parties (${e.parties.length})`}
           className="mt-4"
           action={
-            <ButtonLink href={`/people/${e.id}?tab=mapping`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
-              Change mapping
-            </ButtonLink>
+            canMap ? (
+              <ButtonLink href={`/people/${e.id}?tab=mapping`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
+                Change mapping
+              </ButtonLink>
+            ) : undefined
           }
         >
           <ul className="divide-y divide-hairline">
@@ -408,28 +418,6 @@ async function Employee({ params, searchParams }: { params: PageProps<"/people/[
                   {p.overdue30 > 0 && <Chip tone="warning">Overdue</Chip>}
                   <span className="text-[15px] tabular-nums text-ink">{formatBalance(p.balance)}</span>
                 </Link>
-              </li>
-            ))}
-          </ul>
-        </SectionCard>
-      )}
-
-      {thisWeek.length > 0 && (
-        <SectionCard
-          title="Tour plan"
-          className="mt-4"
-          action={
-            <ButtonLink href={`/people/${e.id}?tab=tours`} variant="secondary" size="sm" trailingIcon={ChevronRight}>
-              All visits
-            </ButtonLink>
-          }
-        >
-          <ul className="divide-y divide-hairline">
-            {thisWeek.map((v) => (
-              <li key={v.id} className="flex items-center gap-3 py-2.5">
-                <span className="w-16 shrink-0 text-[13px] text-ink-secondary">{formatShortDate(v.date)}</span>
-                <span className="min-w-0 flex-1 truncate text-[15px] text-ink">{v.partyName}</span>
-                <Chip tone={v.status === "completed" ? "good" : v.status === "planned" ? "accent" : "warning"}>{v.status}</Chip>
               </li>
             ))}
           </ul>

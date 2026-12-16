@@ -1,16 +1,18 @@
 "use client";
 
-import { CalendarCheck, ChevronLeft, ChevronRight, CircleCheck, Clock, X } from "lucide-react";
+import { CalendarCheck, CircleCheck, Clock, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
+import { CalendarPeriodGrid, CalendarPeriodHeader, type CalendarView } from "@/components/ui/calendar-period";
 import { Chip } from "@/components/ui/chip";
 import { DataTools } from "@/components/ui/data-tools";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
+import { partsOf } from "@/lib/calendar";
 import { cn } from "@/lib/cn";
 import type { AttendanceRecord, AttendanceStatus } from "@/lib/data";
 import { formatTime } from "@/lib/format";
@@ -24,7 +26,6 @@ const statusLabel: Record<AttendanceStatus, string> = { present: "Full day", hal
 const statusTone: Record<AttendanceStatus, "good" | "accent" | "neutral" | "danger"> = { present: "good", half: "accent", leave: "neutral", absent: "danger" };
 const viaLabel = { "sign-in": "signed in", self: "marked", admin: "set by admin" } as const;
 const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
-const monthName = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
 const dayName = new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", timeZone: "UTC" });
 
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
@@ -52,6 +53,12 @@ export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today, hid
   const [marking, startMark] = useTransition();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
+  const [calView, setCalView] = useState<CalendarView>("days");
+  const [attYear, attMonth1] = month.split("-").map(Number);
+  const attMonth = attMonth1 - 1;
+  const [yearStart, setYearStart] = useState(attYear - 5);
+  const todayParts = partsOf(today);
+  const setPeriod = (ny: number, nm: number) => setMonth(`${ny}-${String(nm + 1).padStart(2, "0")}`);
 
   const entries = isOwner ? all : mine;
   const onDay = (d: string) => entries.filter((a) => a.date === d);
@@ -87,22 +94,20 @@ export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today, hid
       )}
 
       <section className="surface p-4 md:p-6" aria-label="Attendance calendar">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setMonth((m) => shiftMonth(m, -1))} className="grid size-9 place-items-center rounded-full text-ink-secondary hover:bg-card-subtle hover:text-ink" aria-label="Previous month">
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <h2 className="text-[16px] font-semibold text-ink">{monthName.format(new Date(`${month}-01T00:00:00Z`))}</h2>
-          <button
-            type="button"
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
-            disabled={month >= today.slice(0, 7)}
-            className="grid size-9 place-items-center rounded-full text-ink-secondary hover:bg-card-subtle hover:text-ink disabled:opacity-30"
-            aria-label="Next month"
-          >
-            <ChevronRight size={18} aria-hidden />
-          </button>
-        </div>
-        <div className="grid grid-cols-7 gap-1 text-center">
+        <CalendarPeriodHeader
+          year={attYear}
+          month={attMonth}
+          view={calView}
+          onViewChange={setCalView}
+          yearStart={yearStart}
+          onYearStartChange={setYearStart}
+          onStepMonth={(by) => setMonth((cur) => shiftMonth(cur, by))}
+          onSelectPeriod={setPeriod}
+          max={today}
+          className="mb-3"
+        />
+        {calView === "days" ? (
+          <div className="grid grid-cols-7 gap-1 text-center">
           {weekdays.map((w) => (
             <span key={w} className="pb-1 text-[12px] font-medium text-ink-tertiary">
               {w}
@@ -143,7 +148,20 @@ export function AttendanceBoard({ myToday, mine, isOwner, all, staff, today, hid
               </button>
             );
           })}
-        </div>
+          </div>
+        ) : (
+          <CalendarPeriodGrid
+            view={calView}
+            year={attYear}
+            month={attMonth}
+            yearStart={yearStart}
+            todayYear={todayParts.y}
+            todayMonth={todayParts.m}
+            max={today}
+            onSelectPeriod={setPeriod}
+            onDone={() => setCalView("days")}
+          />
+        )}
         <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-ink-secondary">
           {isOwner ? (
             <>

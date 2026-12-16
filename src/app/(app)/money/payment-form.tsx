@@ -53,7 +53,8 @@ export function PaymentForm({
   const [bankAccountId, setBankAccountId] = useState(initial?.bankAccountId ?? "");
   const [reference, setReference] = useState(initial?.reference ?? "");
   const [date, setDate] = useState(initial?.date ?? today);
-  const [collectedBy, setCollectedBy] = useState((initial && "collectedBy" in initial ? initial.collectedBy : undefined) ?? "");
+  // Who had the cash: collected it (a receipt) or paid it out (a cash payment).
+  const [collectedBy, setCollectedBy] = useState((initial && "collectedBy" in initial ? initial.collectedBy : initial && "paidBy" in initial ? initial.paidBy : undefined) ?? "");
   const [memo, setMemo] = useState(initial?.remarks ?? "");
   const [remarks, setRemarks] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -101,7 +102,7 @@ export function PaymentForm({
       };
       const result = isReceipt
         ? await updateReceiptAction(initial.id, { ...common, collectedBy: collectedBy || undefined })
-        : await updatePaymentAction(initial.id, common);
+        : await updatePaymentAction(initial.id, { ...common, paidBy: mode === "cash" ? collectedBy || undefined : undefined });
       setSaving(false);
       if (!result.ok) {
         toast(result.error, "error");
@@ -149,6 +150,7 @@ export function PaymentForm({
         bankAccountId: selectedBankId,
         reference: reference.trim() || undefined,
         remarks: memo.trim() || undefined,
+        paidBy: mode === "cash" ? collectedBy || undefined : undefined,
       });
       setSaving(false);
       if (!result.ok) {
@@ -257,11 +259,11 @@ export function PaymentForm({
           <Field label="Date" htmlFor={`${id}-date`}>
             <DatePicker id={`${id}-date`} label="Date" value={date} onChange={setDate} />
           </Field>
-          {isReceipt && (
-            <Field label="Collected by" htmlFor={`${id}-by`}>
+          {(isReceipt || mode === "cash") && staff.length > 0 && (
+            <Field label={isReceipt ? "Collected by" : "Paid by"} htmlFor={`${id}-by`}>
               <Select
                 id={`${id}-by`}
-                label="Collected by"
+                label={isReceipt ? "Collected by" : "Paid by"}
                 value={collectedBy}
                 onChange={setCollectedBy}
                 options={[{ value: "", label: "At the office" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]}

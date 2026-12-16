@@ -1,5 +1,5 @@
 import type { ChipTone } from "@/components/ui/chip";
-import type { DefaultExpenseHead, OrderStatus, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
+import type { DefaultExpenseHead, OrderPaymentStatus, OrderStatus, PaymentMode, QuotationStatus, Role, SaleStatus } from "@/lib/data/types";
 import type { TransportMode } from "@/lib/sales";
 
 export const roleLabels: Record<Role, string> = {
@@ -54,11 +54,20 @@ export const expenseHeadLabel = (head: string, labels: Record<string, string> = 
   labels[head] ?? expenseHeadLabels[head] ?? head;
 
 export const orderStatus: Record<OrderStatus, { label: string; tone: ChipTone }> = {
-  new: { label: "Waiting approval", tone: "warning" },
-  confirmed: { label: "Approved", tone: "accent" },
+  new: { label: "New", tone: "warning" },
+  under_review: { label: "Under Review", tone: "warning" },
+  confirmed: { label: "Confirmed", tone: "accent" },
+  processing: { label: "Processing", tone: "accent" },
   partly_dispatched: { label: "Part sent", tone: "warning" },
   dispatched: { label: "Dispatched", tone: "good" },
+  completed: { label: "Completed", tone: "good" },
   cancelled: { label: "Cancelled", tone: "danger" },
+};
+
+export const orderPaymentStatus: Record<OrderPaymentStatus, { label: string; tone: ChipTone }> = {
+  unpaid: { label: "Unpaid", tone: "warning" },
+  partial: { label: "Part Paid", tone: "accent" },
+  paid: { label: "Paid", tone: "good" },
 };
 
 export const quotationStatus: Record<QuotationStatus, { label: string; tone: ChipTone }> = {

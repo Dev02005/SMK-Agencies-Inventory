@@ -11,7 +11,7 @@ import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { FilterChips } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import { defaultPathsForRole } from "@/lib/access";
+import { defaultPathsForRole, hasMappingPermission } from "@/lib/access";
 import type { Role } from "@/lib/data/types";
 import { roleLabels } from "@/lib/labels";
 import { typedMobile } from "@/lib/mobile";
@@ -145,6 +145,14 @@ export function StaffEditor({
             <dt className="text-ink-secondary">Screen access</dt>
             <dd>
               <Chip tone={person.accessPaths ? "accent" : "neutral"}>{accessSummary}</Chip>
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-4">
+            <dt className="text-ink-secondary">Sub-dealer mapping</dt>
+            <dd>
+              <Chip tone={hasMappingPermission(person) ? "good" : "neutral"}>
+                {hasMappingPermission(person) ? "Enabled" : "Not allocated"}
+              </Chip>
             </dd>
           </div>
           {person.role === "driver" && <Row label="Vehicle" value={person.vehicleLabel ?? "Not assigned"} warn={!person.vehicleLabel} />}

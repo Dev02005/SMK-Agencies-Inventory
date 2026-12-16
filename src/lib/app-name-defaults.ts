@@ -56,7 +56,7 @@ export const DEFAULT_CUSTOMER_ACCESS: CustomerAccessConfig = {
   enabled: true,
   blockedKinds: [],
   blockedPartyIds: [],
-  requirePinChange: true,
+  requirePinChange: false,
 };
 
 export const DEFAULT_EMPLOYEE_PUBLIC: EmployeePublicCopy = {

@@ -1,12 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canUserOpen } from "@/lib/access";
 import { getCurrentUser, getParties, updateParty } from "@/lib/data";
 
-/** People › Sub-dealer mapping: moves a party to a different staff member (or to Office), owner and office only. */
+/** People › Sub-dealer mapping: moves a party to a different staff member (or to Office), for owner or permitted users. */
 export async function reassignPartyAction(partyId: string, staffId: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   const user = await getCurrentUser();
-  if (user.role !== "owner" && user.role !== "office") return { ok: false, problem: "Only the owner and the office can reassign parties." };
+  if (!canUserOpen(user.role, "/people/mapping", user.accessPaths)) {
+    return { ok: false, problem: "You don't have permission for Sub-dealer mapping." };
+  }
   const party = (await getParties()).find((p) => p.id === String(partyId));
   if (!party) return { ok: false, problem: "This party is no longer there." };
   const ok = await updateParty(party.id, {

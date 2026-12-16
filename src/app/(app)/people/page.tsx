@@ -7,6 +7,7 @@ import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
+import { hasMappingPermission } from "@/lib/access";
 import { getDesignations, getDrivers, getEmployees, getGodowns, getProfiles } from "@/lib/data";
 import { roleLabels } from "@/lib/labels";
 import { OwnerPage } from "@/components/auth/owner-only";
@@ -77,6 +78,7 @@ async function Staff() {
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{a.fullName}</span>
                       <Chip tone="accent">{a.id === admins[0].id ? "Owner" : "Admin"}</Chip>
+                      {hasMappingPermission(a) && <Chip tone="good">Sub-dealer mapping</Chip>}
                       {a.accessPaths && <Chip tone="neutral">Custom ({a.accessPaths.length})</Chip>}
                     </span>
                     <span className="mt-0.5 block text-[13px] text-ink-secondary">{designations[a.id] ?? "Admin"}</span>
@@ -125,6 +127,7 @@ async function Staff() {
                       <span className="flex flex-wrap items-center gap-2">
                         <span className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{e.fullName}</span>
                         <Chip>{roleLabels[e.role]}</Chip>
+                        {hasMappingPermission(e) && <Chip tone="good">Sub-dealer mapping</Chip>}
                         {e.accessPaths && <Chip tone="accent">Custom ({e.accessPaths.length})</Chip>}
                       </span>
                       <span className="mt-0.5 block text-[13px] text-ink-secondary">{e.designation}</span>

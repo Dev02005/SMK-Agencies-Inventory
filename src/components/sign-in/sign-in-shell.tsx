@@ -141,8 +141,10 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
           </>
         ) : (
           <>
-            {/* Customers: a blueprint grid and a house going up, drawn in line, with bags in the saffron of the logo */}
-            <div className="blueprint-grid absolute inset-0 pointer-events-none" aria-hidden="true" />
+            <div
+              className="absolute -top-24 -left-24 size-80 rounded-full bg-teal/10 blur-3xl pointer-events-none"
+              aria-hidden="true"
+            />
             <div
               className="absolute -bottom-24 right-0 size-96 rounded-full bg-brand/8 blur-3xl pointer-events-none motion-safe:animate-glow"
               aria-hidden="true"

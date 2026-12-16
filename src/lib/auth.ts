@@ -42,11 +42,16 @@ export async function requireSysAdmin() {
   return session;
 }
 
-/** The signed-in portal customer's party id, or a trip to the customer sign-in page. proxy.ts checks this first. */
-export async function requireCustomer() {
+/** Returns the signed-in portal customer's party id if present, else null (never redirects). */
+export async function getOptionalCustomerSession() {
   const token = (await cookies()).get(CUSTOMER_COOKIE)?.value;
   await connection();
-  const session = readCustomerSession(token);
+  return readCustomerSession(token);
+}
+
+/** The signed-in portal customer's party id, or a trip to the customer sign-in page. proxy.ts checks this first. */
+export async function requireCustomer() {
+  const session = await getOptionalCustomerSession();
   if (!session) redirect("/portal/login");
   return session;
 }

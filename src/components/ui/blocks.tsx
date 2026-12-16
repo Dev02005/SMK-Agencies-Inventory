@@ -1,5 +1,6 @@
-import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
+import { ButtonLink } from "./button";
 import { cn } from "@/lib/cn";
 export { IconBadge, iconBadgeClass, Squircle, type IconBadgeTone, type IconBadgeSize } from "./icon-badge";
 
@@ -112,12 +113,12 @@ export function StatRow({ children, className, label = "Summary" }: { children: 
   );
 }
 
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+/** The way back to the page above, as a proper button (left arrow and the page's name), on every page that has one. */
+export function BackLink({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
   return (
-    // 44px tall for thumbs; the negative margins keep it taking the same space as one line of text.
-    <Link href={href} className="-mt-2.5 mb-[-7px] flex h-11 w-fit items-center text-[15px] text-link hover:underline print:hidden">
-      ‹ {children}
-    </Link>
+    <ButtonLink href={href} variant="secondary" size="sm" icon={ChevronLeft} className={cn("mb-3 h-9 w-fit rounded-full pl-2.5 pr-3.5 text-[14px] print:hidden", className)}>
+      {children}
+    </ButtonLink>
   );
 }
 

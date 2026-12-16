@@ -28,6 +28,8 @@ const access: [path: string, roles: Role[]][] = [
   ["/parties", ["owner", "office", "field"]],
   ["/stock/lorries", ["owner"]],
   ["/stock", ["owner", "office", "godown"]],
+  // Closed by default: admin allocates Sub-dealer mapping per account during creation or editing.
+  ["/people/mapping", []],
   ["/people", ["owner"]],
   ["/fleet", ["owner"]],
   ["/analytics", ["owner", "office"]],
@@ -68,6 +70,7 @@ export const ACCESS_MODULES: AccessModule[] = [
   { path: "/stock", label: "Stock", group: "Inventory", hint: "Godown stock & movements" },
   { path: "/stock/lorries", label: "Lorry stock", group: "Inventory", hint: "Unsold stock on lorries" },
   { path: "/people", label: "People", group: "Team", hint: "Staff, roles, access & activity" },
+  { path: "/people/mapping", label: "Sub-dealer mapping", group: "Team", hint: "Allocate sub-dealer parties to this employee" },
   { path: "/fleet", label: "Fleet", group: "Team", hint: "Drivers, rented vehicles, trips, freight & GPS" },
   { path: "/analytics", label: "Analytics", group: "Insights & Private", hint: "ERP charts & KPI insights" },
   { path: "/reports", label: "Reports", group: "Insights & Private", hint: "Daybook, sales, ageing & exports" },
@@ -112,6 +115,11 @@ export function rolesFor(pathname: string): Role[] {
 /** Whether someone with this role may open the path. The owner may open everything (and previews the rest with View as). */
 export function canOpen(role: Role, pathname: string): boolean {
   return role === "owner" || rolesFor(pathname).includes(role);
+}
+
+/** Explicit per-person sub-dealer mapping permission (dynamic via `accessPaths`, never granted by default). */
+export function hasMappingPermission(person: { accessPaths?: string[] }): boolean {
+  return Boolean(person.accessPaths?.includes("/people/mapping"));
 }
 
 /** Checks per-user custom `accessPaths` first when defined, otherwise falls back to role defaults (`canOpen`). */

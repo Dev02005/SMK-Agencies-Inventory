@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, X } from "lucide-react";
+import { Building2, Plus, RotateCcw, X } from "lucide-react";
 import { useId, useState, useEffect, useMemo, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -463,27 +463,23 @@ export function NewSaleForm({
           save();
         }}
       >
-        <div className="flex items-center justify-between px-1">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <p className="text-[13px] text-ink-secondary">
             Billed from <span className="font-medium text-ink">{firm.name}</span>
             {firm.gstin && <span className="tabular-nums"> · GSTIN {firm.gstin}</span>}
             {firm.id !== primaryFirmId && <span className="font-medium text-warning"> · not the primary firm</span>}
-            {firms.length > 1 && (
-              <>
-                {" · "}
-                <button type="button" onClick={() => setChangingFirm((c) => !c)} aria-expanded={changingFirm} className="font-medium text-link hover:underline">
-                  {changingFirm ? "Done" : "Change firm"}
-                </button>
-              </>
-            )}
           </p>
-          <button
-            type="button"
-            onClick={resetForm}
-            className="text-[12px] font-medium text-ink-secondary hover:text-ink hover:underline"
-          >
-            Clear form
-          </button>
+          {/* Proper buttons, like every other action on the page. */}
+          <span className="flex items-center gap-2">
+            {firms.length > 1 && (
+              <Button type="button" variant="secondary" size="sm" icon={Building2} onClick={() => setChangingFirm((c) => !c)} aria-expanded={changingFirm}>
+                {changingFirm ? "Done" : "Change firm"}
+              </Button>
+            )}
+            <Button type="button" variant="secondary" size="sm" icon={RotateCcw} onClick={resetForm}>
+              Clear form
+            </Button>
+          </span>
         </div>
         {changingFirm && (
           <FirmPicker

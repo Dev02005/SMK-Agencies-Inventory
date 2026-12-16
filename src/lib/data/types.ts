@@ -23,6 +23,10 @@ export type Firm = {
   primary: boolean;
   /** The business bank account printed on this firm's quotations (Settings › Firm details). */
   quoteBankId?: string;
+  /** The firm's own logo, uploaded in Settings › Firm details (an image data URL); served at /firm-logo/{id}. */
+  logo?: string;
+  /** Changes with each new logo, so pages and PDFs load the new one at once. */
+  logoVersion?: string;
 };
 export type Godown = {
   id: string;
@@ -193,6 +197,8 @@ export type Payment = {
   bankBranch?: string;
   firmId?: string;
   firmName?: string;
+  /** Cash only: the employee who paid it out; none means it was paid at the office. */
+  paidBy?: string;
 };
 
 export type Purchase = {
@@ -534,7 +540,22 @@ export type SalarySlip = {
   paidOn?: string;
 };
 
-export type OrderStatus = "new" | "confirmed" | "partly_dispatched" | "dispatched" | "cancelled";
+export type OrderStatus =
+  | "new"
+  | "under_review"
+  | "confirmed"
+  | "processing"
+  | "partly_dispatched"
+  | "dispatched"
+  | "completed"
+  | "cancelled";
+
+export type OrderPaymentStatus = "unpaid" | "partial" | "paid";
+
+export type OrderLine = { productId: string; qty: number; rate?: number; amount?: number };
+
+export const isOpenOrderStatus = (status: OrderStatus): boolean =>
+  status !== "dispatched" && status !== "completed" && status !== "cancelled";
 
 export type Order = {
   id: string;
@@ -545,16 +566,27 @@ export type Order = {
   source: "staff" | "phone" | "sub_dealer" | "customer";
   /** Who placed it: the signed-in staff member's id, or the customer's party id for a portal order. */
   takenBy: string;
+  /** Customer checkout choice: delivery to site/address or self-collection at godown. */
+  fulfilment?: "delivery" | "collection";
+  contactName?: string;
+  contactMobile?: string;
   deliverBy?: string;
   destination?: string;
   /** The godown it is loaded from; only that godown's in-charges see the order. */
   godownId?: string;
-  lines: { productId: string; qty: number }[];
+  lines: OrderLine[];
+  /** Computed order total from item prices at checkout (sum of priced line amounts). */
+  totalAmount?: number;
   /** Bills raised against this order, in the order they were dispatched. */
   saleIds: string[];
   /** Extra charges named on the order (Hamali, Loading…), carried to the bill when it is made. */
   charges?: BillCharge[];
   status: OrderStatus;
+  /** Separate offline payment tracking controlled by authorized staff in the admin panel. */
+  paymentStatus?: OrderPaymentStatus;
+  paidAmount?: number;
+  paymentRef?: string;
+  paymentUpdatedAt?: string;
   remarks?: string;
 };
 

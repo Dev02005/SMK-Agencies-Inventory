@@ -1,8 +1,7 @@
-import { ArrowLeft } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BackLink } from "@/components/ui/blocks";
 import { QuotationSheet } from "@/components/print/quotation-sheet";
 import { requireCustomer } from "@/lib/auth";
 import { getCustomerQuotations, getOwnerName, getQuotationFirm } from "@/lib/data";
@@ -30,9 +29,9 @@ async function QuotationForCustomer({ params }: { params: PageProps<"/portal/quo
   return (
     <main className="mx-auto w-full max-w-[860px] px-4 pb-16 pt-5 md:px-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Link href="/portal" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-accent hover:underline">
-          <ArrowLeft size={16} strokeWidth={2} aria-hidden /> Your account
-        </Link>
+        <BackLink href="/portal" className="mb-0">
+          Your account
+        </BackLink>
         <DownloadQuotation
           quotation={quotation}
           firm={{ name: firm.name, address: firm.address, gstin: firm.gstin, phone: firm.phone, bank: firm.bank }}

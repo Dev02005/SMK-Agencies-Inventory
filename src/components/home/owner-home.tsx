@@ -167,7 +167,7 @@ async function Dashboard() {
   ].filter((section) => section.count > 0);
   const cashWithStaff = d.cashWithStaff.reduce((s, p) => s + p.amount, 0);
   const orderReminders: OrderReminder[] = orders
-    .filter((o) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched")
+    .filter((o) => o.status === "new" || o.status === "under_review" || o.status === "confirmed" || o.status === "processing" || o.status === "partly_dispatched")
     .map((o) => {
       const remaining = o.lines.map((l) => ({ productId: l.productId, qty: Math.max(0, l.qty - l.dispatched) })).filter((l) => l.qty > 0);
       return {

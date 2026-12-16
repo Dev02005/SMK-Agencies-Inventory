@@ -39,7 +39,7 @@ async function PrintBill({ params }: { params: PageProps<"/sales/[id]/print">["p
   return (
     <div className="animate-fade-up">
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <BackLink href={`/sales/${sale.id}`}>Bill {sale.billNo}</BackLink>
+        <BackLink href={`/sales/${sale.id}`} className="mb-0">Bill {sale.billNo}</BackLink>
         <PrintButton label="Print bill" />
       </div>
       <PrintSheet>

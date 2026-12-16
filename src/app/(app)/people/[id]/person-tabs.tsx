@@ -3,7 +3,8 @@ import { TargetBar } from "@/components/people/target-bar";
 import { SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
-import { getAllAttendance, getCurrentUser, getEmployees, getLoans, getParties, getSalarySheet, getTargets, getToday, getVisits } from "@/lib/data";
+import { hasMappingPermission } from "@/lib/access";
+import { getAllAttendance, getCurrentUser, getEmployees, getLoans, getParties, getPersonTarget, getSalarySheet, getToday } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
 import { formatDate, formatINR, formatNumber, shiftMonth } from "@/lib/format";
 import { isBuyer } from "@/lib/party-kinds";
@@ -11,17 +12,18 @@ import { AttendanceBoard } from "../../attendance/attendance-board";
 import { MappingBoard } from "../mapping/mapping-board";
 import { SalarySheet } from "../salary/salary-sheet";
 import { EditTarget } from "../targets/edit-target";
-import { ToursBoard } from "../tours/tours-board";
 
-export type PersonTab = "overview" | "tours" | "targets" | "mapping" | "salary" | "attendance";
+export type PersonTab = "overview" | "targets" | "mapping" | "salary" | "attendance";
 
-/** The tabs one person has: sales staff get tours, targets and their parties; everyone but the owner pay and attendance. */
-export function tabsFor(role: Role): { key: PersonTab; label: string }[] {
-  const field = role === "field";
+/** Individual tabs for each person: Overview, Attendance, dynamic Sub-dealer mapping (permission-based), Targets & Salary. */
+export function tabsFor(person: { role: Role; accessPaths?: string[] }): { key: PersonTab; label: string }[] {
+  const canMap = hasMappingPermission(person);
   return [
     { key: "overview", label: "Overview" },
-    ...(field ? [{ key: "tours" as const, label: "Tours" }, { key: "targets" as const, label: "Targets" }, { key: "mapping" as const, label: "Sub-dealer mapping" }] : []),
-    ...(role !== "owner" ? [{ key: "salary" as const, label: "Salary & loans" }, { key: "attendance" as const, label: "Attendance" }] : []),
+    { key: "attendance", label: "Attendance" },
+    ...(canMap ? [{ key: "mapping" as const, label: "Sub-dealer mapping" }] : []),
+    { key: "targets", label: "Targets" },
+    ...(person.role !== "owner" ? [{ key: "salary" as const, label: "Salary & loans" }] : []),
   ];
 }
 
@@ -47,14 +49,9 @@ export function PersonTabsNav({ id, tabs, current }: { id: string; tabs: { key: 
 
 /** One tab's content, for this person only. */
 export async function PersonTabContent({ id, name, tab }: { id: string; name: string; tab: Exclude<PersonTab, "overview"> }) {
-  if (tab === "tours") {
-    const [visits, today] = await Promise.all([getVisits(), getToday()]);
-    return <ToursBoard visits={visits.filter((v) => v.profileId === id)} staff={[{ id, name }]} today={today} />;
-  }
-
   if (tab === "targets") {
-    const target = (await getTargets()).find((t) => t.profileId === id);
-    if (!target) return <SectionCard>No target yet: {name} needs parties assigned under Sub-dealer mapping first.</SectionCard>;
+    const [target, parties] = await Promise.all([getPersonTarget(id), getParties()]);
+    const hasParties = parties.some((p) => p.assignedTo === id);
     return (
       <SectionCard
         title="This month's targets"
@@ -65,6 +62,11 @@ export async function PersonTabContent({ id, name, tab }: { id: string; name: st
           </span>
         }
       >
+        <p className="mb-3 text-[12.5px] text-ink-secondary">
+          {hasParties
+            ? `Based on bills and collections from sub-dealer parties mapped to ${name}.`
+            : `Based on bills created and receipts collected by ${name} this month.`}
+        </p>
         <div className="space-y-4">
           <TargetBar label="Sales" actual={target.salesActual} target={target.sales} elapsed={target.monthElapsed} />
           <TargetBar label="Collections" actual={target.collectionsActual} target={target.collections} elapsed={target.monthElapsed} />

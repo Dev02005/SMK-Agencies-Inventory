@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBusinessBankOptions, getFirm, getParties } from "@/lib/data";
+import { getBusinessBankOptions, getProfiles, getFirm, getParties } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { ModeChooser, modeFrom } from "../../mode-chooser";
 import { PaymentForm } from "../../payment-form";
@@ -38,7 +38,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/money/
         <ModeChooser kind="payment" />
       </>
     );
-  const [parties, firm, banks] = await Promise.all([getParties(), getFirm(), getBusinessBankOptions()]);
+  const [parties, firm, banks, profiles] = await Promise.all([getParties(), getFirm(), getBusinessBankOptions(), getProfiles()]);
   return (
     <>
       {header}
@@ -47,7 +47,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/money/
       parties={parties
         .filter((p) => p.kind === "company" || p.kind === "lorry_owner")
         .map((p) => ({ id: p.id, name: p.name, place: p.place, balance: p.balance }))}
-      staff={[]}
+      staff={profiles.filter((p) => p.active && p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName }))}
       banks={banks}
       today={todayISO()}
       firm={{ name: firm.name, phone: firm.phone, address: firm.address }}

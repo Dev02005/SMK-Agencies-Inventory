@@ -50,7 +50,7 @@ function cleanCustomerAccess(raw: unknown): CustomerAccessConfig {
     enabled: Boolean(r.enabled ?? true),
     blockedKinds: cleanIds(r.blockedKinds),
     blockedPartyIds: cleanIds(r.blockedPartyIds),
-    requirePinChange: Boolean(r.requirePinChange ?? true),
+    requirePinChange: Boolean(r.requirePinChange ?? false),
   };
 }
 

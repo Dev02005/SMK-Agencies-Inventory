@@ -16,6 +16,7 @@ import { RowActions } from "@/components/ui/row-actions";
 import { useViewAs } from "@/lib/roles";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Order, OrderStatus, Product } from "@/lib/data/types";
+import { isOpenOrderStatus } from "@/lib/data/types";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatShortDate } from "@/lib/format";
 import { orderStatus } from "@/lib/labels";
@@ -28,7 +29,7 @@ type View = "pending" | OrderStatus | "all";
 type Sort = "newest" | "oldest" | "deliver";
 const sortLabels: Record<Sort, string> = { newest: "Newest first", oldest: "Oldest first", deliver: "Delivery date, soonest" };
 
-const isPending = (o: Row) => o.status === "new" || o.status === "confirmed" || o.status === "partly_dispatched";
+const isPending = (o: Row) => isOpenOrderStatus(o.status);
 
 /** Orders: on the main page only the latest, with See all; on See all every order, with filters (This month first). */
 export function OrdersBoard({ orders, products, today, recent = false }: { orders: Row[]; products: Product[]; today: string; recent?: boolean }) {
@@ -38,7 +39,7 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
     <RowActions
       what={`Order #${o.orderNo}`}
       // Staff change an order only while it waits for approval; an admin while it is still open.
-      editHref={o.status === "dispatched" || o.status === "cancelled" || (role !== "owner" && o.status !== "new") ? undefined : `/orders/${o.id}/edit`}
+      editHref={!isOpenOrderStatus(o.status) || (role !== "owner" && o.status !== "new") ? undefined : `/orders/${o.id}/edit`}
       onDelete={role === "owner" ? () => deleteOrderAction(o.id) : undefined}
     />
   );
@@ -90,9 +91,13 @@ export function OrdersBoard({ orders, products, today, recent = false }: { order
   };
   const viewOptions: { value: View; label: string }[] = [
     { value: "pending", label: `Pending (${orders.filter(isPending).length})` },
-    { value: "new", label: `Waiting approval (${orders.filter((o) => o.status === "new").length})` },
+    { value: "new", label: `New (${orders.filter((o) => o.status === "new").length})` },
+    { value: "under_review", label: `Under Review (${orders.filter((o) => o.status === "under_review").length})` },
     { value: "confirmed", label: `Confirmed (${orders.filter((o) => o.status === "confirmed").length})` },
+    { value: "processing", label: `Processing (${orders.filter((o) => o.status === "processing").length})` },
     { value: "dispatched", label: "Dispatched" },
+    { value: "completed", label: "Completed" },
+    { value: "cancelled", label: "Cancelled" },
     { value: "all", label: "All orders" },
   ];
   const pendingLines = orders.filter(isPending).flatMap((o) => o.lines.map((l) => ({ productId: l.productId, qty: l.qty - l.dispatched })));

@@ -29,10 +29,11 @@ export function proxy(request: NextRequest) {
     return sysadmin ? NextResponse.next() : clearCookie(NextResponse.redirect(new URL("/sysadmin/login", request.url)), sysadminToken, SYSADMIN_COOKIE);
   }
 
-  // The customer portal has its own sign-in and session (lib/customer-session.ts); a staff session doesn't open it.
+  // The customer portal storefront (/portal) can be browsed freely; customer account data & sub-routes require sign-in.
   const customer = readCustomerSession(request.cookies.get(CUSTOMER_COOKIE)?.value);
   if (pathname === "/portal/login") return customer ? to("/portal") : NextResponse.next();
-  if (pathname === "/portal" || pathname.startsWith("/portal/")) return customer ? NextResponse.next() : to("/portal/login");
+  if (pathname === "/portal") return NextResponse.next();
+  if (pathname.startsWith("/portal/")) return customer ? NextResponse.next() : to("/portal/login");
 
   if (pathname === "/login") {
     // An open app sends itself here at midnight; that always ends the session, even if this device's clock runs fast.
@@ -55,8 +56,9 @@ function clearCookie(response: NextResponse, token: string | undefined, name: st
 }
 
 export const config = {
-  // Everything except build files, icons, the manifest, the service worker, robots/sitemap, the share image and the offline page.
+  // Everything except build files, icons, the manifest, the service worker, robots/sitemap, the share image, the offline
+  // page and the firms' logos (public: they are on the sign-in page and every bill).
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|sw.js|robots.txt|sitemap.xml|opengraph-image|offline|.*\\..*).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon|apple-icon|manifest.webmanifest|sw.js|robots.txt|sitemap.xml|opengraph-image|offline|firm-logo|.*\\..*).*)",
   ],
 };

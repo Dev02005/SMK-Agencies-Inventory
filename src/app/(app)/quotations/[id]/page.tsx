@@ -39,7 +39,7 @@ async function QuotationDocument({ params }: { params: PageProps<"/quotations/[i
     <div className="animate-fade-up">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-3">
-          <BackLink href="/quotations">Quotations</BackLink>
+          <BackLink href="/quotations" className="mb-0">Quotations</BackLink>
           <Chip tone={status.tone}>{status.label}</Chip>
         </div>
         <div className="flex flex-wrap gap-2">

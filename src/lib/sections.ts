@@ -69,10 +69,10 @@ const sections: Section[] = [
   {
     href: "/orders",
     title: "Orders",
-    description: "Orders dashboard and pending orders",
+    description: "Staff & customer orders, stock checks and fulfilment status",
     icon: ClipboardList,
     tone: "saffron",
-    action: { label: "New order", href: "/orders/new" },
+    action: { label: "Customer orders", href: "/orders/customer" },
     roles: rolesFor("/orders"),
   },
   {
@@ -164,14 +164,6 @@ const sections: Section[] = [
     action: { label: "New purchase", href: "/purchases/new" },
   },
   {
-    href: "/people",
-    title: "People",
-    description: "Staff, tours, targets and salary",
-    icon: IdCard,
-    tone: "purple",
-    roles: rolesFor("/people"),
-  },
-  {
     href: "/attendance",
     title: "Attendance",
     description: "Mark your attendance for today; the owner verifies it",
@@ -186,6 +178,14 @@ const sections: Section[] = [
     icon: Truck,
     tone: "purple",
     roles: rolesFor("/fleet"),
+  },
+  {
+    href: "/people",
+    title: "People",
+    description: "Staff, attendance, targets and salary",
+    icon: IdCard,
+    tone: "purple",
+    roles: rolesFor("/people"),
   },
   {
     href: "/analytics",
@@ -231,7 +231,7 @@ export const sidebarGroups: { label?: string; icon?: LucideIcon; tone?: Tone; it
   { label: "Inventory", tone: "teal", icon: Warehouse, items: ["/purchases", "/stock"].map(byHref) },
   { label: "Money", tone: "green", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
   { label: "Customers", tone: "amber", icon: Contact, items: ["/parties", "/customer-app"].map(byHref) },
-  { label: "Team", tone: "purple", icon: BriefcaseBusiness, items: ["/people", "/attendance", "/fleet"].map(byHref) },
+  { label: "Team", tone: "purple", icon: BriefcaseBusiness, items: ["/attendance", "/fleet", "/people"].map(byHref) },
   { label: "Insights", tone: "sky", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
   // One page each: a straight link, no group to open first.
   { items: [byHref("/personal")] },

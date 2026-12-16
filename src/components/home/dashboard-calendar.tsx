@@ -1,9 +1,10 @@
 "use client";
 
-import { BellRing, CalendarDays, Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Package } from "lucide-react";
+import { BellRing, CalendarDays, Check, Package } from "lucide-react";
 import Link from "next/link";
 import { Suspense, useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { listQuickNotes, markQuickNoteDone } from "@/app/(app)/quick-note-actions";
+import { CalendarPeriodGrid, CalendarPeriodHeader, type CalendarView } from "@/components/ui/calendar-period";
 import { useDateFilterControl } from "@/components/ui/date-filter";
 import { useToast } from "@/components/ui/toast";
 import { MONTH_NAMES, WEEKDAYS_SHORT, daysInMonth, isoOf, monthGrid, moveCalendarFocus, partsOf, shiftCalendarMonths } from "@/lib/calendar";
@@ -119,7 +120,10 @@ function LiveDashboardCalendar({
     return () => window.removeEventListener(NOTES_CHANGE_EVENT, onNotes);
   }, []);
 
-  const { y, m } = partsOf(focus);
+  const { y, m, d } = partsOf(focus);
+  const todayParts = partsOf(today);
+  const [calView, setCalView] = useState<CalendarView>("days");
+  const [yearStart, setYearStart] = useState(y - 5);
   const days = useMemo(() => monthGrid(y, m), [y, m]);
   const monthKey = `${y}-${String(m + 1).padStart(2, "0")}`;
 
@@ -204,6 +208,7 @@ function LiveDashboardCalendar({
   const isRange = filter.kind === "7d" || filter.kind === "month" || filter.kind === "range";
 
   function selectDay(iso: string) {
+    setCalView("days");
     setFocus(iso);
     if (iso === today) {
       go({ preset: "today" });
@@ -213,6 +218,7 @@ function LiveDashboardCalendar({
   }
 
   function selectViewedMonth() {
+    setCalView("days");
     if (monthKey === today.slice(0, 7)) {
       go({ preset: "month" });
     } else {
@@ -249,16 +255,9 @@ function LiveDashboardCalendar({
     });
   }
 
-  const stepButton = (by: number, label: string, Icon: typeof ChevronLeft) => (
-    <button
-      type="button"
-      onClick={() => setFocus(shiftCalendarMonths(focus, by))}
-      aria-label={label}
-      className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary transition-colors hover:bg-hairline hover:text-ink"
-    >
-      <Icon size={16} strokeWidth={2} aria-hidden />
-    </button>
-  );
+  const selectPeriod = (ny: number, nm: number) => {
+    setFocus(isoOf(ny, nm, Math.min(d, daysInMonth(ny, nm))));
+  };
 
   const inspectedDay = hovered ?? (isSingleDay ? filter.from : null);
   const inspectedStats = inspectedDay ? byDay.get(inspectedDay) : undefined;
@@ -304,32 +303,38 @@ function LiveDashboardCalendar({
             </div>
           </div>
 
-          <div className="mt-3 flex items-center gap-0.5">
-            {stepButton(-12, "Previous year", ChevronsLeft)}
-            {stepButton(-1, "Previous month", ChevronLeft)}
-            <p id={`${autoId}-month`} className="flex-1 whitespace-nowrap text-center text-[16px] font-semibold tracking-[-0.2px] text-ink" aria-live="polite">
-              {MONTH_NAMES[m]} {y}
-            </p>
-            {stepButton(1, "Next month", ChevronRight)}
-            {stepButton(12, "Next year", ChevronsRight)}
-          </div>
+          <CalendarPeriodHeader
+            year={y}
+            month={m}
+            view={calView}
+            onViewChange={setCalView}
+            yearStart={yearStart}
+            onYearStartChange={setYearStart}
+            onStepMonth={(by) => setFocus(shiftCalendarMonths(focus, by))}
+            onSelectPeriod={selectPeriod}
+            showYearArrows
+            labelId={`${autoId}-month`}
+            className="mt-3"
+          />
 
-          <div className="mt-2 grid grid-cols-7 text-center text-[12px] font-medium text-ink-tertiary" aria-hidden>
-            {WEEKDAYS_SHORT.map((w) => (
-              <span key={w} className="py-1">
-                {w}
-              </span>
-            ))}
-          </div>
+          {calView === "days" ? (
+            <>
+              <div className="mt-2 grid grid-cols-7 text-center text-[12px] font-medium text-ink-tertiary" aria-hidden>
+                {WEEKDAYS_SHORT.map((w) => (
+                  <span key={w} className="py-1">
+                    {w}
+                  </span>
+                ))}
+              </div>
 
-          <div
-            ref={gridRef}
-            role="group"
-            aria-labelledby={`${autoId}-month`}
-            onKeyDown={onGridKey}
-            onMouseLeave={() => setHovered(null)}
-            className="grid grid-cols-7 gap-1"
-          >
+              <div
+                ref={gridRef}
+                role="group"
+                aria-labelledby={`${autoId}-month`}
+                onKeyDown={onGridKey}
+                onMouseLeave={() => setHovered(null)}
+                className="grid grid-cols-7 gap-1"
+              >
             {days.map((iso) => {
               const inMonth = partsOf(iso).m === m;
               const isSingleSelected = isSingleDay && filter.from === iso;
@@ -388,7 +393,21 @@ function LiveDashboardCalendar({
                 </button>
               );
             })}
-          </div>
+              </div>
+            </>
+          ) : (
+            <CalendarPeriodGrid
+              view={calView}
+              year={y}
+              month={m}
+              yearStart={yearStart}
+              todayYear={todayParts.y}
+              todayMonth={todayParts.m}
+              onSelectPeriod={selectPeriod}
+              onDone={() => setCalView("days")}
+              className="mt-3"
+            />
+          )}
 
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-secondary" aria-hidden>
             <span className="flex items-center gap-1.5">
