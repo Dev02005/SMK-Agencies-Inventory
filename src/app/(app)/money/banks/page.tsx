@@ -5,7 +5,9 @@ import { BankList } from "@/components/money/bank-list";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBankAccounts, getFirms } from "@/lib/data";
+import { notFound } from "next/navigation";
+import { canUserOpen } from "@/lib/access";
+import { getBankAccounts, getCurrentUser, getFirms } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Banks" };
 
@@ -34,6 +36,9 @@ export default function BanksPage() {
 }
 
 async function Accounts() {
+  // Checked here too, next to the data: the owner and office, or someone given Banks under People › access.
+  const me = await getCurrentUser();
+  if (!canUserOpen(me.role, "/money/banks", me.accessPaths)) notFound();
   const [accounts, firms] = await Promise.all([getBankAccounts("business"), getFirms()]);
   return <BankList accounts={accounts} firms={firms.map((f) => ({ id: f.id, name: f.name }))} />;
 }
