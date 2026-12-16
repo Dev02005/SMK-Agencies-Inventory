@@ -35,7 +35,8 @@ import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Deli
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
 
-export type * from "./types";
+// Every type from types.ts (it has only types, so a plain re-export is the same; graphify's parser can't read `export type *`).
+export * from "./types";
 
 /**
  * What is not saved in the records yet: these screens show nothing until a way to enter them is built. Kept as typed
@@ -187,8 +188,8 @@ export async function addRegion(name: string): Promise<{ name: string; added: bo
 export async function deleteRegion(name: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   await live();
   return saving(() => {
-    const using = base.parties.filter((p) => p.region === name).length;
-    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} in ${name}. Move ${using === 1 ? "it" : "them"} to another region first.` };
+    const usedBy = base.parties.filter((p) => p.region === name).length;
+    if (usedBy) return { ok: false as const, problem: `${usedBy} ${usedBy === 1 ? "party is" : "parties are"} in ${name}. Move ${usedBy === 1 ? "it" : "them"} to another region first.` };
     if (!removeLocalRegion(name)) return { ok: false as const, problem: "That region is no longer in the list." };
     return { ok: true as const };
   });
@@ -211,8 +212,8 @@ export async function addArea(region: string, name: string): Promise<{ ok: true;
 export async function deleteArea(region: string, name: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   await live();
   return saving(() => {
-    const using = base.parties.filter((p) => p.region === region && (p.place ?? "").toLowerCase() === name.toLowerCase()).length;
-    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} in ${name}. Move ${using === 1 ? "it" : "them"} first.` };
+    const usedBy = base.parties.filter((p) => p.region === region && (p.place ?? "").toLowerCase() === name.toLowerCase()).length;
+    if (usedBy) return { ok: false as const, problem: `${usedBy} ${usedBy === 1 ? "party is" : "parties are"} in ${name}. Move ${usedBy === 1 ? "it" : "them"} first.` };
     if (!removeLocalArea(region, name)) return { ok: false as const, problem: "That area is no longer in the list." };
     return { ok: true as const };
   });
@@ -242,8 +243,8 @@ export async function deletePartyType(name: string): Promise<{ ok: true } | { ok
     const value = types.find((t) => partyKindLabel(t) === name);
     if (!value) return { ok: false as const, problem: "That party type is no longer in the list." };
     if (types.length === 1) return { ok: false as const, problem: "Keep at least one party type." };
-    const using = base.parties.filter((p) => p.kind === value).length;
-    if (using) return { ok: false as const, problem: `${using} ${using === 1 ? "party is" : "parties are"} ${name}. Change ${using === 1 ? "it" : "them"} to another type first.` };
+    const usedBy = base.parties.filter((p) => p.kind === value).length;
+    if (usedBy) return { ok: false as const, problem: `${usedBy} ${usedBy === 1 ? "party is" : "parties are"} ${name}. Change ${usedBy === 1 ? "it" : "them"} to another type first.` };
     removeLocalPartyType(value);
     return { ok: true as const };
   });
@@ -1603,7 +1604,8 @@ export type QuotationInput = Omit<Quotation, "id" | "whatsappSentAt" | "portalSh
 export async function getQuotationFirm(firmId?: string): Promise<Firm & { bank?: { bank: string; name?: string; accountNo: string; ifsc?: string; branch?: string } }> {
   const [firms] = await Promise.all([loadFirms(), live()]);
   const firm = firms.find((f) => f.id === firmId) ?? firms.find((f) => f.primary) ?? firms[0];
-  const account = firm.quoteBankId ? base.bankAccounts.find((a) => a.id === firm.quoteBankId) : undefined;
+  // Business accounts only: a personal account is never printed on a quotation.
+  const account = firm.quoteBankId ? base.bankAccounts.find((a) => a.id === firm.quoteBankId && a.scope === "business") : undefined;
   return account ? { ...firm, bank: { bank: account.bank, name: account.name, accountNo: account.accountNo, ifsc: account.ifsc, branch: account.branch } } : firm;
 }
 

@@ -3,7 +3,7 @@ import { TargetBar } from "@/components/people/target-bar";
 import { SectionCard } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
-import { getAllAttendance, getEmployees, getLoans, getParties, getSalarySheet, getTargets, getToday, getVisits } from "@/lib/data";
+import { getAllAttendance, getCurrentUser, getEmployees, getLoans, getParties, getSalarySheet, getTargets, getToday, getVisits } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
 import { formatDate, formatINR, formatNumber, shiftMonth } from "@/lib/format";
 import { isBuyer } from "@/lib/party-kinds";
@@ -88,6 +88,9 @@ export async function PersonTabContent({ id, name, tab }: { id: string; name: st
   }
 
   if (tab === "salary") {
+    // Pay is for the owner and the office only, whoever else may open People.
+    const me = await getCurrentUser();
+    if (me.role !== "owner" && me.role !== "office") return <SectionCard>Pay is visible to the owner and the office only.</SectionCard>;
     const thisMonth = (await getToday()).slice(0, 7);
     const lastMonth = shiftMonth(thisMonth, -1);
     const [current, previous, loans] = await Promise.all([getSalarySheet(thisMonth), getSalarySheet(lastMonth), getLoans()]);

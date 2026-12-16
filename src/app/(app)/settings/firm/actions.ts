@@ -1,7 +1,7 @@
 "use server";
 
 import { updateTag } from "next/cache";
-import { getCurrentUser } from "@/lib/data";
+import { getBankAccounts, getCurrentUser } from "@/lib/data";
 import { FIRMS_TAG, readFirmsFile, writeFirmsFile } from "@/lib/data/firms";
 import { saving } from "@/lib/data/store";
 
@@ -30,6 +30,7 @@ export async function saveFirm(input: FirmInput): Promise<SaveFirmResult> {
   if (gstin && !GSTIN.test(gstin)) return { ok: false, problem: "That GSTIN doesn't look right. It has 15 letters and numbers, like 37ABCDE1234F1Z5." };
   if (phone && phone.length !== 10) return { ok: false, problem: "Enter a 10-digit phone number." };
 
+  const businessBankIds = new Set((await getBankAccounts("business")).map((a) => a.id));
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "firm";
   const result = await saving((): SaveFirmResult => {
     const firms = readFirmsFile();
@@ -40,8 +41,9 @@ export async function saveFirm(input: FirmInput): Promise<SaveFirmResult> {
     let id = existing?.id ?? `firm-${slug}`;
     for (let n = 2; !existing && firms.some((f) => f.id === id); n++) id = `firm-${slug}-${n}`;
 
-    // The bank printed on this firm's quotations: one of the business accounts, or none.
+    // The bank printed on this firm's quotations: one of the business accounts (never a personal one), or none.
     const quoteBankId = typeof input?.quoteBankId === "string" && input.quoteBankId.trim() ? input.quoteBankId.trim() : undefined;
+    if (quoteBankId && !businessBankIds.has(quoteBankId)) return { ok: false, problem: "Pick one of the business bank accounts for quotations." };
     const firm = { id, name, gstin, phone, address, primary: Boolean(input.primary) || Boolean(existing?.primary), ...(quoteBankId ? { quoteBankId } : {}) };
     let next = existing ? firms.map((f) => (f.id === id ? firm : f)) : [...firms, firm];
     if (firm.primary) next = next.map((f) => ({ ...f, primary: f.id === id }));
