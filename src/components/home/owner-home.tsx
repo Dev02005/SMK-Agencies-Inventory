@@ -209,45 +209,25 @@ async function Dashboard() {
 type NeedSection = { title: string; href: string; count: number; items: { key: string; title: string; detail?: string; href: string }[] };
 
 /**
- * Everything waiting on an admin, each under its own title (Godown sales approval, Lorry papers missing, Suspense
- * loads…): the title opens that page, and a title with nothing under it isn't shown.
+ * Everything waiting on an admin, one line per heading (Godown sales approval, Lorry papers missing, Leads to
+ * review…) with how many: the line opens that page, where the items are. A heading with nothing under it isn't shown.
  */
 export function NeedsApproval({ sections }: { sections: NeedSection[] }) {
   if (sections.length === 0) return null;
   const total = sections.reduce((sum, s) => sum + s.count, 0);
   return (
     <SectionCard title="Needs your approval" icon={CircleAlert} iconTone="danger" action={<Chip tone="danger">{total}</Chip>}>
-      <div className="space-y-4">
+      <ul className="divide-y divide-hairline">
         {sections.map((section) => (
-          <section key={section.title} aria-label={section.title}>
-            <Link href={section.href} className="group -mx-2 flex items-center gap-2 rounded-lg px-2 py-1.5 transition-colors hover:bg-card-subtle">
-              <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink group-hover:text-accent">{section.title}</span>
+          <li key={section.title}>
+            <Link href={section.href} className="group -mx-2 flex items-center gap-2 rounded-lg px-2 py-3 transition-colors hover:bg-card-subtle">
+              <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-ink group-hover:text-accent">{section.title}</span>
               <Chip tone="danger">{section.count}</Chip>
               <ChevronRight size={17} strokeWidth={1.9} className="shrink-0 text-ink-tertiary" aria-hidden />
             </Link>
-            <ul className="mt-1 divide-y divide-hairline border-l-2 border-hairline pl-3">
-              {section.items.slice(0, 4).map((item) => (
-                <li key={item.key}>
-                  <Link href={item.href} className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-card-subtle">
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[14.5px] text-ink">{item.title}</span>
-                      {item.detail && <span className="block truncate text-[12.5px] text-ink-secondary">{item.detail}</span>}
-                    </span>
-                    <ChevronRight size={16} strokeWidth={1.75} className="shrink-0 text-ink-tertiary" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-              {section.items.length > 4 && (
-                <li>
-                  <Link href={section.href} className="block py-2 text-[13px] font-medium text-link hover:underline">
-                    and {section.items.length - 4} more
-                  </Link>
-                </li>
-              )}
-            </ul>
-          </section>
+          </li>
         ))}
-      </div>
+      </ul>
     </SectionCard>
   );
 }
