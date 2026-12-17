@@ -3007,13 +3007,14 @@ export async function getPersonTarget(profileId: string) {
   return computeTargetFor(profileId, today);
 }
 
-/** This month's sales & collections target for staff with field role, sub-dealer mapping, mapped parties, or saved targets. */
+/** This month's sales & collections target (never drivers) for staff with field role, sub-dealer mapping, mapped parties, or saved targets. */
 export async function getTargets() {
   await live();
   const month = today.slice(0, 7);
   const withParties = new Set(base.parties.flatMap((p) => (p.assignedTo ? [p.assignedTo] : [])));
   const withSavedTargets = new Set(localTargets().filter((t) => t.month === month).map((t) => t.profileId));
   const staffIds = base.profiles
+    .filter((p) => p.role !== "driver")
     .filter((p) => p.role === "field" || withParties.has(p.id) || withSavedTargets.has(p.id) || Boolean(p.accessPaths?.includes("/people/mapping")))
     .map((p) => p.id);
   return staffIds.map((profileId) => computeTargetFor(profileId, today));

@@ -15,14 +15,15 @@ import { EditTarget } from "../targets/edit-target";
 
 export type PersonTab = "overview" | "targets" | "mapping" | "salary" | "attendance";
 
-/** Individual tabs for each person: Overview, Attendance, dynamic Sub-dealer mapping (permission-based), Targets & Salary. */
+/** Individual tabs for each person: Overview, Attendance, dynamic Sub-dealer mapping (permission-based), Targets (not drivers) & Salary. */
 export function tabsFor(person: { role: Role; accessPaths?: string[] }): { key: PersonTab; label: string }[] {
   const canMap = hasMappingPermission(person);
   return [
     { key: "overview", label: "Overview" },
     { key: "attendance", label: "Attendance" },
     ...(canMap ? [{ key: "mapping" as const, label: "Sub-dealer mapping" }] : []),
-    { key: "targets", label: "Targets" },
+    // Drivers deliver; they have no sales or collection targets.
+    ...(person.role !== "driver" ? [{ key: "targets" as const, label: "Targets" }] : []),
     ...(person.role !== "owner" ? [{ key: "salary" as const, label: "Salary & loans" }] : []),
   ];
 }

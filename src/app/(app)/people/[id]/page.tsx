@@ -143,7 +143,7 @@ async function Employee({ params, searchParams }: { params: PageProps<"/people/[
           />
         </SectionCard>
 
-        {(e.target.sales > 0 || e.target.collections > 0 || canMap) && (
+        {!isDriver && (e.target.sales > 0 || e.target.collections > 0 || canMap) && (
           <SectionCard
             title={`Targets · ${formatMonth(e.target.month)}`}
             action={
