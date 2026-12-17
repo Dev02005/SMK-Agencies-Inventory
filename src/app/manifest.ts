@@ -2,13 +2,18 @@ import type { MetadataRoute } from "next";
 import { getAppName } from "@/lib/data";
 import { siteNameFor } from "@/lib/site";
 
-/** The installed app's name follows Settings › App name (the primary firm's name until one is saved). */
+/**
+ * The staff app's install file. The installed app's name follows Settings › App name (the primary firm's name until one
+ * is saved). Its scope is the whole site, but the customer pages (/portal) have their own install file with a narrower
+ * scope, so phones and browsers open customer links in the customer app when it is installed.
+ */
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const app = await getAppName();
   return {
     id: "/",
     name: siteNameFor(app),
-    short_name: app.shortName,
+    // "SKA Staff" beside the customer app's "SKA Customer" (app/portal/manifest.webmanifest), so the two icons differ.
+    short_name: `${app.shortName} Staff`,
     description: `Sales, money, stock, staff and personal records for ${app.name}.`,
     lang: "en-IN",
     dir: "ltr",
