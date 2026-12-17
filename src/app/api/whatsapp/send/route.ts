@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { readSession, SESSION_COOKIE } from "@/lib/session";
+import { readSysAdminSession, SYSADMIN_COOKIE } from "@/lib/sysadmin-session";
 import {
   sendDailySummaryWhatsApp,
   sendInvoiceWhatsApp,
@@ -13,6 +15,15 @@ import {
  */
 export async function POST(request: NextRequest) {
   try {
+    const session = readSession(request.cookies.get(SESSION_COOKIE)?.value);
+    const sysadmin = readSysAdminSession(request.cookies.get(SYSADMIN_COOKIE)?.value);
+    if (!session && !sysadmin) {
+      return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+    }
+    if (session && session.role === "driver") {
+      return NextResponse.json({ ok: false, error: "Forbidden" }, { status: 403 });
+    }
+
     const body = await request.json();
     const { action, params } = body;
 

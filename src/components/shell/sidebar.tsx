@@ -66,6 +66,7 @@ export function Sidebar({
       <div className={cn("mb-5 flex items-center", collapsed ? "flex-col gap-2" : "justify-between gap-2 px-1.5")}>
         <Link
           href="/"
+          prefetch={false}
           aria-label={`${firmName}, home`}
           onClick={onNavigate}
           className={cn("flex min-w-0 items-center gap-2.5 rounded-xl", collapsed && "justify-center p-1")}
@@ -143,6 +144,7 @@ export function Sidebar({
                       <Link
                         key={section.href}
                         href={section.href}
+                        prefetch={false}
                         title={section.title}
                         aria-current={isActive ? "page" : undefined}
                         onClick={onNavigate}

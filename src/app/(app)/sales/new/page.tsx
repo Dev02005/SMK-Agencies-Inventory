@@ -40,7 +40,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/sales/
     // Only the godowns this person may see (getStockBalances), so everyone sees the same stock for a godown.
     getStockBalances(),
     // The owner's suspense loads (empty for everyone else).
-    getVehicleLoads({ samples: true }),
+    getVehicleLoads(),
   ]);
   // Our own drivers, for FOR deliveries.
   const ownDrivers = profiles.filter((p) => p.role === "driver" && p.active).map((p) => ({ id: p.id, name: p.fullName }));

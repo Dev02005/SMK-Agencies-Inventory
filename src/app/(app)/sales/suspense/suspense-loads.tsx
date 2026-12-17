@@ -21,7 +21,7 @@ import { itemsText, stateOf, SuspenseTable, type State } from "./suspense-table"
 export async function Loads({ searchParams, recent = false }: { searchParams: Promise<Record<string, string | string[] | undefined>>; recent?: boolean }) {
   // This month first on both, as before (no All dates, as on every list).
   const presets = defaultPresets;
-  const [all, dates, params, products] = await Promise.all([getVehicleLoads({ samples: true }), pageDateFilter(searchParams, presets), searchParams, getProducts()]);
+  const [all, dates, params, products] = await Promise.all([getVehicleLoads(), pageDateFilter(searchParams, presets), searchParams, getProducts()]);
 
   if (all.length === 0) {
     return (

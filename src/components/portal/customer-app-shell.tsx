@@ -261,7 +261,7 @@ export function CustomerAppShell({
         data-firm={firm.name}
         data-short={shortName}
         tabIndex={-1}
-        className={`mx-auto flex w-full max-w-[1160px] min-w-0 flex-1 flex-col px-3.5 pt-3.5 focus:outline-none @md:px-6 @md:pt-5 ${isPreview ? "pb-6" : "pb-24"}`}
+        className={`mx-auto flex w-full max-w-[1160px] min-w-0 flex-1 flex-col px-3.5 pt-3.5 focus:outline-none @md:px-6 @md:pt-5 ${isPreview ? "pb-6" : "pb-28"}`}
       >
         <div className={tab === "home" ? "min-w-0 flex-1 space-y-4 @md:space-y-5" : "mx-auto w-full max-w-[880px] min-w-0 flex-1 space-y-4 @md:space-y-5"}>
         {tab === "home" && (

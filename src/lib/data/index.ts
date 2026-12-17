@@ -18,13 +18,12 @@ import { damageLine, type DamageLine } from "@/lib/damaged-bags";
 import { getSysAdminMeta } from "@/lib/sysadmin-auth";
 import { SYSADMIN_USER_ID } from "@/lib/sysadmin-session";
 import * as base from "./masters";
-import { isMockId, mockSales, mockVehicleLoads, SAMPLE_REFUSAL } from "./mock";
 import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
 import { readPolicies, writePolicies } from "./policies";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
@@ -423,13 +422,6 @@ export async function deleteProduct(id: string): Promise<string | null> {
   });
 }
 
-/** Settings › Products: clears the standard catalogue items, keeping only products added by hand. */
-export async function clearAllStandardProducts(): Promise<void> {
-  return saving(() => {
-    clearStandardProducts(base.products);
-  });
-}
-
 /** Settings › Products: adds a product (a company's cement type, a steel item, or a custom product). It has no rate; the owner prices each bill. */
 export async function addProduct(input: { brand: string; variant: string; category: string; unit?: string; image?: string }): Promise<Product> {
   const slug = `${input.brand}-${input.variant}`.toLowerCase().replace(/\+/g, "-plus").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -451,17 +443,6 @@ export async function addProduct(input: { brand: string; variant: string; catego
     };
     saveLocalProduct(base.products, product);
     return product;
-  });
-}
-
-/** Settings › Products: makes a product available (or not) for customers to order through the portal. Billing is unaffected. */
-export async function setProductActive(id: string, active: boolean): Promise<Product | null> {
-  return saving(() => {
-    const product = base.products.find((p) => p.id === id);
-    if (!product) return null;
-    const updated = { ...product, active };
-    saveLocalProduct(base.products, updated);
-    return updated;
   });
 }
 
@@ -1041,45 +1022,6 @@ export async function getCustomerAccount(partyId: string) {
   return { party: summary, ledger, ageing };
 }
 
-export type CustomerPurchase = { key: string; date: string; billNo: string; from: string; items: { name: string; qty: number; unit: string }[]; amount: number };
-
-/**
- * A customer's own bills, newest first, for their page: approved godown bills and bills off a company lorry, each
- * with its items and amount (the same bills their statement counts).
- */
-export async function getCustomerPurchases(partyId: string): Promise<CustomerPurchase[]> {
-  await live();
-  const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
-  if (!party) return [];
-  const product = (id: string) => base.products.find((p) => p.id === id);
-  const godownName = (id?: string) => base.godowns.find((g) => g.id === id)?.name ?? "Our godown";
-  const out: CustomerPurchase[] = localSales()
-    .filter((s) => s.partyId === partyId && s.status === "saved")
-    .map((s) => ({
-      key: `sale-${s.id}`,
-      date: s.billDate,
-      billNo: String(s.billNo ?? ""),
-      from: godownName(s.godownId),
-      items: s.lines.map((l) => ({ name: product(l.productId)?.name ?? "Item", qty: l.qty, unit: product(l.productId)?.unit ?? "bag" })),
-      amount: s.total,
-    }));
-  for (const l of localLorries()) {
-    for (const b of l.sale?.bills ?? []) {
-      const mine = b.partyId === partyId || (Boolean(b.soldTo) && b.soldTo?.trim().toLowerCase() === party.name.trim().toLowerCase());
-      if (!mine || !(b.amount > 0)) continue;
-      out.push({
-        key: `lorry-${l.id}-${b.billNo}`,
-        date: b.date ?? l.invoiceDate ?? "",
-        billNo: String(b.billNo),
-        from: `Lorry ${l.lorryNo}`,
-        items: b.lines.map((bl) => ({ name: product(bl.productId)?.name ?? "Item", qty: bl.qty, unit: product(bl.productId)?.unit ?? "bag" })),
-        amount: b.amount,
-      });
-    }
-  }
-  return out.sort((a, b) => b.date.localeCompare(a.date) || b.billNo.localeCompare(a.billNo, undefined, { numeric: true }));
-}
-
 export async function getPartyLedger(id: string) {
   await live();
   return ledgerFor(id);
@@ -1235,7 +1177,6 @@ export async function addSale(input: AddSaleInput): Promise<Sale> {
     const id = `s-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     // From a suspense load: only one still waiting for a buyer, and only by the owner (who loads them).
-    if (isMockId(input.suspenseLoadId)) throw new Error(SAMPLE_REFUSAL.load);
     const load = input.suspenseLoadId ? localVehicleLoads().find((l) => l.id === input.suspenseLoadId) : undefined;
     if (input.suspenseLoadId) {
       if (!load) throw new Error("That suspense load wasn't found.");
@@ -1336,7 +1277,6 @@ export type UpdateSaleInput = Pick<
  * items go out. A cancelled sale can't be changed.
  */
 export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sale> {
-  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const old = localSales().find((s) => s.id === id);
     if (!old || deletedSales().includes(id)) throw new Error("This sale is no longer there. Reload the page.");
@@ -1413,7 +1353,6 @@ export async function updateSale(id: string, input: UpdateSaleInput): Promise<Sa
 }
 
 export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
-  if (isMockId(input.saleId)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === input.saleId);
@@ -1474,7 +1413,6 @@ export async function approveSale(input: ApproveSaleInput): Promise<Sale> {
 }
 
 export async function rejectSale(saleId: string, reason?: string): Promise<Sale> {
-  if (isMockId(saleId)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === saleId);
@@ -1506,15 +1444,12 @@ export async function rejectSale(saleId: string, reason?: string): Promise<Sale>
   });
 }
 
-/** `samples`: also the sample bills (mock.ts), for the Sales list only; reports, notices and WhatsApp never get them. */
-export async function getSales({ samples = false }: { samples?: boolean } = {}): Promise<SaleWithParty[]> {
+export async function getSales(): Promise<SaleWithParty[]> {
   await live();
   const visible = await visibleGodowns();
   const deleted = deletedSales();
-  // Sample bills (mock.ts) are listed with the saved ones but never saved.
-  const combined = [...localSales().filter((s) => !deleted.includes(s.id)), ...(samples ? mockSales(today) : [])];
-  return combined
-    .filter((s) => canSee(visible, s.godownId))
+  return localSales()
+    .filter((s) => !deleted.includes(s.id) && canSee(visible, s.godownId))
     .map((s) => ({ ...s, partyName: s.samplePartyName ?? partyName(s.partyId) }))
     .sort((a, b) => oldestFirst(a, b) || billOrder(b) - billOrder(a));
 }
@@ -1524,13 +1459,11 @@ export async function getSale(id: string): Promise<SaleWithParty | undefined> {
   const visible = await visibleGodowns();
   const deleted = deletedSales();
   if (deleted.includes(id)) return undefined;
-  const combined = [...localSales().filter((s) => !deleted.includes(s.id)), ...mockSales(today)];
-  const sale = combined.find((s) => s.id === id && canSee(visible, s.godownId));
+  const sale = localSales().find((s) => s.id === id && canSee(visible, s.godownId));
   return sale && { ...sale, partyName: sale.samplePartyName ?? partyName(sale.partyId) };
 }
 
 export async function deleteSale(id: string): Promise<boolean> {
-  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.sale);
   return saving(() => {
     const all = localSales();
     const sale = all.find((s) => s.id === id);
@@ -2100,13 +2033,12 @@ export async function getStockMovements() {
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
 /** The dashboard's "right now" figures and the sales waiting for approval; notifications also read the personal dues. */
-/** `samples`: the sample bills (mock.ts) wait for approval too, for the home card only; notices never get them. */
-export async function getDashboard({ samples = false }: { samples?: boolean } = {}) {
+export async function getDashboard() {
   await live();
   const parties = await getParties();
   const customers = parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner");
 
-  const pending = [...localSales(), ...(samples ? mockSales(today) : [])].filter((s) => s.status === "pending_approval");
+  const pending = localSales().filter((s) => s.status === "pending_approval");
   const approvals = pending.map((s) => {
     const party = parties.find((p) => p.id === s.partyId);
     const credit = party && checkCredit(party.creditLimit, party.balance, s.total);
@@ -3695,13 +3627,11 @@ function loadView(l: VehicleLoad): VehicleLoadView {
 }
 
 /** Waiting for a buyer first, then billed and cancelled ones; oldest first within each. Owner only. */
-/** `samples`: also the sample loads (mock.ts), for the suspense-load screens and home only; notices never get them. */
-export async function getVehicleLoads({ samples = false }: { samples?: boolean } = {}): Promise<VehicleLoadView[]> {
+export async function getVehicleLoads(): Promise<VehicleLoadView[]> {
   await live();
   if ((await getCurrentUser()).role !== "owner") return [];
   const waiting = (l: VehicleLoad) => (l.assigned || l.cancelled ? 1 : 0);
-  // Sample loads (mock.ts) are listed with the saved ones but never saved.
-  return [...localVehicleLoads(), ...(samples ? mockVehicleLoads(today) : [])].sort((a, b) => waiting(a) - waiting(b) || a.date.localeCompare(b.date) || a.loadNo - b.loadNo).map(loadView);
+  return [...localVehicleLoads()].sort((a, b) => waiting(a) - waiting(b) || a.date.localeCompare(b.date) || a.loadNo - b.loadNo).map(loadView);
 }
 
 export type AddVehicleLoadInput = Pick<VehicleLoad, "date" | "godownId" | "vehicleId" | "vehicleNo" | "rented" | "driver" | "lines" | "note">;
@@ -3731,7 +3661,6 @@ export async function addVehicleLoad(input: AddVehicleLoadInput): Promise<Vehicl
 
 /** Deletes a suspense load and removes its load stock movements (billed sales stay intact). Owner only. */
 export async function deleteVehicleLoad(id: string): Promise<boolean> {
-  if (isMockId(id)) throw new Error(SAMPLE_REFUSAL.load);
   const user = await getCurrentUser();
   if (user.role !== "owner") throw new Error("Only the owner can delete a suspense load.");
   return saving(() => {
@@ -4121,9 +4050,9 @@ export type DispatchCategory = { key: string; label: string; today: DispatchQty;
 export async function getDispatchSummary(): Promise<{ today: string; yesterday: string; monthFrom: string; categories: DispatchCategory[] }> {
   const [me, sales, lorries, loads, products, now] = await Promise.all([
     getCurrentUser(),
-    getSales({ samples: false }),
+    getSales(),
     getLorries(),
-    getVehicleLoads({ samples: false }),
+    getVehicleLoads(),
     getProducts(),
     getToday(),
   ]);
@@ -4193,20 +4122,36 @@ export async function getDispatchSummary(): Promise<{ today: string; yesterday: 
 
 // ── ERP Insights & Analytics (`/analytics`) ──────────────────────────────────
 
-type AnalyticsSaleRow = {
+export type AnalyticsSaleLine = {
+  productId: string;
+  productName: string;
+  category: string;
+  categoryLabel: string;
+  brand: string;
+  variant: string;
+  unit: string;
+  qty: number;
+  amount: number;
+  mt: number;
+};
+
+export type AnalyticsSaleRow = {
   id: string;
+  billNo?: number | string;
   date: string;
   partyId: string;
   partyName: string;
   kind: "godown" | "lorry";
-  /** The buyer's region and party type, and the godown the bill left from (lorry bills: "Lorry"). */
+  /** The buyer's region, area (place), and customer type, plus the godown the bill left from (lorry bills: "Lorry"). */
   region: string;
+  area: string;
   partyType: string;
   godown: string;
+  bags: number;
   total: number;
   discount: number;
   mt: number;
-  lines: { productId: string; productName: string; category: string; unit: string; qty: number; amount: number; mt: number }[];
+  lines: AnalyticsSaleLine[];
 };
 
 export type AnalyticsData = {
@@ -4268,7 +4213,7 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     banks,
   ] = await Promise.all([
     getCurrentUser(),
-    getSales({ samples: false }),
+    getSales(),
     getPurchases(),
     getLorries(),
     getReceipts(),
@@ -4289,11 +4234,12 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
   const partyById = new Map(parties.map((p) => [p.id, p]));
   const godownName = new Map(godowns.map((g) => [g.id, g.name]));
   const typeLabel = new Map((await getPartyTypes()).map((t) => [t.value, t.label]));
-  const buyerFacts = (partyId: string | undefined) => {
+  const buyerFacts = (partyId: string | undefined, fallbackArea?: string) => {
     const party = partyId ? partyById.get(partyId) : undefined;
     return {
       region: party?.region || "No region",
-      partyType: party ? typeLabel.get(party.kind) ?? party.kind : "Cash / walk-in",
+      area: party?.place?.trim() || fallbackArea?.trim() || "No area",
+      partyType: party ? typeLabel.get(party.kind) ?? partyKindLabel(party.kind) : "Cash customer",
     };
   };
   const realSales = rawSales.filter((s) => !s.sample);
@@ -4305,10 +4251,14 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     const lines = s.lines.map((l) => {
       const prod = productById.get(l.productId);
       const unit = prod?.unit ?? "bag";
+      const cat = prod?.category ?? "cement";
       return {
         productId: l.productId,
         productName: prod?.name ?? l.productId,
-        category: prod?.category ?? "cement",
+        category: cat,
+        categoryLabel: categoryLabel(cat),
+        brand: prod?.brand?.trim() || "Other",
+        variant: prod?.variant?.trim() || prod?.name?.trim() || "Standard",
         unit,
         qty: l.qty,
         amount: l.qty * l.rate,
@@ -4317,12 +4267,14 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
     });
     analyticsSales.push({
       id: s.id,
+      billNo: s.billNo,
       date: s.billDate,
       partyId: s.partyId,
       partyName: s.partyName,
       kind: "godown",
-      ...buyerFacts(s.partyId),
+      ...buyerFacts(s.partyId, s.destination),
       godown: (s.godownId && godownName.get(s.godownId)) || "Godown",
+      bags: lines.reduce((sum, l) => sum + (l.unit === "bag" ? l.qty : 0), 0),
       total: s.total,
       discount: s.discountAmount,
       mt: lines.reduce((sum, l) => sum + l.mt, 0),
@@ -4337,10 +4289,14 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       const lines = b.lines.map((item) => {
         const prod = productById.get(item.productId);
         const unit = prod?.unit ?? "bag";
+        const cat = prod?.category ?? "cement";
         return {
           productId: item.productId,
           productName: prod?.name ?? item.productId,
-          category: prod?.category ?? "cement",
+          category: cat,
+          categoryLabel: categoryLabel(cat),
+          brand: prod?.brand?.trim() || "Other",
+          variant: prod?.variant?.trim() || prod?.name?.trim() || "Standard",
           unit,
           qty: item.qty,
           amount: totalQty > 0 ? Math.round((b.amount * item.qty) / totalQty) : 0,
@@ -4349,12 +4305,14 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       });
       analyticsSales.push({
         id: `lorry-${l.id}-bill-${b.billNo}`,
+        billNo: b.billNo,
         date: b.date ?? l.sale?.updatedOn ?? l.invoiceDate,
         partyId: b.partyId ?? "",
         partyName: buyer,
         kind: "lorry",
         ...buyerFacts(b.partyId),
         godown: "Lorry",
+        bags: lines.reduce((sum, x) => sum + (x.unit === "bag" ? x.qty : 0), 0),
         total: b.amount,
         discount: 0,
         mt: lines.reduce((sum, x) => sum + x.mt, 0),
@@ -4460,5 +4418,141 @@ export async function getAnalyticsData(): Promise<AnalyticsData> {
       activeLorries: lorries.filter((l) => !l.sold).length,
       lorriesMissingDetails: lorries.filter((l) => lorryMissing(l).length > 0).length,
     },
+  };
+}
+
+export type EmployeeAnalyticsPerson = {
+  id: string;
+  name: string;
+  role: Role;
+  designation: string;
+  vehicle?: string;
+  partiesCount: number;
+  godownsCount: number;
+  assignedGodownIds: string[];
+  areas: string[];
+  cashClosing: number;
+  loanBalance: number;
+  monthlySalary: number;
+  targetSales: number;
+  targetCollections: number;
+};
+
+export type EmployeeAnalyticsData = {
+  today: string;
+  employees: EmployeeAnalyticsPerson[];
+  sales: {
+    id: string;
+    date: string;
+    partyId: string;
+    total: number;
+    bags: number;
+    mt: number;
+    createdBy: string;
+    assignedTo?: string;
+    driverId?: string;
+    godownId?: string;
+  }[];
+  receipts: { id: string; date: string; collectedBy?: string; partyId: string; assignedTo?: string; amount: number }[];
+  orders: { id: string; date: string; takenBy: string; godownId?: string; status: string }[];
+  attendance: { profileId: string; date: string; status: AttendanceStatus; verified: boolean }[];
+};
+
+/** Full period-reactive employee analytics dataset for `/analytics/employees`. */
+export async function getEmployeeAnalyticsData(): Promise<EmployeeAnalyticsData> {
+  await live();
+  const [empList, designations, rawSales, receipts, orders, attendance, cashSummary, godowns, parties, products] = await Promise.all([
+    getEmployees(),
+    getDesignations(),
+    getSales(),
+    getReceipts(),
+    getOrders(),
+    getAllAttendance(),
+    getCashSummary(),
+    getGodowns(),
+    getParties(),
+    getProducts(),
+  ]);
+
+  const month = today.slice(0, 7);
+  const productById = new Map(products.map((p) => [p.id, p]));
+  const partyById = new Map(parties.map((p) => [p.id, p]));
+  const cashMap = new Map(cashSummary.map((c) => [c.holder, c.closing]));
+
+  const empById = new Map(empList.map((e) => [e.id, e]));
+  const activeAdmins = base.profiles.filter((p) => p.role === "owner" && p.active);
+
+  const toPerson = (id: string, name: string, role: Role): EmployeeAnalyticsPerson => {
+    const emp = empById.get(id);
+    const savedTarget = localTargets().find((t) => t.profileId === id && t.month === month);
+    const assignedGodownIds = godowns.filter((g) => g.inCharge?.includes(id)).map((g) => g.id);
+    return {
+      id,
+      name,
+      role,
+      designation: emp?.designation ?? designations[id] ?? (role === "owner" ? "Admin" : "Staff"),
+      vehicle: emp?.vehicle,
+      partiesCount: emp?.partiesCount ?? partyById.size ? parties.filter((p) => p.assignedTo === id).length : 0,
+      godownsCount: emp?.godownsCount ?? assignedGodownIds.length,
+      assignedGodownIds,
+      areas: emp?.areas ?? [],
+      cashClosing: cashMap.get(id) ?? 0,
+      loanBalance: emp?.loanBalance ?? 0,
+      monthlySalary: emp?.monthlySalary ?? 0,
+      targetSales: savedTarget?.sales ?? 0,
+      targetCollections: savedTarget?.collections ?? 0,
+    };
+  };
+
+  const people: EmployeeAnalyticsPerson[] = [
+    ...activeAdmins.map((a) => toPerson(a.id, a.fullName, a.role)),
+    ...empList.map((e) => toPerson(e.id, e.fullName, e.role)),
+  ];
+
+  const sales = rawSales
+    .filter((s) => !s.sample && s.status === "saved")
+    .map((s) => {
+      const bags = s.lines.reduce((sum, l) => sum + ((productById.get(l.productId)?.unit ?? "bag") === "bag" ? l.qty : 0), 0);
+      const mt = s.lines.reduce((sum, l) => sum + toMT(l.qty, productById.get(l.productId)?.unit ?? "bag"), 0);
+      const driverId = s.driverId ?? (s.transportMode === "FOR" ? resolveTripVehicle(s)?.driverId : undefined);
+      return {
+        id: s.id,
+        date: s.billDate,
+        partyId: s.partyId,
+        total: s.total,
+        bags,
+        mt,
+        createdBy: s.createdBy,
+        assignedTo: partyById.get(s.partyId)?.assignedTo,
+        driverId,
+        godownId: s.godownId,
+      };
+    });
+
+  return {
+    today,
+    employees: people,
+    sales,
+    receipts: receipts.map((r) => ({
+      id: r.id,
+      date: r.date,
+      collectedBy: r.collectedBy,
+      partyId: r.partyId,
+      assignedTo: partyById.get(r.partyId)?.assignedTo,
+      amount: r.amount,
+    })),
+    orders: orders.map((o) => ({
+      id: o.id,
+      date: o.date,
+      takenBy: o.takenBy,
+      godownId: o.godownId,
+      status: o.status,
+    })),
+    attendance: attendance.map((a) => ({
+      profileId: a.profileId,
+      date: a.date,
+      status: a.status,
+      verified: a.verified,
+    })),
   };
 }

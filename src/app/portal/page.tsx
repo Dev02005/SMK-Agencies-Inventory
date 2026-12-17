@@ -17,7 +17,26 @@ import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { customerSignOut } from "./actions";
 import { SetPinDialog } from "./set-pin-dialog";
 
-export const metadata: Metadata = { title: "Customer App", robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const [firm, app] = await Promise.all([getFirm(), getAppName()]);
+  const title = `${firm.name} • Order Cement & TMT Steel`;
+  const description = `${firm.name}${firm.address ? `, ${firm.address}` : ""}: wholesale cement, TMT steel bars, live order tracking, and customer account portal (${app.shortName}).`;
+  return {
+    title,
+    description,
+    keywords: [firm.name, app.shortName, "cement wholesale", "TMT steel", "building materials", "Polaki", "Srikakulam"],
+    alternates: { canonical: "/portal" },
+    openGraph: {
+      type: "website",
+      title,
+      description,
+      url: "/portal",
+      locale: "en_IN",
+    },
+    twitter: { card: "summary_large_image", title, description },
+    robots: { index: true, follow: true },
+  };
+}
 
 const tabAliases: Record<string, PortalTab> = {
   home: "home",
@@ -122,8 +141,21 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
     };
   }
 
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@type": "WholesaleStore",
+    name: firm.name,
+    description: `${firm.name}${firm.address ? `, ${firm.address}` : ""}: wholesale cement and TMT steel supplier.`,
+    ...(firm.phone ? { telephone: firm.phone } : {}),
+    ...(firm.address ? { address: { "@type": "PostalAddress", streetAddress: firm.address, addressCountry: "IN" } } : {}),
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
       {showPinDialog && <SetPinDialog mobile={mobileForPinPrompt} />}
       <CustomerAppShell
         mode="live"

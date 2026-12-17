@@ -18,9 +18,10 @@ import { useMemo, useRef, useState } from "react";
 import { SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
-import { Segmented } from "@/components/ui/segmented";
+import { useDateFilterControl } from "@/components/ui/date-filter";
+import { ListFilterSort } from "@/components/ui/filter-sort";
 import type { AnalyticsData } from "@/lib/data";
-import { inDateFilter, resolveDateFilter, type DatePreset } from "@/lib/date-filter";
+import { defaultPresets, inDateFilter } from "@/lib/date-filter";
 import { formatINR, formatMonth, formatNumber, formatShortDate } from "@/lib/format";
 import { paymentModeLabels } from "@/lib/labels";
 import type { TableData } from "@/lib/export/table";
@@ -53,10 +54,9 @@ const bucketMeta = [
 ] as const;
 
 export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
-  const [period, setPeriod] = useState<DatePreset>("month");
+  const { filter } = useDateFilterControl(defaultPresets);
   const [trendView, setTrendView] = useState<ChartView>("bar");
   const boardRef = useRef<HTMLDivElement>(null);
-  const filter = useMemo(() => resolveDateFilter({ dates: period }, data.today), [period, data.today]);
 
   // Totals over all dates: they fix each slice's colour and place, so a period switch never repaints one.
   const allTime = useMemo(() => {
@@ -91,7 +91,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
     const collectionPct = totalSales > 0 ? Math.min(999, Math.round((totalReceipts / totalSales) * 100)) : 0;
 
     // Trend chart buckets: monthly when All dates, daily otherwise.
-    const byMonth = period === "all";
+    const byMonth = filter.kind === "all";
     const bucketKey = (d: string) => (byMonth ? d.slice(0, 7) : d.slice(0, 10));
     const bucketLabel = (k: string) => (byMonth ? formatMonth(k) : formatShortDate(k));
     const trendMap = new Map<string, TrendPoint>();
@@ -161,7 +161,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
       trend,
       topBuyers,
     };
-  }, [data, filter, period, allTime]);
+  }, [data, filter, allTime]);
 
   // Stock is a snapshot (not by period): its slices are ordered by today's tonnes.
   const stockPie = useMemo(() => {
@@ -247,7 +247,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
       },
       {
         title: "Sales vs purchases & expenses",
-        columns: [{ label: period === "all" ? "Month" : "Day" }, money("Sales"), money("Purchases & expenses"), money("Receipts")],
+        columns: [{ label: filter.kind === "all" ? "Month" : "Day" }, money("Sales"), money("Purchases & expenses"), money("Receipts")],
         rows: metrics.trend.map((p) => [p.label, p.sales, p.spend, p.receipts]),
       },
       slicesTable("Sales by product", metrics.pies.products),
@@ -264,24 +264,14 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
 
   return (
     <div ref={boardRef} className="space-y-5">
-      {/* Period switcher */}
+      {/* Period switcher with Filter & sort (Pick a day / From–to) */}
       <div className="surface flex flex-wrap items-center justify-between gap-3 px-4 py-3">
         <div>
           <p className="text-[12px] font-medium text-ink-tertiary">Period</p>
           <p className="text-[15px] font-semibold text-ink">{filter.label}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2" data-export-skip>
-          <Segmented<DatePreset>
-            label="Analytics period"
-            value={period}
-            onChange={setPeriod}
-            options={[
-              { value: "month", label: "This month" },
-              { value: "7d", label: "7 days" },
-              { value: "yesterday", label: "Yesterday" },
-              { value: "today", label: "Today" },
-            ]}
-          />
+          <ListFilterSort presets={defaultPresets} result={filter.label} />
           <AnalyticsDownload target={boardRef} subtitle={filter.label} tables={exportTables} />
         </div>
       </div>
@@ -325,7 +315,7 @@ export function AnalyticsBoard({ data }: { data: AnalyticsData }) {
           className="lg:col-span-2"
           action={
             <div className="flex items-center gap-2">
-              <Chip>{period === "all" ? "Monthly" : "Daily"}</Chip>
+              <Chip>{filter.kind === "all" ? "Monthly" : "Daily"}</Chip>
               <ChartViewSwitch value={trendView} onChange={setTrendView} label="Sales vs purchases & expenses" />
             </div>
           }

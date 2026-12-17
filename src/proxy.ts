@@ -20,6 +20,11 @@ export function proxy(request: NextRequest) {
     return NextResponse.next({ request: { headers: requestHeaders } });
   };
 
+  // External machine endpoints verify their own tokens/secrets inside the route handlers.
+  if (pathname === "/api/whatsapp/webhook" || pathname === "/api/whatsapp/cron/reminders") {
+    return NextResponse.next();
+  }
+
   // Hidden System Admin area: completely separate session; regular staff & customers cannot open it.
   if (pathname === "/sysadmin/login") {
     if (searchParams.get("reason") === "midnight") return clearCookie(NextResponse.next(), sysadminToken, SYSADMIN_COOKIE);
@@ -42,6 +47,9 @@ export function proxy(request: NextRequest) {
   }
   if (session) return nextWithPath();
   if (sysadmin) return nextWithPath();
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ ok: false, error: "Unauthorized" }, { status: 401 });
+  }
   // A signed-in customer who opens a staff page goes back to their own account.
   if (customer) return to("/portal");
 

@@ -111,6 +111,7 @@ export function SidebarFlyout({ label, icon: Icon, items, active }: { label: str
                 <Link
                   key={s.href}
                   href={s.href}
+                  prefetch={false}
                   onClick={() => hide()}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(

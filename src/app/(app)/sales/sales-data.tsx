@@ -10,7 +10,7 @@ import { SalesList } from "./sales-list";
 /** Godown bills with what their rows need (pricing a waiting bill, sharing an approved one); `recent` for the main page. */
 export async function SalesData({ recent = false }: { recent?: boolean }) {
   const [all, products, profiles, godowns, nextBillNo, parties, firms] = await Promise.all([
-    getSales({ samples: true }),
+    getSales(),
     getProducts(),
     getProfiles(),
     getGodowns(),

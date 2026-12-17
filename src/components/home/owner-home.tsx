@@ -66,12 +66,12 @@ export async function TodayLine() {
 async function Dashboard() {
   // Lorries and suspense loads are the owner's alone; nobody else gets any.
   const [d, activity, lorries, products, user, loads, today, notes, orders, dispatch, allPurchases, leads, tasks] = await Promise.all([
-    getDashboard({ samples: true }),
+    getDashboard(),
     getActivity(),
     getLorries(),
     getProducts(),
     getCurrentUser(),
-    getVehicleLoads({ samples: true }),
+    getVehicleLoads(),
     getToday(),
     getMyQuickNotes(),
     getOrders(),

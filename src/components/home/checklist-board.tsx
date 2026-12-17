@@ -10,9 +10,9 @@ import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Cadence, ChecklistView, DailyTask } from "@/lib/data";
-import { TasksPanel, taskCount } from "./tasks-panel";
+import { TasksPanel } from "./tasks-panel";
 
-const labels: Record<Cadence, string> = { daily: "Daily", monthly: "Monthly", quarterly: "Quarterly" };
+const labels: Record<Cadence, string> = { daily: "Day", monthly: "Month", quarterly: "Quarter" };
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "Today, 15 Dec" · "December 2026" · "Oct – Dec 2026": what a tick counts for. */
@@ -55,7 +55,6 @@ export function ChecklistBoard({
   const [pending, start] = useTransition();
 
   const list = lists.find((l) => l.cadence === cadence) ?? lists[0];
-  const tasksTab = tasks ? taskCount(tasks, today) : null;
   const isDone = (i: ChecklistView["items"][number]) => optimistic[i.id] ?? i.done;
   const doneCount = (l: ChecklistView) => l.items.filter(isDone).length;
 
@@ -93,8 +92,8 @@ export function ChecklistBoard({
         setEditing(false);
       }}
       options={[
-        ...lists.map((l) => ({ value: l.cadence, label: `${labels[l.cadence]} ${doneCount(l)}/${l.items.length}` })),
-        ...(tasksTab && tasks ? [{ value: "tasks" as const, label: `Tasks ${tasksTab.done}/${tasksTab.total}` }] : []),
+        ...lists.map((l) => ({ value: l.cadence, label: labels[l.cadence] })),
+        ...(tasks ? [{ value: "tasks" as const, label: "Tasks" }] : []),
       ]}
     />
   );

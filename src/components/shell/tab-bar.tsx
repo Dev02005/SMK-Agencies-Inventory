@@ -20,6 +20,7 @@ export function TabBar({ pathname, role, accessPaths }: { pathname: string; role
           <Link
             key={tab.href}
             href={tab.href}
+            prefetch={false}
             aria-current={isActive ? "page" : undefined}
             className={cn(
               "flex flex-col items-center gap-1 pb-1.5 pt-2 text-[11px] transition-colors duration-150",

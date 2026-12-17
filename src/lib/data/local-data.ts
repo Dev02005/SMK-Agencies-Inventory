@@ -378,22 +378,6 @@ export function removeLocalProduct(products: Product[], id: string): boolean {
   return true;
 }
 
-/** Clears the standard catalogue items so only products added by the user remain. */
-export function clearStandardProducts(products: Product[]): boolean {
-  standardProductsCleared = true;
-  productEntries = productEntries.filter((p) => p.original);
-  writeRecord("products.json", {
-    about: "What we sell, by company and type. No rates: the owner prices each bill.",
-    products: productEntries,
-    deleted: deletedProductIds,
-    standardCleared: true,
-  });
-  const userProducts = products.filter((p) => p.original);
-  products.length = 0;
-  products.push(...userProducts);
-  return true;
-}
-
 // ── Bank accounts: local-data/banks.json ──────────────────────────────────────────────────────────────────────────
 
 function isAccount(a: unknown): a is BankAccount {
