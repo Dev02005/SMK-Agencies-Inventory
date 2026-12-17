@@ -11,11 +11,18 @@ import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { isPersonalUnlocked } from "@/lib/personal-lock";
 import { PersonalSection } from "../personal-section";
 import { removePolicy } from "../records-actions";
-import { EditPolicy, kindOptions, PolicyForm } from "./policy-form";
+import { EditPolicy, PolicyForm } from "./policy-form";
 
 export const metadata: Metadata = { title: "Insurance" };
 
-const kindLabel = Object.fromEntries(kindOptions.map((k) => [k.value, k.label])) as Record<string, string>;
+const kindLabel: Record<string, string> = {
+  life: "Life",
+  health: "Health",
+  vehicle: "Vehicle",
+  property: "Property",
+  electronics: "Electronics & gadgets",
+  other: "Other",
+};
 const every = { yearly: "a year", "half-yearly": "every 6 months", monthly: "a month", "one-time": "once" } as const;
 
 function DueChip({ days, ends }: { days: number; ends: boolean }) {
