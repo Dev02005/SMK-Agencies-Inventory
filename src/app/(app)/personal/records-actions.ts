@@ -1,6 +1,6 @@
 "use server";
 
-import { addChitRecord, addRentalRecord, deleteChit, deleteRental, getChits, getCurrentUser, getRentals, recordChitLifted, recordChitPayment, recordRentPayment } from "@/lib/data";
+import { addChitRecord, addRentalRecord, deleteChit, deletePolicyRecord, deleteRental, getChits, getCurrentUser, getRentals, recordChitLifted, recordChitPayment, recordRentPayment, savePolicyRecord } from "@/lib/data";
 import { shiftMonth } from "@/lib/format";
 import { isPersonalUnlocked } from "@/lib/personal-lock";
 
@@ -167,4 +167,69 @@ export async function removeRent(id: string): Promise<RecordResult> {
   const problem = await locked();
   if (problem) return { ok: false, problem };
   return (await deleteRental(String(id))) ? { ok: true } : { ok: false, problem: "Only rents you added can be deleted." };
+}
+
+// ── Insurance (policies, and electronics with their warranty or insurance) ─────
+
+export type PolicyInput = {
+  id?: string;
+  kind: "life" | "health" | "vehicle" | "property" | "electronics" | "other";
+  title: string;
+  insurer: string;
+  policyNo: string;
+  premium: number;
+  frequency: "yearly" | "half-yearly" | "monthly" | "one-time";
+  nextDue: string;
+  sumAssured: number;
+  boughtOn?: string;
+  endsOn?: string;
+  scope: "business" | "personal";
+  note?: string;
+};
+
+const policyKinds = ["life", "health", "vehicle", "property", "electronics", "other"] as const;
+const frequencies = ["yearly", "half-yearly", "monthly", "one-time"] as const;
+
+/** Adds an insurance policy or a bought item with its cover, or saves changes to one (with its id). */
+export async function savePolicy(input: PolicyInput): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  const kind = policyKinds.find((k) => k === input?.kind);
+  if (!kind) return { ok: false, problem: "Choose the type." };
+  const electronics = kind === "electronics";
+  const title = text(input.title, 80);
+  if (title.length < 2) return { ok: false, problem: electronics ? "Enter what you bought." : "Enter the policy name." };
+  const frequency = electronics ? "one-time" : frequencies.find((f) => f === input.frequency);
+  if (!frequency) return { ok: false, problem: "Choose how often the premium is paid." };
+  const premium = money(input.premium ?? 0);
+  if (premium === null) return { ok: false, problem: "Enter the premium in rupees, or 0." };
+  if (frequency !== "one-time" && !premium) return { ok: false, problem: "Enter the premium." };
+  const sumAssured = money(input.sumAssured ?? 0);
+  if (sumAssured === null) return { ok: false, problem: electronics ? "Enter the price in rupees, or 0." : "Enter the cover in rupees, or 0." };
+  if (!isDate(input.nextDue)) return { ok: false, problem: frequency === "one-time" ? "Enter when the warranty or insurance ends." : "Enter when the next premium is due." };
+  if (input.boughtOn !== undefined && input.boughtOn !== "" && !isDate(input.boughtOn)) return { ok: false, problem: "Enter the day it was bought." };
+  if (input.endsOn !== undefined && input.endsOn !== "" && !isDate(input.endsOn)) return { ok: false, problem: "Enter when the policy ends, or leave it empty." };
+  const note = text(input.note, 200);
+  const saved = await savePolicyRecord({
+    ...(typeof input.id === "string" && input.id ? { id: input.id } : {}),
+    kind,
+    title,
+    insurer: text(input.insurer, 80),
+    policyNo: text(input.policyNo, 60),
+    premium,
+    frequency,
+    nextDue: input.nextDue,
+    sumAssured,
+    ...(electronics && input.boughtOn ? { boughtOn: input.boughtOn } : {}),
+    ...(!electronics && input.endsOn ? { endsOn: input.endsOn } : {}),
+    scope: input.scope === "business" ? "business" : "personal",
+    ...(note ? { note } : {}),
+  });
+  return saved ? { ok: true } : { ok: false, problem: "That entry is no longer there. Reload the page." };
+}
+
+export async function removePolicy(id: string): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  return (await deletePolicyRecord(String(id))) ? { ok: true } : { ok: false, problem: "That entry is no longer there." };
 }

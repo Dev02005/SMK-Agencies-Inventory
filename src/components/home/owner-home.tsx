@@ -5,7 +5,7 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { Chip } from "@/components/ui/chip";
 import { LiveTime } from "@/components/ui/live-clock";
 import { PageHeader } from "@/components/ui/page-header";
-import { getActivity, getChecklist, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getMyOpenTasksToday, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
+import { getActivity, getChecklist, getCurrentUser, getDashboard, getDispatchSummary, getLeads, getMyDailyTasks, getMyOpenTasksToday, getPurchases, getFirm, getLorries, getMyQuickNotes, getNow, getOrders, getProducts, getToday, getVehicleLoads } from "@/lib/data";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryLeft, lorryMissing } from "@/lib/lorries";
 import { describeQuantities } from "@/lib/quantities";
@@ -40,8 +40,8 @@ export function OwnerHome() {
 }
 
 async function Checklist() {
-  const lists = await getChecklist();
-  return lists ? <ChecklistSide lists={lists} /> : null;
+  const [lists, tasks, today] = await Promise.all([getChecklist(), getMyDailyTasks(), getToday()]);
+  return lists ? <ChecklistSide lists={lists} tasks={tasks} today={today} /> : null;
 }
 
 /** Approvals grouped by godown, godowns A to Z, keeping each godown's sales in their order. */

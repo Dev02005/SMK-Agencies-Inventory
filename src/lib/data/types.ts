@@ -474,16 +474,32 @@ export type Rental = {
   original?: boolean;
 };
 
+/**
+ * One insurance policy, or something bought (a TV, fridge, laptop, AC) whose warranty or insurance runs out: saved
+ * from Personal › Insurance. A one-time cover has no premium to pay; its nextDue is the day the cover ends.
+ */
 export type InsurancePolicy = {
   id: string;
-  kind: "life" | "health" | "vehicle" | "property";
+  kind: "life" | "health" | "vehicle" | "property" | "electronics" | "other";
+  /** The policy's name, or the item bought ("Samsung 55-inch TV"). */
   title: string;
+  /** The insurance company; for electronics the shop it was bought from. */
   insurer: string;
+  /** The policy number; for electronics the serial or invoice number. */
   policyNo: string;
+  /** The premium each time; 0 when there is none (a warranty). */
   premium: number;
-  frequency: "yearly" | "half-yearly" | "monthly";
+  frequency: "yearly" | "half-yearly" | "monthly" | "one-time";
+  /** The next premium due; for a one-time cover, the day it ends. The reminder counts down to this day. */
   nextDue: string;
+  /** The cover; for electronics the price paid. */
   sumAssured: number;
+  /** Electronics: the day it was bought. */
+  boughtOn?: string;
+  /** When the policy ends altogether (premium policies), if known. */
+  endsOn?: string;
+  scope?: "business" | "personal";
+  note?: string;
 };
 
 export type Note = { id: string; title: string; body: string; pinned: boolean; remindOn?: string };

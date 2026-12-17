@@ -23,6 +23,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/settings/products", destination: "/customer-app", permanent: false },
+      { source: "/personal/daily-activity", destination: "/personal/activities?view=tasks", permanent: false },
       { source: "/settings/banners", destination: "/customer-app/banners", permanent: false },
     ];
   },

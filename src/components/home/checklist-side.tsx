@@ -4,9 +4,10 @@ import { ListChecks, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
-import type { ChecklistView } from "@/lib/data";
+import type { ChecklistView, DailyTask } from "@/lib/data";
 import { cn } from "@/lib/cn";
 import { ChecklistBoard } from "./checklist-board";
+import { taskCount } from "./tasks-panel";
 
 const STORAGE_KEY = "ska-home-activity-tab-y";
 const DEFAULT_TOP = "0.38";
@@ -48,10 +49,10 @@ function clampDragTop(top: number, height: number): number {
 
 /**
  * A small tab attached to the right edge of the owner's home dashboard screen: today's personal activities done out of
- * how many. Portals to document.body so it stays docked to the viewport edge and can be dragged vertically anywhere on
+ * how many, today's tasks counted in. Portals to document.body so it stays docked to the viewport edge and can be dragged vertically anywhere on
  * the right side of the screen.
  */
-export function ChecklistSide({ lists }: { lists: ChecklistView[] }) {
+export function ChecklistSide({ lists, tasks, today }: { lists: ChecklistView[]; tasks: DailyTask[]; today: string }) {
   const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
   const [open, setOpen] = useState(false);
   const topFraction = parseTop(useSyncExternalStore(subscribeTop, readTop, () => DEFAULT_TOP));
@@ -59,8 +60,9 @@ export function ChecklistSide({ lists }: { lists: ChecklistView[] }) {
   const dragRef = useRef<{ pointerY: number; startTop: number; height: number; moved: boolean } | null>(null);
 
   const daily = lists.find((l) => l.cadence === "daily");
-  const done = daily?.items.filter((i) => i.done).length ?? 0;
-  const total = daily?.items.length ?? 0;
+  const todays = taskCount(tasks, today);
+  const done = (daily?.items.filter((i) => i.done).length ?? 0) + todays.done;
+  const total = (daily?.items.length ?? 0) + todays.total;
 
   useEffect(() => {
     if (!open) return;
@@ -161,7 +163,7 @@ export function ChecklistSide({ lists }: { lists: ChecklistView[] }) {
               </button>
             </header>
             <div className="flex-1 overflow-y-auto p-4">
-              <ChecklistBoard lists={lists} compact />
+              <ChecklistBoard lists={lists} tasks={tasks} today={today} compact />
             </div>
           </aside>
         </div>

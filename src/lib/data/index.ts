@@ -23,6 +23,7 @@ import { loadAppName } from "./app-name";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
+import { readPolicies, writePolicies } from "./policies";
 import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, clearStandardProducts, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
@@ -47,7 +48,6 @@ const notStoredYet = {
   cashCounts: [] as CashCount[],
   handovers: [] as CashHandover[],
   reminders: [] as Reminder[],
-  policies: [] as InsurancePolicy[],
   documents: [] as VaultDocument[],
   personalNotes: [] as Note[],
   bankExtras: [] as BankEntry[],
@@ -2126,7 +2126,10 @@ export async function getDashboard({ samples = false }: { samples?: boolean } = 
 
   // The owner's personal dues in the next week, for notifications.
   const upcoming = [
-    ...(await getPolicies()).filter((p) => p.daysLeft >= 0 && p.daysLeft <= 7).map((p) => ({ id: p.id, title: `${p.title} insurance`, when: inDays(p.daysLeft), href: "/personal/insurance" })),
+    // A premium a week ahead; a cover that ends (electronics, warranties) a month ahead, so there is time to renew.
+    ...(await getPolicies())
+      .filter((p) => p.daysLeft >= 0 && p.daysLeft <= (p.frequency === "one-time" ? 30 : 7))
+      .map((p) => ({ id: p.id, title: p.frequency === "one-time" ? `${p.title} cover renewal` : `${p.title} insurance`, when: inDays(p.daysLeft), href: "/personal/insurance" })),
     ...(await getChits()).filter((c) => c.daysToDue >= 0 && c.daysToDue <= 7).map((c) => ({ id: c.id, title: "Chit instalment", when: inDays(c.daysToDue), href: "/personal/chits" })),
     ...(await getRentals()).filter((r) => r.status === "overdue").map((r) => ({ id: r.id, title: `Rent ${r.direction === "received" ? "from" : "to"} ${r.counterparty}`, when: "overdue", href: "/personal/rents" })),
   ];
@@ -2624,9 +2627,31 @@ export async function recordRentPayment(id: string, payment: NonNullable<Rental[
 
 export async function getPolicies() {
   await live();
-  return notStoredYet.policies
+  return readPolicies()
     .map((p) => ({ ...p, daysLeft: daysBetween(today, p.nextDue) }))
     .sort((a, b) => a.nextDue.localeCompare(b.nextDue));
+}
+
+/** Personal › Insurance: adds a policy (no id) or saves changes to one. */
+export async function savePolicyRecord(policy: Omit<InsurancePolicy, "id"> & { id?: string }): Promise<InsurancePolicy | null> {
+  await live();
+  return saving(() => {
+    const list = readPolicies();
+    if (policy.id && !list.some((p) => p.id === policy.id)) return null;
+    const saved: InsurancePolicy = { ...policy, id: policy.id ?? `policy-${Date.now().toString(36)}` };
+    writePolicies(policy.id ? list.map((p) => (p.id === policy.id ? saved : p)) : [...list, saved]);
+    return saved;
+  });
+}
+
+export async function deletePolicyRecord(id: string): Promise<boolean> {
+  await live();
+  return saving(() => {
+    const list = readPolicies();
+    if (!list.some((p) => p.id === id)) return false;
+    writePolicies(list.filter((p) => p.id !== id));
+    return true;
+  });
 }
 
 export async function getNotes() {

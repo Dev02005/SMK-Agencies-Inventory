@@ -9,7 +9,8 @@ import { inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
-import type { Cadence, ChecklistView } from "@/lib/data";
+import type { Cadence, ChecklistView, DailyTask } from "@/lib/data";
+import { TasksPanel, taskCount } from "./tasks-panel";
 
 const labels: Record<Cadence, string> = { daily: "Daily", monthly: "Monthly", quarterly: "Quarterly" };
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -27,12 +28,25 @@ const iconButton = "grid size-8 shrink-0 place-items-center rounded-lg text-ink-
 
 /**
  * The owner's own checklist: Daily, Monthly and Quarterly, each item ticked for this day, month or quarter (ticks start
- * fresh with the next one). Edit list adds, renames, moves and deletes items.
+ * fresh with the next one). Edit list adds, renames, moves and deletes items. With `tasks`, a Tasks tab joins them: the
+ * owner's own one-off jobs for today.
  */
-export function ChecklistBoard({ lists, compact = false }: { lists: ChecklistView[]; compact?: boolean }) {
+export function ChecklistBoard({
+  lists,
+  tasks,
+  today = "",
+  initial = "daily",
+  compact = false,
+}: {
+  lists: ChecklistView[];
+  tasks?: DailyTask[];
+  today?: string;
+  initial?: Cadence | "tasks";
+  compact?: boolean;
+}) {
   const router = useRouter();
   const toast = useToast();
-  const [cadence, setCadence] = useState<Cadence>("daily");
+  const [cadence, setCadence] = useState<Cadence | "tasks">(tasks || initial !== "tasks" ? initial : "daily");
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [renaming, setRenaming] = useState<{ id: string; text: string } | null>(null);
@@ -41,6 +55,7 @@ export function ChecklistBoard({ lists, compact = false }: { lists: ChecklistVie
   const [pending, start] = useTransition();
 
   const list = lists.find((l) => l.cadence === cadence) ?? lists[0];
+  const tasksTab = tasks ? taskCount(tasks, today) : null;
   const isDone = (i: ChecklistView["items"][number]) => optimistic[i.id] ?? i.done;
   const doneCount = (l: ChecklistView) => l.items.filter(isDone).length;
 
@@ -68,17 +83,33 @@ export function ChecklistBoard({ lists, compact = false }: { lists: ChecklistVie
   const total = list.items.length;
   const count = doneCount(list);
 
+  const tabs = (
+    <Segmented<Cadence | "tasks">
+      label="Activities"
+      value={cadence}
+      onChange={(c) => {
+        setCadence(c);
+        setRenaming(null);
+        setEditing(false);
+      }}
+      options={[
+        ...lists.map((l) => ({ value: l.cadence, label: `${labels[l.cadence]} ${doneCount(l)}/${l.items.length}` })),
+        ...(tasksTab && tasks ? [{ value: "tasks" as const, label: `Tasks ${tasksTab.done}/${tasksTab.total}` }] : []),
+      ]}
+    />
+  );
+
+  if (cadence === "tasks" && tasks)
+    return (
+      <div className="space-y-3">
+        {tabs}
+        <TasksPanel tasks={tasks} today={today} compact={compact} />
+      </div>
+    );
+
   return (
     <div className="space-y-3">
-      <Segmented
-        label="Activities"
-        value={cadence}
-        onChange={(c) => {
-          setCadence(c);
-          setRenaming(null);
-        }}
-        options={lists.map((l) => ({ value: l.cadence, label: `${labels[l.cadence]} ${doneCount(l)}/${l.items.length}` }))}
-      />
+      {tabs}
 
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13px] text-ink-secondary">
