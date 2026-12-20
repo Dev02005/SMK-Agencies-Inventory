@@ -50,15 +50,15 @@ async function Notes({ searchParams }: { searchParams: PageProps<"/parties/credi
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <NotesToggle show={show} />
         <ButtonLink href={`/parties/credit-notes/new?kind=${supplier ? "supplier" : "customer"}`} icon={FilePlus2}>
-          {supplier ? "Add supplier in" : "Add customer in"}
+          {supplier ? "Add supplier credit" : "Add customer charge"}
         </ButtonLink>
       </div>
       <section className="surface overflow-hidden">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
           <div>
-            <h2 className="text-[15px] font-semibold text-ink">{supplier ? "Supplier in" : "Customer in"}</h2>
+            <h2 className="text-[15px] font-semibold text-ink">{supplier ? "Supplier credit" : "Customer charge"}</h2>
             <p className="text-[13px] text-ink-secondary">
-              {supplier ? "Credit from a supplier to us: we owe them less, shown on their ledger" : "Extra amount a customer should pay us: added to their ledger"}
+              {supplier ? "Money a supplier credits to us: we owe them less, shown on their ledger" : "A charge we add to a customer's ledger: they pay us that much more"}
             </p>
           </div>
           <p className="text-[14px] text-ink-secondary">
