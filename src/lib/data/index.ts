@@ -23,14 +23,14 @@ import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type Backup
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
 import { readPolicies, writePolicies } from "./policies";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, removeLocalExpense, removeLocalReceipt, removeLocalPayment, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
 import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } from "./local-data";
 import type { Firm, ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
-import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
+import { dataVersion, readRecord, saving, syncRecords, whenRecordsChange } from "./store";
 import type { Ageing, BankEntry, DebitNote, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Order, OrderPaymentStatus, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockOut, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { isOpenOrderStatus } from "./types";
 import { mobileOf } from "@/lib/mobile";
@@ -2209,6 +2209,8 @@ export type CashEntry = {
   /** Positive = cash came in, negative = cash went out. */
   amount: number;
   href?: string;
+  /** The receipt, payment or expense behind it, for Edit and Delete (handovers have none). */
+  record?: { type: "receipt" | "payment" | "expense"; id: string };
 };
 
 export type CashDay = {
@@ -2237,6 +2239,7 @@ function cashEntries(holder: CashHolder): CashEntry[] {
         description: `Receipt ${r.receiptNo} · ${partyName(r.partyId)}`,
         amount: r.amount,
         href: `/parties/${r.partyId}`,
+        record: { type: "receipt", id: r.id },
       }),
     );
   notStoredYet.handovers
@@ -2252,11 +2255,11 @@ function cashEntries(holder: CashHolder): CashEntry[] {
     });
   localExpenses()
     .filter((e) => e.paidFrom === "cash" && e.paidBy === holder)
-    .forEach((e) => entries.push({ date: e.date, kind: "expense", description: `${e.description}`, amount: -e.amount, href: "/money/expenses" }));
+    .forEach((e) => entries.push({ date: e.date, kind: "expense", description: `${e.description}`, amount: -e.amount, href: "/money/expenses", record: { type: "expense", id: e.id } }));
   if (holder === base.OFFICE) {
     localPayments()
       .filter((p) => p.mode === "cash")
-      .forEach((p) => entries.push({ date: p.date, kind: "payment", description: `Payment ${p.paymentNo} · ${partyName(p.partyId)}`, amount: -p.amount }));
+      .forEach((p) => entries.push({ date: p.date, kind: "payment", description: `Payment ${p.paymentNo} · ${partyName(p.partyId)}`, amount: -p.amount, record: { type: "payment", id: p.id } }));
   }
   return entries.sort((a, b) => a.date.localeCompare(b.date));
 }
@@ -2324,6 +2327,36 @@ export async function getCashBook(holder: CashHolder) {
   if (!info) return undefined;
   const days = cashDays(holder);
   return { ...info, days: [...days].reverse(), entries: cashEntries(holder).reverse(), today: days.at(-1)! };
+}
+
+/** Whether a bank statement line (Money › From the bank) was made into, or matched to, this receipt or payment. */
+function bankLinked(id: string) {
+  const doc = readRecord("bank-lines.json") as { lines?: { receiptId?: string; paymentId?: string }[] } | undefined;
+  return (doc?.lines ?? []).some((l) => l && (l.receiptId === id || l.paymentId === id));
+}
+
+/** Deletes a receipt; the party's ledger and the cash book follow. Owner only; not one matched to a bank line. */
+export async function deleteReceipt(id: string): Promise<boolean> {
+  if ((await getCurrentUser()).role !== "owner") throw new Error("Only the owner can delete a receipt.");
+  return saving(() => {
+    if (bankLinked(id)) throw new Error("This receipt is matched to a bank statement line, so it can't be deleted here.");
+    return removeLocalReceipt(id);
+  });
+}
+
+/** Deletes a payment; the party's ledger and the cash book follow. Owner only; not one matched to a bank line. */
+export async function deletePayment(id: string): Promise<boolean> {
+  if ((await getCurrentUser()).role !== "owner") throw new Error("Only the owner can delete a payment.");
+  return saving(() => {
+    if (bankLinked(id)) throw new Error("This payment is matched to a bank statement line, so it can't be deleted here.");
+    return removeLocalPayment(id);
+  });
+}
+
+/** Deletes an expense; the cash book and reports follow. Owner only. */
+export async function deleteExpense(id: string): Promise<boolean> {
+  if ((await getCurrentUser()).role !== "owner") throw new Error("Only the owner can delete an expense.");
+  return saving(() => removeLocalExpense(id));
 }
 
 // ── Expenses ─────────────────────────────────────────────────────────────────

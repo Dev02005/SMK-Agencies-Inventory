@@ -7,7 +7,9 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getCashBook } from "@/lib/data";
+import { getCashBook, getCurrentUser, type CashEntry } from "@/lib/data";
+import { RowActions } from "@/components/ui/row-actions";
+import { deleteMoneyRecordAction } from "../../actions";
 import { inDateFilter } from "@/lib/date-filter";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { roleLabels } from "@/lib/labels";
@@ -31,10 +33,22 @@ const signed = (n: number) => (n >= 0 ? `+ ${formatINR(n)}` : `− ${formatINR(-
 
 async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[holder]">, "params" | "searchParams">) {
   const { holder } = await params;
-  const [book, dates] = await Promise.all([getCashBook(holder), pageDateFilter(searchParams)]);
+  const [book, dates, me] = await Promise.all([getCashBook(holder), pageDateFilter(searchParams), getCurrentUser()]);
   if (!book) notFound();
   const t = book.today;
   const difference = t.counted === undefined ? undefined : t.counted - t.closing;
+  // Each entry is a receipt, payment or expense: the owner and the office edit it, the owner deletes it.
+  const canEdit = me.role === "owner" || me.role === "office";
+  const canDelete = me.role === "owner";
+  const editHref = { receipt: "receipts", payment: "payments", expense: "expenses" } as const;
+  const actions = (e: CashEntry) =>
+    e.record && (canEdit || canDelete) ? (
+      <RowActions
+        what={e.description}
+        editHref={canEdit ? `/money/${editHref[e.record.type]}/${e.record.id}/edit` : undefined}
+        onDelete={canDelete ? deleteMoneyRecordAction.bind(null, e.record.type, e.record.id) : undefined}
+      />
+    ) : null;
 
   return (
     <>
@@ -91,12 +105,13 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
           <DataTable
             rows={book.entries.filter((e) => inDateFilter(e.date, dates)).slice(0, 40)}
             empty="No entries in these dates."
-            rowKey={(e) => `${e.date}-${e.description}-${e.amount}`}
+            rowKey={(e) => e.record?.id ?? `${e.date}-${e.description}-${e.amount}`}
             rowHref={(e) => e.href}
             mobile={(e) => ({
               title: e.description,
               subtitle: formatShortDate(e.date),
               value: <span className={e.amount > 0 ? "text-good" : undefined}>{signed(e.amount)}</span>,
+              meta: actions(e),
             })}
             columns={[
               { key: "date", header: "Date", cell: (e) => formatShortDate(e.date), className: "whitespace-nowrap text-ink-secondary" },
@@ -106,6 +121,7 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
                 cell: (e) => (e.href ? <Link href={e.href} className="hover:text-link hover:underline">{e.description}</Link> : e.description),
               },
               { key: "amount", header: "Amount", align: "right", cell: (e) => <span className={e.amount > 0 ? "text-good" : undefined}>{signed(e.amount)}</span> },
+              { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: actions, className: "w-[88px] whitespace-nowrap" },
             ]}
           />
         </div>

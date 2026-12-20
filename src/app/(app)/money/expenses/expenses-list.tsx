@@ -8,7 +8,8 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { useDateFilter } from "@/components/ui/date-filter";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
-import { EditButton } from "@/components/ui/edit-button";
+import { RowActions } from "@/components/ui/row-actions";
+import { deleteMoneyRecordAction } from "../actions";
 import { SearchInput } from "@/components/ui/filters";
 import { defaultPresets } from "@/lib/date-filter";
 import type { Expense, ExpenseHead } from "@/lib/data/types";
@@ -28,11 +29,24 @@ export function ExpensesList({
   expenses,
   heads = defaultHeads,
   month,
+  canEdit = false,
+  canDelete = false,
 }: {
   expenses: Row[];
   heads?: { value: string; label: string }[];
   month: string;
+  /** The owner and the office change an expense; only the owner deletes one. */
+  canEdit?: boolean;
+  canDelete?: boolean;
 }) {
+  const actions = (e: Row) =>
+    canEdit || canDelete ? (
+      <RowActions
+        what={`Expense: ${e.description}`}
+        editHref={canEdit ? `/money/expenses/${e.id}/edit` : undefined}
+        onDelete={canDelete ? () => deleteMoneyRecordAction("expense", e.id) : undefined}
+      />
+    ) : null;
   const [head, setHead] = useState<ExpenseHead | "all">("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("oldest");
@@ -121,7 +135,7 @@ export function ExpensesList({
           meta: (
             <span className="flex items-center gap-1">
               <span className="text-[12px] text-ink-secondary">{e.paidFromLabel}</span>
-              <EditButton href={`/money/expenses/${e.id}/edit`} label={`Edit expense: ${e.description}`} />
+              {actions(e)}
             </span>
           ),
         })}
@@ -138,7 +152,7 @@ export function ExpensesList({
             cell: (e) => e.hasPhoto && <Camera size={16} strokeWidth={1.75} className="text-ink-tertiary" aria-label="Bill photo attached" />,
           },
           { key: "amount", header: "Amount", align: "right", cell: (e) => formatINR(e.amount) },
-          { key: "edit", header: "", cell: (e) => <EditButton href={`/money/expenses/${e.id}/edit`} label={`Edit expense: ${e.description}`} />, className: "w-10" },
+          { key: "actions", header: "", srHeader: "Edit or delete", align: "right", cell: actions, className: "w-[88px] whitespace-nowrap" },
         ]}
       />
     </div>

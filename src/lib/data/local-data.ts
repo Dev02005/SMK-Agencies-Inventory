@@ -717,6 +717,23 @@ export function saveLocalExpense(expense: Expense): Expense {
   return expense;
 }
 
+/** Deletes a receipt, payment or expense; false when it was already gone. Call inside saving(). */
+export function removeLocalReceipt(id: string): boolean {
+  if (!removeFrom(receipts, (r) => r.id === id)) return false;
+  writeReceipts();
+  return true;
+}
+export function removeLocalPayment(id: string): boolean {
+  if (!removeFrom(payments, (p) => p.id === id)) return false;
+  writePayments();
+  return true;
+}
+export function removeLocalExpense(id: string): boolean {
+  if (!removeFrom(expenses, (e) => e.id === id)) return false;
+  writeExpenses();
+  return true;
+}
+
 let quotations: Quotation[] = [];
 export const localQuotations = () => quotations;
 function writeQuotations() {

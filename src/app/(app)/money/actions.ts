@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addExpense, addPayment, addReceipt, getCurrentUser, updateExpense, updatePayment, updateReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
+import { addExpense, addPayment, addReceipt, deleteExpense, deletePayment, deleteReceipt, getCurrentUser, updateExpense, updatePayment, updateReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
 
 export async function createExpenseAction(input: Omit<Expense, "id" | "expenseNo">) {
   try {
@@ -91,5 +91,21 @@ export async function updateExpenseAction(id: string, input: Omit<Expense, "id" 
     return { ok: true as const, expense };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save the changes" };
+  }
+}
+
+/** Deletes a receipt, payment or expense (owner only, checked in the data layer); ledgers, cash books and reports follow. */
+export async function deleteMoneyRecordAction(type: "receipt" | "payment" | "expense", id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
+  try {
+    const done = type === "receipt" ? await deleteReceipt(id) : type === "payment" ? await deletePayment(id) : await deleteExpense(id);
+    if (!done) return { ok: false, problem: "It was already deleted." };
+    revalidatePath("/money", "layout");
+    revalidatePath("/parties", "layout");
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/people", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't delete it." };
   }
 }
