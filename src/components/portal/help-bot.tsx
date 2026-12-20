@@ -68,7 +68,7 @@ const subscribeViewport = (callback: () => void) => {
 };
 const readViewport = () => {
   const v = window.visualViewport;
-  return v ? `${Math.round(v.height)}:${Math.round(v.offsetTop)}` : "";
+  return v ? `${Math.round(v.height)}:${Math.round(v.offsetTop)}:${window.innerHeight}` : "";
 };
 const neverChanges = () => () => {};
 const canSpeakNow = () => "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
@@ -152,7 +152,8 @@ const TOPIC_CHIPS: Record<Lang, { label: string; ask: string; keys: string[] }[]
  * what the customer needs with choices to tap, and answers from the shop's own data and the signed-in customer's own
  * balance, orders and quotations. No AI and no paid service: plain rules (lib/help-bot.ts), so it's free.
  *
- * On a phone it opens full screen and keeps its box above the keyboard; on a computer it floats beside the bag.
+ * It opens as a box in the corner, taller than it is wide (never the whole screen), sitting above the bottom bar and,
+ * on a phone, above the keyboard while the customer types.
  * The customer can type, tap a choice, or tap the mic and speak (the browser's own speech-to-text, English or Telugu);
  * an answer to a spoken question is read aloud, and any answer can be read aloud with its speaker button.
  */
@@ -181,7 +182,11 @@ export function HelpBot({ context }: { context: BotContext }) {
   const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
   const viewport = useSyncExternalStore(subscribeViewport, readViewport, () => "");
-  const [vh, vtop] = viewport ? viewport.split(":").map(Number) : [0, 0];
+  const [vh, vtop, layoutHeight] = viewport ? viewport.split(":").map(Number) : [0, 0, 0];
+  // The phone keyboard is up when the visible part is much shorter than the page: then the box sits just above it.
+  const keyboardUp = vh > 0 && layoutHeight - vh > 120;
+  const gapBelow = keyboardUp ? "8px" : "calc(76px + env(safe-area-inset-bottom))";
+  const roomAbove = keyboardUp ? "12px" : "64px";
 
   const micSupported = useVoiceSupported();
   const canSpeak = useSyncExternalStore(neverChanges, canSpeakNow, () => false);
@@ -404,15 +409,21 @@ export function HelpBot({ context }: { context: BotContext }) {
           onKeyDown={(e) => {
             if (e.key === "Escape") closeChat();
           }}
-          // On a phone: the whole visible screen, above the keyboard. On a computer: a panel beside the bag.
-          style={vh ? ({ "--bot-h": `${vh}px`, "--bot-top": `${vtop}px` } as CSSProperties) : undefined}
+          // A corner box, taller than wide: as tall as fits (up to 540px on a phone, 640px on a computer) above the bottom
+          // bar, or above the keyboard while typing on a phone.
+          style={
+            {
+              "--box-h": `min(var(--box-max), calc(${vh ? `${vh}px` : "100dvh"} - ${gapBelow} - ${roomAbove}))`,
+              top: `calc(${vtop}px + ${vh ? `${vh}px` : "100dvh"} - ${gapBelow} - var(--box-h))`,
+            } as CSSProperties
+          }
           className={cn(
-            "fixed inset-x-0 top-[var(--bot-top,0px)] z-50 flex h-[var(--bot-h,100dvh)] flex-col overflow-hidden bg-white print:hidden",
-            "sm:inset-x-auto sm:top-auto sm:bottom-[calc(76px+env(safe-area-inset-bottom))] sm:h-[min(640px,calc(100dvh-110px))] sm:w-[380px] sm:rounded-2xl sm:border sm:border-[#e5e7eb] sm:shadow-[0_18px_50px_rgba(15,23,42,0.22)]",
-            spot.side === "left" ? "sm:left-3" : "sm:right-3",
+            "fixed z-50 flex h-[var(--box-h)] w-[min(340px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.22)] [--box-max:540px] print:hidden",
+            "sm:w-[380px] sm:[--box-max:640px]",
+            spot.side === "left" ? "left-3" : "right-3",
           )}
         >
-          <header className="flex shrink-0 items-center gap-2.5 bg-[#0c192c] px-3.5 pb-3 pt-[max(12px,env(safe-area-inset-top))] text-white sm:pt-3">
+          <header className="flex shrink-0 items-center gap-2.5 bg-[#0c192c] px-3.5 py-3 text-white">
             <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-white">
               <CementBagLogo size={30} animated />
               <span className="absolute bottom-0 right-0 size-2.5 rounded-full border-2 border-[#0c192c] bg-[#22c55e]" aria-hidden />
@@ -546,7 +557,7 @@ export function HelpBot({ context }: { context: BotContext }) {
           )}
 
           <form
-            className="flex shrink-0 items-center gap-2 bg-white px-3 pb-[max(12px,env(safe-area-inset-bottom))] pt-2.5 sm:pb-3"
+            className="flex shrink-0 items-center gap-2 bg-white px-3 pb-3 pt-2.5"
             onSubmit={(e) => {
               e.preventDefault();
               ask(text);
