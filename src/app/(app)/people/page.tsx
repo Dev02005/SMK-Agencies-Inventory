@@ -47,7 +47,7 @@ async function Staff() {
     getDrivers(),
   ]);
   const admins = profiles.filter((p) => p.role === "owner" && p.active);
-  const roleOrder = ["office", "field", "godown", "driver"];
+  const roleOrder = ["office", "field", "godown", "driver", "labour"];
   const categories = [...new Set(staff.map((e) => e.designation))]
     .map((designation) => ({ designation, people: staff.filter((e) => e.designation === designation) }))
     .sort((a, b) => roleOrder.indexOf(a.people[0].role) - roleOrder.indexOf(b.people[0].role) || a.designation.localeCompare(b.designation));

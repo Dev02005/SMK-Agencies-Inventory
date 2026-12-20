@@ -5,7 +5,8 @@
 import type { TransportMode, Unit } from "@/lib/sales";
 export type { TransportMode, Unit };
 
-export type Role = "owner" | "office" | "godown" | "field" | "driver";
+/** "labour": loaders and helpers kept on the staff list; like drivers, they never sign in. */
+export type Role = "owner" | "office" | "godown" | "field" | "driver" | "labour";
 /** cash, company (supplier) and lorry_owner are fixed; any other value is a party type from the saved list (lib/party-kinds). */
 export type PartyKind = "cash" | "company" | "lorry_owner" | (string & {});
 /** How money moved: cash or bank. "upi", "cheque" and "neft" are older entries, shown as Bank everywhere. */

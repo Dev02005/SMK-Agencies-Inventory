@@ -28,8 +28,9 @@ async function Homes() {
         office: owner,
         field: <FieldHome profileId={first("field")} />,
         godown: <GodownHome />,
-        // Drivers don't sign in.
+        // Drivers and labour don't sign in.
         driver: null,
+        labour: null,
       }}
     />
   );

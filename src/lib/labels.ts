@@ -8,6 +8,7 @@ export const roleLabels: Record<Role, string> = {
   godown: "Godown in-charge",
   field: "Sales & collection",
   driver: "Driver",
+  labour: "Labour",
 };
 
 export const allRoles = Object.keys(roleLabels) as Role[];

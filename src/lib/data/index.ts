@@ -2790,12 +2790,12 @@ function designationsNow(): Record<string, string> {
   };
 }
 
-/** Everyone who can sign in, with their designation, from one fetch of the records. Drivers sign in only if granted access. */
+/** Everyone who can sign in, with their designation, from one fetch of the records. Drivers sign in only if granted access; labour never. */
 export async function getSignInPeople(): Promise<(Profile & { designation: string })[]> {
   const [, app] = await Promise.all([live(), loadAppName()]);
   const designations = designationsNow();
   return base.profiles
-    .filter((p) => p.active && (p.role !== "driver" || (p.accessPaths?.length ?? 0) > 0) && isEmployeeSignInAllowed(p, app.employee.access))
+    .filter((p) => p.active && p.role !== "labour" && (p.role !== "driver" || (p.accessPaths?.length ?? 0) > 0) && isEmployeeSignInAllowed(p, app.employee.access))
     .map((p) => ({ ...p, designation: designations[p.id] ?? "" }));
 }
 
@@ -3117,7 +3117,7 @@ export async function getTargets() {
   const withParties = new Set(base.parties.flatMap((p) => (p.assignedTo ? [p.assignedTo] : [])));
   const withSavedTargets = new Set(localTargets().filter((t) => t.month === month).map((t) => t.profileId));
   const staffIds = base.profiles
-    .filter((p) => p.role !== "driver")
+    .filter((p) => p.role !== "driver" && p.role !== "labour")
     .filter((p) => p.role === "field" || withParties.has(p.id) || withSavedTargets.has(p.id) || Boolean(p.accessPaths?.includes("/people/mapping")))
     .map((p) => p.id);
   return staffIds.map((profileId) => computeTargetFor(profileId, today));
@@ -4406,7 +4406,7 @@ export async function getSysAdminOverview() {
   const customPins = new Set(customPinPartyIds());
 
   const staffList = base.profiles
-    .filter((p) => p.active && p.role !== "driver")
+    .filter((p) => p.active && p.role !== "driver" && p.role !== "labour")
     .map((p) => ({
       id: p.id,
       name: p.fullName,

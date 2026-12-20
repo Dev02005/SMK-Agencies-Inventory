@@ -266,8 +266,9 @@ export const roleTabs: Record<Role, Tab[]> = {
     { href: "/parties", title: "Parties", icon: Users },
     { href: "/orders", title: "Orders", icon: ClipboardList },
   ],
-  // Drivers don't sign in.
+  // Drivers and labour don't sign in.
   driver: [],
+  labour: [],
 };
 
 export const moreTab: Tab = { href: "/more", title: "More", icon: LayoutGrid };

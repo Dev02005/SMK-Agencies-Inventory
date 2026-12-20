@@ -25,6 +25,7 @@ const roleOptions: { value: Role; label: string }[] = [
   { value: "field", label: roleLabels.field },
   { value: "godown", label: roleLabels.godown },
   { value: "driver", label: roleLabels.driver },
+  { value: "labour", label: roleLabels.labour },
   { value: "owner", label: "Admin (full access)" },
 ];
 
@@ -218,20 +219,22 @@ export function StaffEditor({
           </Field>
         )}
 
-        <UserAccessFields
-          role={role}
-          accessPaths={accessPaths}
-          onChangeAccess={(next) => {
-            setAccessPaths(next);
-            setProblem(undefined);
-          }}
-          godowns={godowns}
-          assignedGodownIds={godownIds}
-          onChangeGodowns={(ids) => {
-            setGodownIds(ids);
-            setProblem(undefined);
-          }}
-        />
+        {role !== "labour" && (
+          <UserAccessFields
+            role={role}
+            accessPaths={accessPaths}
+            onChangeAccess={(next) => {
+              setAccessPaths(next);
+              setProblem(undefined);
+            }}
+            godowns={godowns}
+            assignedGodownIds={godownIds}
+            onChangeGodowns={(ids) => {
+              setGodownIds(ids);
+              setProblem(undefined);
+            }}
+          />
+        )}
 
         {(problem || missing) && <p className="text-[13px] text-danger">{problem ?? missing}</p>}
         <div className="flex items-center gap-4">

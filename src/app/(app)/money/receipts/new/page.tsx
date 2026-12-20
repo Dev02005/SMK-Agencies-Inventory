@@ -48,7 +48,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/money/
       parties={parties
         .filter((p) => isBuyer(p.kind))
         .map((p) => ({ id: p.id, name: p.name, place: p.place, balance: p.balance, mobile: p.mobile }))}
-      staff={profiles.filter((p) => p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName }))}
+      staff={profiles.filter((p) => p.role !== "driver" && p.role !== "labour").map((p) => ({ id: p.id, name: p.fullName }))}
       banks={banks}
       today={todayISO()}
       firm={{ name: firm.name, phone: firm.phone, address: firm.address }}

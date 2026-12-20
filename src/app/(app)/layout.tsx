@@ -47,7 +47,7 @@ async function SessionCheck() {
   const [{ until, isSysAdmin }, user, headerStore] = await Promise.all([requireSession(), getCurrentUser(), headers()]);
   const currentPath = headerStore.get("x-ska-path");
   if (!isSysAdmin) {
-    if (user.role === "driver" && !(user.accessPaths?.length)) redirect("/login");
+    if (user.role === "labour" || (user.role === "driver" && !(user.accessPaths?.length))) redirect("/login");
     if (currentPath && !canUserOpen(user.role, currentPath, user.accessPaths)) redirect("/");
   }
   return (

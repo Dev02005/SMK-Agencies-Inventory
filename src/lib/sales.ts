@@ -117,7 +117,7 @@ export function checkCredit(limit: number | null, outstanding: number, billTotal
 }
 
 /** Proposed default from the questionnaire: staff 1%, office 2%, owner any. */
-export const maxDiscountPercent = { owner: Infinity, office: 2, field: 1, godown: 0, driver: 0 } as const;
+export const maxDiscountPercent = { owner: Infinity, office: 2, field: 1, godown: 0, driver: 0, labour: 0 } as const;
 
 function safe(n: number): number {
   return Number.isFinite(n) ? n : 0;

@@ -18,6 +18,7 @@ const roleChoices: { value: Role; label: string; defaultDesignation: string }[] 
   { value: "field", label: roleLabels.field, defaultDesignation: "Sales & collection" },
   { value: "godown", label: roleLabels.godown, defaultDesignation: "Godown in-charge" },
   { value: "driver", label: roleLabels.driver, defaultDesignation: "Driver" },
+  { value: "labour", label: `${roleLabels.labour} (no sign-in)`, defaultDesignation: "Labour" },
   { value: "owner", label: "Admin (full access)", defaultDesignation: "Admin" },
 ];
 
@@ -123,7 +124,7 @@ export function AddUserButton({
                 <h2 id={`${id}-title`} className="text-[18px] font-semibold tracking-[-0.3px] text-ink">
                   {label}
                 </h2>
-                <p className="text-[13px] text-ink-secondary">Starts with default sign-in code 000000</p>
+                <p className="text-[13px] text-ink-secondary">{role === "labour" ? "Labour is kept on the staff list and never signs in" : "Starts with default sign-in code 000000"}</p>
               </div>
             </div>
             <button
@@ -196,14 +197,16 @@ export function AddUserButton({
             />
           </Field>
 
-          <UserAccessFields
-            role={role}
-            accessPaths={accessPaths}
-            onChangeAccess={setAccessPaths}
-            godowns={godowns}
-            assignedGodownIds={godownIds}
-            onChangeGodowns={setGodownIds}
-          />
+          {role !== "labour" && (
+            <UserAccessFields
+              role={role}
+              accessPaths={accessPaths}
+              onChangeAccess={setAccessPaths}
+              godowns={godowns}
+              assignedGodownIds={godownIds}
+              onChangeGodowns={setGodownIds}
+            />
+          )}
 
           {problem && (
             <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">

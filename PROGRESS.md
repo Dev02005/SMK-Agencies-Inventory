@@ -180,6 +180,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-20] Parties has two tabs, Customers and Credit notes. Credit notes (owner) switches Customers / Suppliers and shows a log by day: extra amounts added to what customers owe (debit notes), and credit notes suppliers gave us, which bring down what we owe them; both go on the party's ledger, with edit and delete. The party list has chips for each type with counts (Customers, Sub-dealers, Builders, Masons, Suppliers…).
 - [2026-12-20] Removing anything now asks OK or Cancel first (lines on sale, purchase, quotation, order, suspense and transfer forms, lorry bills, charges, damaged bags, files, a lead's photo, notes, expense heads); saved records already asked.
 - [2026-12-20] Sign-in: 5 wrong codes for an account stop its sign-in for 6 minutes (staff, customer PIN and Sys Admin; counted per account, each try counted before the check). No Ctrl K hint in the search box.
+- [2026-12-20] People has a Labour category: Add person › Labour (no sign-in), shown as its own group on People. Labour never signs in, has no screens, godowns or targets, and is left out of the staff pickers on receipts, payments and Money.
 
 ## In progress
 - Nothing open in code. ska_files is set up in Supabase (2026-12-20); try one upload on the live site (Personal › Documents). To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).
