@@ -50,19 +50,24 @@ async function Notes({ searchParams }: { searchParams: PageProps<"/parties/credi
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <NotesToggle show={show} />
         <ButtonLink href={`/parties/credit-notes/new?kind=${supplier ? "supplier" : "customer"}`} icon={FilePlus2}>
-          {supplier ? "Credit note from a supplier" : "Add to a customer"}
+          {supplier ? "Add supplier in" : "Add customer in"}
         </ButtonLink>
       </div>
       <section className="surface overflow-hidden">
-        <header className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hairline px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold text-ink">{supplier ? "Credit notes suppliers gave us" : "Extra amounts customers owe us"}</h2>
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
+          <div>
+            <h2 className="text-[15px] font-semibold text-ink">{supplier ? "Supplier in" : "Customer in"}</h2>
+            <p className="text-[13px] text-ink-secondary">
+              {supplier ? "Credit from a supplier to us: we owe them less, shown on their ledger" : "Extra amount a customer should pay us: added to their ledger"}
+            </p>
+          </div>
           <p className="text-[14px] text-ink-secondary">
             {notes.length} {notes.length === 1 ? "entry" : "entries"} · <span className="font-semibold tabular-nums text-ink">{formatINR(total)}</span>
           </p>
         </header>
         {days.length === 0 ? (
           <p className="px-5 py-8 text-center text-[14px] text-ink-secondary">
-            {supplier ? "Nothing yet. A credit note a supplier gives you goes here and on their ledger." : "Nothing yet. An extra amount added to a customer goes here and on their ledger."}
+            {supplier ? "Nothing yet. Credit a supplier gives you goes here and on their ledger." : "Nothing yet. An extra amount a customer should pay goes here and on their ledger."}
           </p>
         ) : (
           <ol>
@@ -104,7 +109,7 @@ function LogEntry({ n, supplier }: { n: DebitNoteRow; supplier: boolean }) {
       </div>
       <div className="flex shrink-0 flex-col items-end gap-0.5">
         <span className="font-semibold tabular-nums text-ink">{formatINR(n.amount)}</span>
-        <span className="text-[12px] text-ink-secondary">{supplier ? "we owe less" : "they owe more"}</span>
+        <span className="text-[12px] text-ink-secondary">{supplier ? "we owe them less" : "they pay us more"}</span>
       </div>
       <RowActions what={`${noteLabel(n)} #${n.noteNo}`} editHref={`/parties/${n.partyId}/debit-notes/${n.id}/edit`} onDelete={deleteDebitNoteAction.bind(null, n.id)} />
     </li>

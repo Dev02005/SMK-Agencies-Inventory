@@ -36,7 +36,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/parties/credit
     <>
       <PageHeader
         back={<BackLink href="/parties/credit-notes">Credit notes</BackLink>}
-        title={supplier ? "Credit note from a supplier" : "Extra amount a customer owes"}
+        title={supplier ? "Supplier in: credit from a supplier" : "Customer in: extra amount they should pay"}
         subtitle={supplier ? "A credit a supplier gave us: it brings down what we owe them." : "Any charge added to a customer's account, apart from sales."}
       />
       <DebitNoteForm kind={supplier ? "supplier" : "customer"} parties={list} today={today} heads={heads} backHref="/parties/credit-notes" />
