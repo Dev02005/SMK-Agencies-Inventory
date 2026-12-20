@@ -9,7 +9,7 @@ interface SpeechRecognitionErrorEventLike {
   error?: string;
 }
 
-interface SpeechRecognitionLike extends EventTarget {
+export interface SpeechRecognitionLike extends EventTarget {
   lang: string;
   interimResults: boolean;
   maxAlternatives: number;
@@ -23,7 +23,8 @@ interface SpeechRecognitionLike extends EventTarget {
 
 type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
 
-function speechRecognitionCtor(): SpeechRecognitionCtor | undefined {
+/** The browser's speech-to-text, or undefined where there is none (Firefox). */
+export function speechRecognitionCtor(): SpeechRecognitionCtor | undefined {
   if (typeof window === "undefined") return undefined;
   const w = window as unknown as {
     SpeechRecognition?: SpeechRecognitionCtor;
