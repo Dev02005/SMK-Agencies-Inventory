@@ -28,7 +28,15 @@ type Kind = "self" | "others";
  * joins the other when received) and carry forward (stock carried from a godown to someone else, bag count only: it leaves
  * the count, with no bill and no money).
  */
-export default async function TransfersPage({ searchParams }: PageProps<"/stock/transfers">) {
+export default function TransfersPage({ searchParams }: PageProps<"/stock/transfers">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={6} />}>
+      <TransfersContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function TransfersContent({ searchParams }: { searchParams: PageProps<"/stock/transfers">["searchParams"] }) {
   const kind: Kind = (await searchParams).kind === "others" ? "others" : "self";
   return (
     <div className="animate-fade-up">

@@ -7,7 +7,15 @@ import { FormFor } from "../form-for";
 export const metadata: Metadata = { title: "New transfer" };
 
 /** Stock › Transfers › New: ?kind=others to carry stock forward to someone else; otherwise between our godowns. */
-export default async function NewTransferPage({ searchParams }: PageProps<"/stock/transfers/new">) {
+export default function NewTransferPage({ searchParams }: PageProps<"/stock/transfers/new">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={8} />}>
+      <NewTransferContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function NewTransferContent({ searchParams }: { searchParams: PageProps<"/stock/transfers/new">["searchParams"] }) {
   const kind = (await searchParams).kind === "others" ? "others" : "self";
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">

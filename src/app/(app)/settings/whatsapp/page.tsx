@@ -8,7 +8,7 @@ import { WhatsAppCenter } from "./whatsapp-center";
 
 export const metadata: Metadata = { title: "WhatsApp Bot & Messaging" };
 
-export default async function WhatsAppSettingsPage() {
+export default function WhatsAppSettingsPage() {
   return (
     <RoleGuard roles={["owner", "office"]}>
       <div className="animate-fade-up mx-auto max-w-[980px] space-y-4">
