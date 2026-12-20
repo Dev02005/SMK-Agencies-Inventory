@@ -90,7 +90,7 @@ export function SearchBox({ role, accessPaths, className }: { role: Role; access
         aria-label="Search screens"
         className={cn(
           "h-9 w-full rounded-full bg-black/[0.06] pl-10 text-[16px] text-ink placeholder:text-ink-tertiary focus:bg-card focus:outline-none focus:ring-2 focus:ring-accent/40 [&::-webkit-search-cancel-button]:hidden",
-          voiceSupported ? (query ? "pr-20 sm:pr-28" : "pr-10 sm:pr-22") : query ? "pr-10 sm:pr-22" : "pr-4 sm:pr-16",
+          voiceSupported ? (query ? "pr-20" : "pr-10") : query ? "pr-10" : "pr-4",
         )}
       />
       {query && (
@@ -104,7 +104,7 @@ export function SearchBox({ role, accessPaths, className }: { role: Role; access
           aria-label="Clear search"
           className={cn(
             "absolute top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full bg-hairline text-ink-secondary",
-            voiceSupported ? "right-10 sm:right-21" : "right-2.5 sm:right-14",
+            voiceSupported ? "right-10" : "right-2.5",
           )}
         >
           <X size={13} strokeWidth={2.25} aria-hidden />
@@ -117,11 +117,8 @@ export function SearchBox({ role, accessPaths, className }: { role: Role; access
           setOpen(true);
           inputRef.current?.focus();
         }}
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 sm:right-14"
+        className="absolute right-2.5 top-1/2 -translate-y-1/2"
       />
-      <kbd className="pointer-events-none absolute right-3 top-1/2 hidden -translate-y-1/2 rounded-md border border-divider px-1.5 text-[11px] text-ink-secondary sm:inline-block">
-        Ctrl K
-      </kbd>
       {showList && (
         <ul id={listId} className="surface absolute left-0 right-0 top-11 z-40 overflow-hidden p-1.5" role="listbox" aria-label="Screens">
           {matches.map((s, i) => {
