@@ -1,10 +1,10 @@
 "use client";
 
-import { Send, X } from "lucide-react";
+import { LayoutGrid, Send, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { botAccountAnswer } from "@/app/portal/bot-actions";
 import { cn } from "@/lib/cn";
-import { answer, SUGGESTIONS, type BotContext, type BotReply } from "@/lib/help-bot";
+import { answer, isTelugu, type BotContext, type BotOption, type BotReply, type Lang } from "@/lib/help-bot";
 import { CementBagLogo } from "./cement-bag-logo";
 
 type Message = { id: number; from: "you" | "bot"; text?: string; reply?: BotReply };
@@ -43,15 +43,17 @@ function parseSpot(raw: string): Spot {
 
 /**
  * The customer help bot: a cement bag on every customer page, at the right until the customer drags it elsewhere
- * (it settles on the nearer side and stays there on this device). It answers questions about the shop
- * (prices, stock, ordering, paying, delivery, contact) from the shop's own data, and the signed-in customer's own
+ * (it settles on the nearer side and stays there on this device). It talks step by step in English or Telugu, asking
+ * what the customer needs with choices to tap, and answers from the shop's own data and the signed-in customer's own
  * balance, orders and quotations. No AI and no internet service: plain rules (lib/help-bot.ts), so it's free.
  */
 export function HelpBot({ context }: { context: BotContext }) {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
+  // English until the customer switches, or types in Telugu (then it answers in Telugu).
+  const [lang, setLang] = useState<Lang>("en");
   const [messages, setMessages] = useState<Message[]>(() => {
-    const hello = answer("hi", context);
+    const hello = answer("hi", context, "en");
     return hello.kind === "reply" ? [{ id: 0, from: "bot", reply: hello.reply }] : [];
   });
   const [pending, startTransition] = useTransition();
@@ -89,11 +91,16 @@ export function HelpBot({ context }: { context: BotContext }) {
     list.current?.scrollTo({ top: list.current.scrollHeight, behavior: "smooth" });
   }, [messages, open]);
 
-  function ask(question: string) {
+  /** Sends a typed question, or a tapped choice (its label shows as what the customer said). */
+  function ask(question: string, label?: string) {
     const q = question.trim();
     if (!q || pending) return;
-    const you: Message = { id: nextId.current++, from: "you", text: q };
-    const result = answer(q, context);
+    // A language choice, or Telugu letters typed, switches the language from here on.
+    const switchTo: Lang | undefined = q === "::lang:te" ? "te" : q === "::lang:en" ? "en" : !q.startsWith("::") && isTelugu(q) ? "te" : undefined;
+    const now = switchTo ?? lang;
+    if (switchTo) setLang(switchTo);
+    const you: Message = { id: nextId.current++, from: "you", text: label ?? q };
+    const result = answer(q, context, now);
     setText("");
     if (result.kind === "reply") {
       setMessages((m) => [...m, you, { id: nextId.current++, from: "bot", reply: result.reply }]);
@@ -103,13 +110,18 @@ export function HelpBot({ context }: { context: BotContext }) {
     startTransition(async () => {
       let reply: BotReply;
       try {
-        reply = await botAccountAnswer(result.topic);
+        reply = await botAccountAnswer(result.topic, now);
       } catch {
-        reply = { title: "Couldn't check right now", lines: ["Please try again in a moment, or call us."] };
+        reply =
+          now === "te"
+            ? { title: "ఇప్పుడు చూడలేకపోయాం", lines: ["కాసేపటి తర్వాత మళ్లీ ప్రయత్నించండి, లేదా మాకు కాల్ చేయండి."] }
+            : { title: "Couldn't check right now", lines: ["Please try again in a moment, or call us."] };
       }
       setMessages((m) => [...m, { id: nextId.current++, from: "bot", reply }]);
     });
   }
+  const choose = (o: BotOption) => ask(o.ask, o.label);
+  const lastBot = [...messages].reverse().find((m) => m.from === "bot")?.id;
 
   return (
     <>
@@ -128,9 +140,19 @@ export function HelpBot({ context }: { context: BotContext }) {
               <CementBagLogo size={30} animated />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-bold">{context.appName} help</span>
-              <span className="block text-[12px] text-white/70">Answers about our products, orders and your account</span>
+              <span className="block truncate text-[15px] font-bold">{lang === "te" ? `${context.appName} సహాయం` : `${context.appName} help`}</span>
+              <span className="block text-[12px] text-white/70">{lang === "te" ? "ఉత్పత్తులు, ఆర్డర్లు, మీ ఖాతా గురించి" : "About our products, orders and your account"}</span>
             </span>
+            {/* The language switch: English or Telugu answers from here on. */}
+            <button
+              type="button"
+              onClick={() => ask(lang === "en" ? "::lang:te" : "::lang:en", lang === "en" ? "తెలుగు" : "English")}
+              disabled={pending}
+              aria-label={lang === "en" ? "Answer in Telugu" : "Answer in English"}
+              className="h-8 shrink-0 cursor-pointer rounded-full border border-white/30 px-2.5 text-[12.5px] font-semibold text-white hover:bg-white/10"
+            >
+              {lang === "en" ? "తెలుగు" : "EN"}
+            </button>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close help" className="grid size-8 cursor-pointer place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white">
               <X size={18} strokeWidth={2} aria-hidden />
             </button>
@@ -152,6 +174,22 @@ export function HelpBot({ context }: { context: BotContext }) {
                       </li>
                     ))}
                   </ul>
+                  {/* The next steps to choose from: only under the latest answer. */}
+                  {m.id === lastBot && m.reply.options && m.reply.options.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5 border-t border-[#eef0f3] pt-2.5">
+                      {m.reply.options.map((o) => (
+                        <button
+                          key={o.ask}
+                          type="button"
+                          disabled={pending}
+                          onClick={() => choose(o)}
+                          className="cursor-pointer rounded-full border border-[#c7d2f0] bg-white px-3 py-1 text-[12.5px] font-medium text-[#2747b5] hover:bg-[#eef2fb] disabled:opacity-50"
+                        >
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {m.reply.links && m.reply.links.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {m.reply.links.map((l) => (
@@ -164,33 +202,30 @@ export function HelpBot({ context }: { context: BotContext }) {
                 </div>
               ) : null,
             )}
-            {pending && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[13px] text-[#64748b]">Checking your account…</p>}
+            {pending && <p className="w-fit rounded-2xl bg-white px-3 py-2 text-[13px] text-[#64748b]">{lang === "te" ? "మీ ఖాతా చూస్తున్నాం…" : "Checking your account…"}</p>}
           </div>
 
-          <div className="no-scrollbar flex shrink-0 gap-1.5 overflow-x-auto border-t border-[#eef0f3] bg-white px-3 pb-0.5 pt-2.5">
-            {SUGGESTIONS.map((s) => (
-              <button
-                key={s}
-                type="button"
-                disabled={pending}
-                onClick={() => ask(s)}
-                className="shrink-0 cursor-pointer rounded-full border border-[#e2e8f0] px-3 py-1 text-[12.5px] text-[#334155] hover:border-[#2747b5] hover:text-[#2747b5]"
-              >
-                {s}
-              </button>
-            ))}
-          </div>
           <form
-            className="flex shrink-0 items-center gap-2 bg-white p-3"
+            className="flex shrink-0 items-center gap-2 border-t border-[#eef0f3] bg-white p-3"
             onSubmit={(e) => {
               e.preventDefault();
               ask(text);
             }}
           >
+            <button
+              type="button"
+              onClick={() => ask("::menu", lang === "te" ? "ముఖ్య మెను" : "Menu")}
+              disabled={pending}
+              aria-label={lang === "te" ? "ముఖ్య మెను" : "Main menu"}
+              title={lang === "te" ? "ముఖ్య మెను" : "Main menu"}
+              className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-[#e2e8f0] text-[#334155] hover:border-[#2747b5] hover:text-[#2747b5]"
+            >
+              <LayoutGrid size={17} strokeWidth={2} aria-hidden />
+            </button>
             <input
               aria-label="Type your question"
               className="h-10 min-w-0 flex-1 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-4 text-[14px] text-[#0f172a] outline-none focus:border-[#2747b5]"
-              placeholder="Ask about price, stock, orders…"
+              placeholder={lang === "te" ? "మీ ప్రశ్న టైప్ చేయండి…" : "Type your question…"}
               maxLength={200}
               value={text}
               onChange={(e) => setText(e.target.value)}
