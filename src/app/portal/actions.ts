@@ -10,12 +10,8 @@ import { revalidatePath } from "next/cache";
 import { addCustomerOrder, findBuyerByMobile, getAppName, getCustomerCatalogue, getParty, type CustomerOrderInput, updateParty } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { customerPinProblem } from "@/lib/password-rules";
+import { clearFailures, minutesLocked, noteFailure } from "@/lib/sign-in-limit";
 
-// Wrong attempts per mobile number in the last 6 minutes, so a PIN can't be guessed by trying many: after 5 the
-// sign-in stops for 6 minutes.
-const attempts = new Map<string, number[]>();
-const ATTEMPT_LIMIT = 5;
-const ATTEMPT_WINDOW = 6 * 60_000;
 
 const slow = () => new Promise((resolve) => setTimeout(resolve, 600));
 
@@ -31,9 +27,12 @@ export async function customerSignIn(mobileInput: string, pinInput: string): Pro
   if (mobile.length !== 10) return { ok: false, problem: "Enter your 10-digit mobile number." };
   if (!pin) return { ok: false, problem: "Enter your PIN. The first time, it is your mobile number." };
 
-  const now = Date.now();
-  const recent = (attempts.get(mobile) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
-  if (recent.length >= ATTEMPT_LIMIT) return { ok: false, problem: "Too many wrong tries. Please wait 6 minutes, or call us." };
+  // 5 wrong tries stop it for 6 minutes; each try is counted before the PIN is checked (taken back if right), so
+  // tries sent all at once can't slip past the limit.
+  const key = `customer:${mobile}`;
+  const wait = minutesLocked(key);
+  if (wait) return { ok: false, problem: `Too many wrong tries. Please wait ${wait} ${wait === 1 ? "minute" : "minutes"}, or call us.` };
+  noteFailure(key);
 
   const app = await getAppName();
   if (!app.customer.access.enabled) {
@@ -44,14 +43,13 @@ export async function customerSignIn(mobileInput: string, pinInput: string): Pro
   // Checked before whether this account is blocked, so a wrong guess never reveals that a mobile number belongs to
   // a real (if disabled) account: only someone who already has the right PIN learns that access is off.
   if (!party || !checkCustomerPin(party, pin)) {
-    attempts.set(mobile, [...recent, now]);
     await slow();
     return { ok: false, problem: "That mobile number and PIN don't match an account. The first time, your PIN is your mobile number." };
   }
   if (!isCustomerSignInAllowed(party, app.customer.access)) {
     return { ok: false, problem: "Online access is not enabled for this account. Please call us." };
   }
-  attempts.delete(mobile);
+  clearFailures(key);
   const session = newCustomerSession(party.id);
   (await cookies()).set(CUSTOMER_COOKIE, session.value, {
     httpOnly: true,

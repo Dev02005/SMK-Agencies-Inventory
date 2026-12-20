@@ -19,11 +19,8 @@ import { PERSONAL_COOKIE } from "@/lib/personal-lock";
 import { SESSION_COOKIE } from "@/lib/session";
 import { updateSysAdminCredentials, verifySysAdminLogin } from "@/lib/sysadmin-auth";
 import { newSysAdminSession, SYSADMIN_COOKIE } from "@/lib/sysadmin-session";
+import { clearFailures, lockedMessage, minutesLocked, noteFailure } from "@/lib/sign-in-limit";
 
-// Rate-limit failed Sys Admin login attempts per username key.
-const attempts = new Map<string, number[]>();
-const ATTEMPT_LIMIT = 5;
-const ATTEMPT_WINDOW = 6 * 60_000;
 const slow = () => new Promise((resolve) => setTimeout(resolve, 600));
 
 export type SysAdminActionResult = { ok: true } | { ok: false; problem: string };
@@ -35,20 +32,18 @@ export async function sysAdminSignIn(usernameInput: string, pinInput: string): P
   if (!username) return { ok: false, problem: "Enter your Sys Admin ID." };
   if (pin.length !== 6) return { ok: false, problem: "Enter your 6-digit PIN." };
 
-  const key = username.toLowerCase();
-  const now = Date.now();
-  const recent = (attempts.get(key) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
-  if (recent.length >= ATTEMPT_LIMIT) {
-    return { ok: false, problem: "Too many wrong attempts. Please wait 6 minutes." };
-  }
+  // 5 wrong tries stop it for 6 minutes; each try is counted before the PIN is checked (taken back if right).
+  const key = `sysadmin:${username.toLowerCase()}`;
+  const wait = minutesLocked(key);
+  if (wait) return { ok: false, problem: lockedMessage(wait) };
+  noteFailure(key);
 
   const verified = await verifySysAdminLogin(username, pin);
   if (!verified) {
-    attempts.set(key, [...recent, now]);
     await slow();
     return { ok: false, problem: "Invalid Sys Admin ID or 6-digit PIN." };
   }
-  attempts.delete(key);
+  clearFailures(key);
 
   const session = newSysAdminSession(verified.username);
   const store = await cookies();

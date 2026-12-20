@@ -4,7 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { markAttendanceOnSignIn } from "@/lib/data";
 import type { Role } from "@/lib/data/types";
-import { findLogin, findPerson } from "@/lib/login";
+import { findLogin, findPerson, loginAccount } from "@/lib/login";
 import { PERSONAL_COOKIE } from "@/lib/personal-lock";
 import { newSession, SESSION_COOKIE } from "@/lib/session";
 import { clearFailures, LOCK_MINUTES, lockedMessage, minutesLocked, noteFailure } from "@/lib/sign-in-limit";
@@ -54,18 +54,19 @@ export type SignInResult = { ok: false; problem?: string } | { ok: true; user: {
  * codes for the same account, sign-in for it stops for 6 minutes (lib/sign-in-limit.ts).
  */
 export async function signIn(loginId: string, password: string, next?: string): Promise<SignInResult> {
-  const id = typeof loginId === "string" ? loginId.trim().toLowerCase().replace(/\s+/g, "") : "";
-  const account = `staff:${/^[+\d-]+$/.test(id) ? id.replace(/\D/g, "").slice(-10) : id}`;
-  // Counted per account only: the staff at the shop share one internet address, so one person's wrong tries must
-  // never stop everyone else signing in.
+  // Counted per account (the person the login resolves to), not per address: the staff at the shop share one
+  // internet address, so one person's wrong tries must never stop everyone else signing in.
+  const account = `staff:${await loginAccount(loginId)}`;
   const wait = minutesLocked(account);
   if (wait) return { ok: false, problem: lockedMessage(wait) };
+  // The try is counted before the code is checked (and taken back if it is right), so tries sent all at once can't
+  // slip past the limit.
+  const left = noteFailure(account);
 
   const user = typeof loginId === "string" && typeof password === "string" ? await findLogin(loginId, password) : null;
   if (!user) {
-    // A short wait on every wrong attempt makes guessing slow; then the count towards the 6-minute stop.
+    // A short wait on every wrong attempt makes guessing slow.
     await new Promise((resolve) => setTimeout(resolve, 600));
-    const left = noteFailure(account);
     if (left === 0) return { ok: false, problem: lockedMessage(LOCK_MINUTES) };
     return { ok: false, problem: left <= 2 ? `That code is wrong. ${left} ${left === 1 ? "try" : "tries"} left before sign-in stops for ${LOCK_MINUTES} minutes.` : undefined };
   }

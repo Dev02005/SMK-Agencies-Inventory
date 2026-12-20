@@ -38,6 +38,15 @@ async function personFor(loginId: string) {
   );
 }
 
+/**
+ * The account a sign-in attempt counts against: the person the login resolves to (however it was typed: number,
+ * email or name), else the typed text, so wrong tries can't be spread over several spellings of one account.
+ */
+export async function loginAccount(loginId: string): Promise<string> {
+  const person = typeof loginId === "string" && loginId.length <= 100 ? await personFor(loginId) : null;
+  return person ? `person:${person.id}` : `unknown:${String(loginId).trim().toLowerCase().slice(0, 100)}`;
+}
+
 /** Sign-in step 1: whose number this is, so the screen can greet them by name before asking for their code. */
 export async function findPerson(loginId: string): Promise<{ name: string; initials: string; designation: string } | null> {
   const person = await personFor(loginId);
