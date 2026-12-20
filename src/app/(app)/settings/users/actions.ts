@@ -56,8 +56,7 @@ export async function createUserAction(input: CreateUserInput): Promise<CreateUs
   const godownIds = Array.isArray(input?.godownIds) ? input.godownIds.filter((x): x is string => typeof x === "string" && x.trim().length > 0) : undefined;
   const accessPaths = input?.accessPaths === null ? undefined : cleanAccessPaths(input?.accessPaths);
 
-  // Labour never signs in, so it gets no screens or godowns.
-  const res = await addUser({ name, role, designation, mobile, email: email || undefined, godownIds: role === "labour" ? undefined : godownIds, accessPaths: role === "labour" ? undefined : accessPaths });
+  const res = await addUser({ name, role, designation, mobile, email: email || undefined, godownIds, accessPaths });
   if (!res.ok) return res;
 
   revalidatePath("/settings/users");

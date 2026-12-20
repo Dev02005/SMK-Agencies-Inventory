@@ -23,7 +23,7 @@ export function tabsFor(person: { role: Role; accessPaths?: string[] }): { key: 
     { key: "attendance", label: "Attendance" },
     ...(canMap ? [{ key: "mapping" as const, label: "Sub-dealer mapping" }] : []),
     // Drivers deliver; they have no sales or collection targets.
-    ...(person.role !== "driver" && person.role !== "labour" ? [{ key: "targets" as const, label: "Targets" }] : []),
+    ...(person.role !== "driver" ? [{ key: "targets" as const, label: "Targets" }] : []),
     ...(person.role !== "owner" ? [{ key: "salary" as const, label: "Salary & loans" }] : []),
   ];
 }

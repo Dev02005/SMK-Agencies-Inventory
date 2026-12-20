@@ -44,7 +44,7 @@ type LocalPerson = {
   accessPaths?: string[];
 };
 
-const staffRoles: StaffRole[] = ["office", "field", "godown", "driver", "labour"];
+const staffRoles: StaffRole[] = ["office", "field", "godown", "driver"];
 
 function isPerson(p: unknown): p is LocalPerson {
   const x = p as Partial<LocalPerson> | null;

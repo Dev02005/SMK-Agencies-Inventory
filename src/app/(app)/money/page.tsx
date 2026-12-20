@@ -54,7 +54,7 @@ async function MoneyData({ searchParams }: { searchParams: PageProps<"/money">["
       linePeople={{
         customers: parties.filter((p) => p.kind !== "company" && p.kind !== "lorry_owner").map(person),
         suppliers: parties.filter((p) => p.kind === "company" || p.kind === "lorry_owner").map(person),
-        staff: profiles.filter((p) => p.active && p.role !== "driver" && p.role !== "labour").map((p) => ({ id: p.id, name: p.fullName, hint: p.role })),
+        staff: profiles.filter((p) => p.active && p.role !== "driver").map((p) => ({ id: p.id, name: p.fullName, hint: p.role })),
       }}
       isOwner={user.role === "owner"}
       initialKind={view === "bank" ? "bank" : "cash"}

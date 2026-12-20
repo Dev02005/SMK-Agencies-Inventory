@@ -10,8 +10,7 @@ export async function setTargetAction(profileId: string, sales: number, collecti
   if (!(Number.isFinite(sales) && sales >= 0) || !(Number.isFinite(collections) && collections >= 0)) {
     return { ok: false, problem: "Enter the targets in rupees (0 or more)." };
   }
-  const personRole = (await getEmployees()).find((e) => e.id === profileId)?.role;
-  if (personRole === "driver" || personRole === "labour") return { ok: false, problem: "Drivers and labour don't have targets." };
+  if ((await getEmployees()).find((e) => e.id === profileId)?.role === "driver") return { ok: false, problem: "Drivers don't have targets." };
   try {
     await setTarget(profileId, Math.round(sales), Math.round(collections));
   } catch (err) {
