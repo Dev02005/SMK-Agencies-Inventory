@@ -3653,7 +3653,7 @@ export async function getGodownHome() {
 
 const godownName = (id: string) => base.godowns.find((g) => g.id === id)?.name ?? id;
 
-// Stock › Transfers. Self transfers (between our godowns) and transfers to others (not sold) each keep their stock
+// Stock › Transfers. Self transfers (between our godowns) and carry forwards (to someone else, no money) each keep their stock
 // movements under their own id prefix, so an edit swaps them and a delete takes them away.
 
 /** Who may record a transfer or mark one received: the owner, the office and godown staff (from godowns they can see). */
@@ -3697,7 +3697,7 @@ function transferMovements(t: StockTransfer): StockMovement[] {
   return [...out, ...into];
 }
 
-/** A transfer to others' movements: out of the godown for good. */
+/** A carry forward's movements: out of the godown for good. */
 function stockOutMovements(o: StockOut): StockMovement[] {
   return o.lines.map((l, i) => ({
     id: `${stockOutPrefix(o.id)}${i}`,
@@ -3706,7 +3706,7 @@ function stockOutMovements(o: StockOut): StockMovement[] {
     productId: l.productId,
     qty: -Math.abs(l.qty),
     kind: "transfer" as const,
-    ref: `Transfer out #${o.outNo} to ${o.toName} (not sold)`,
+    ref: `Carry forward #${o.outNo} to ${o.toName}`,
   }));
 }
 
@@ -3810,7 +3810,7 @@ export async function deleteTransfer(id: string): Promise<boolean> {
 
 export type StockOutView = StockOut & { godownName: string };
 
-/** Transfers to others the signed-in person can see, oldest first. */
+/** Carry forwards the signed-in person can see, oldest first. */
 export async function getStockOuts(): Promise<StockOutView[]> {
   await live();
   const visible = await visibleGodowns();
@@ -3832,7 +3832,7 @@ function stockOutReceiver(input: StockOutInput) {
   return party ? { partyId: party.id, toName: party.name, place: input.place ?? party.place } : { partyId: undefined, toName: input.toName, place: input.place };
 }
 
-/** Records stock handed to someone outside the firm, not sold: it leaves the godown's count for good. No money moves. */
+/** Records stock carried forward to someone else: it leaves the godown's count for good. Bag count only, no money. */
 export async function addStockOut(input: StockOutInput): Promise<StockOut> {
   const user = await getCurrentUser();
   if (!movesStock(user.role)) throw new Error("Only the owner, the office or godown staff can record a transfer.");
@@ -3847,7 +3847,7 @@ export async function addStockOut(input: StockOutInput): Promise<StockOut> {
   });
 }
 
-/** Changes any field of a transfer to others, its number kept; its stock movements follow. Owner only. */
+/** Changes any field of a carry forward, its number kept; its stock movements follow. Owner only. */
 export async function editStockOut(id: string, input: StockOutInput): Promise<StockOut | undefined> {
   const user = await getCurrentUser();
   if (user.role !== "owner") throw new Error("Only the owner can change a transfer.");
@@ -3861,7 +3861,7 @@ export async function editStockOut(id: string, input: StockOutInput): Promise<St
   });
 }
 
-/** Deletes a transfer to others and puts its stock back in the godown. Owner only. */
+/** Deletes a carry forward and puts its stock back in the godown. Owner only. */
 export async function deleteStockOut(id: string): Promise<boolean> {
   const user = await getCurrentUser();
   if (user.role !== "owner") throw new Error("Only the owner can delete a transfer.");

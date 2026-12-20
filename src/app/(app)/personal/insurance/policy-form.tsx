@@ -151,8 +151,10 @@ export function PolicyForm({
             <Select id={`${id}-kind`} label="Type" value={kind} onChange={(v) => setKind(v as InsurancePolicy["kind"])} options={kindOptions.filter((k) => k.value !== "electronics")} />
           </Field>
         )}
+        {/* Bottom of its row, beside the Type box; on its own row (warranties) it just sits there. */}
         <Segmented
           label="For"
+          className="self-end"
           value={scope}
           onChange={setScope}
           options={[

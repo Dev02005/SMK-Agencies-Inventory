@@ -6,17 +6,17 @@ import { FormFor } from "../form-for";
 
 export const metadata: Metadata = { title: "New transfer" };
 
-/** Stock › Transfers › New: ?kind=others for stock handed to someone outside the firm; otherwise between our godowns. */
+/** Stock › Transfers › New: ?kind=others to carry stock forward to someone else; otherwise between our godowns. */
 export default async function NewTransferPage({ searchParams }: PageProps<"/stock/transfers/new">) {
   const kind = (await searchParams).kind === "others" ? "others" : "self";
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
       <PageHeader
         back={<BackLink href={kind === "others" ? "/stock/transfers?kind=others" : "/stock/transfers"}>Transfers</BackLink>}
-        title={kind === "others" ? "Transfer to others" : "Self transfer"}
+        title={kind === "others" ? "Carry forward" : "Self transfer"}
         subtitle={
           kind === "others"
-            ? "Stock given to someone outside the firm, not sold: it leaves the godown's count, with no bill and no money."
+            ? "Carry stock from the selected godown to someone else. Only the bag count moves: no bill, no money."
             : "Our stock moved from one of our godowns to another."
         }
       />

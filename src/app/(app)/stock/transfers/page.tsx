@@ -25,7 +25,7 @@ type Kind = "self" | "others";
 
 /**
  * Stock › Transfers, two kinds: self transfers (our stock moved between our own godowns; it leaves one at once and
- * joins the other when received) and transfers to others (stock given to someone outside the firm, not sold: it leaves
+ * joins the other when received) and carry forward (stock carried from a godown to someone else, bag count only: it leaves
  * the count, with no bill and no money).
  */
 export default async function TransfersPage({ searchParams }: PageProps<"/stock/transfers">) {
@@ -37,15 +37,15 @@ export default async function TransfersPage({ searchParams }: PageProps<"/stock/
         subtitle={
           kind === "self"
             ? "Self transfers: our stock moved between our own godowns. It leaves one godown at once and joins the other when received."
-            : "Transfers to others: stock given to someone outside the firm, not sold. It leaves the godown's count; no bill, no money."
+            : "Carry forward: stock carried from the selected godown to someone else. Only the bag count moves: no bill, no money."
         }
-        actions={<ButtonLink href={kind === "self" ? "/stock/transfers/new" : "/stock/transfers/new?kind=others"}>{kind === "self" ? "New self transfer" : "New transfer to others"}</ButtonLink>}
+        actions={<ButtonLink href={kind === "self" ? "/stock/transfers/new" : "/stock/transfers/new?kind=others"}>{kind === "self" ? "New self transfer" : "New carry forward"}</ButtonLink>}
       />
       <nav aria-label="Kind of transfer" className="mb-4 flex flex-wrap gap-2">
         {(
           [
             { value: "self", label: "Self transfers", href: "/stock/transfers" },
-            { value: "others", label: "Transfers to others", href: "/stock/transfers?kind=others" },
+            { value: "others", label: "Carry forward", href: "/stock/transfers?kind=others" },
           ] as const
         ).map((t) => (
           <Link
@@ -154,7 +154,7 @@ async function OthersTransfers({ searchParams }: { searchParams: PageProps<"/sto
   const outs = all.filter((o) => inDateFilter(o.date, dates));
   const owner = me.role === "owner";
   const actions = (o: StockOutView) =>
-    owner ? <RowActions what={`Transfer out #${o.outNo}`} editHref={`/stock/transfers/${o.id}/edit`} onDelete={deleteStockOutAction.bind(null, o.id)} /> : null;
+    owner ? <RowActions what={`Carry forward #${o.outNo}`} editHref={`/stock/transfers/${o.id}/edit`} onDelete={deleteStockOutAction.bind(null, o.id)} /> : null;
   const who = (o: StockOutView) => (
     <div className="py-0.5">
       <span className="flex flex-wrap items-center gap-2 text-ink">
@@ -171,15 +171,15 @@ async function OthersTransfers({ searchParams }: { searchParams: PageProps<"/sto
   );
   return (
     <div className="space-y-4">
-      <DataTools title="Transfers to others" />
+      <DataTools title="Carry forward" />
       <ExportTable
-        title="Transfers to others"
-        columns={["Transfer no.", "Date", "From godown", "Given to", "Place", "Items", "Vehicle", "Note"]}
+        title="Carry forward"
+        columns={["Carry forward no.", "Date", "From godown", "Carried to", "Place", "Items", "Vehicle", "Note"]}
         rows={outs.map((o) => [`#${o.outNo}`, formatDate(o.date), o.godownName, o.toName, o.place ?? "", describeQuantities(o.lines, products), o.vehicle ?? "", o.note ?? ""])}
       />
       <DataTable
         rows={outs}
-        empty="No transfers to others for these dates."
+        empty="Nothing carried forward on these dates."
         rowKey={(o) => o.id}
         mobile={(o) => ({
           title: o.toName,
@@ -188,7 +188,7 @@ async function OthersTransfers({ searchParams }: { searchParams: PageProps<"/sto
         })}
         columns={[
           { key: "no", header: "No. / date", cell: (o) => <NoDate no={o.outNo} date={o.date} />, className: "w-[130px]" },
-          { key: "to", header: "Given to", cell: who },
+          { key: "to", header: "Carried to", cell: who },
           { key: "from", header: "From godown", cell: (o) => <span className="text-ink-secondary">{o.godownName}</span> },
           { key: "items", header: "Items", cell: (o) => <Items lines={o.lines} products={products} /> },
           { key: "vehicle", header: "Vehicle", cell: (o) => <span className="whitespace-nowrap text-ink-secondary">{o.vehicle || "—"}</span>, className: "hidden lg:table-cell" },

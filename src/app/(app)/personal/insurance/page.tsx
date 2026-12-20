@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -56,12 +56,8 @@ async function Policies({ searchParams }: { searchParams: PageProps<"/personal/i
     <>
       {editing ? <EditPolicy today={today} policy={editing} /> : <PolicyForm today={today} />}
 
-      <div className="space-y-6">
-        <section>
-          <h2 className="mb-3 text-[22px] font-semibold tracking-[-0.3px] text-ink">Policies</h2>
-          {policies.length === 0 ? (
-            <SectionCard>No policies yet. Add one with Add insurance.</SectionCard>
-          ) : (
+      {/* Nothing until the first policy is added: the Add insurance button above is the way in. */}
+      {policies.length > 0 && (
             <DataTable
               rows={policies}
               rowKey={(p) => p.id}
@@ -96,10 +92,7 @@ async function Policies({ searchParams }: { searchParams: PageProps<"/personal/i
                 { key: "actions", header: "", cell: actions },
               ]}
             />
-          )}
-        </section>
-
-      </div>
+      )}
     </>
   );
 }

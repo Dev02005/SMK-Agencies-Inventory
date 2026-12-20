@@ -144,7 +144,7 @@ export async function deleteTransferAction(id: string): Promise<{ ok: true } | {
   }
 }
 
-// ── Transfers to others (not sold) ──────────────────────────────────────────
+// ── Carry forward: stock carried to someone else, bag count only, no money ────────
 
 function cleanStockOut(input: StockOutInput): { value: StockOutInput } | { problem: string } {
   const lines = cleanLines(input?.lines);

@@ -9,7 +9,7 @@ import { FormFor } from "../../form-for";
 
 export const metadata: Metadata = { title: "Edit transfer" };
 
-/** Stock › Transfers › Edit: either kind (self transfers' ids start "tr-", transfers to others' "so-"). Owner only. */
+/** Stock › Transfers › Edit: either kind (self transfers' ids start "tr-", carry forwards' "so-"). Owner only. */
 export default function EditTransferPage({ params }: PageProps<"/stock/transfers/[id]/edit">) {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
@@ -39,7 +39,7 @@ async function Edit({ params }: { params: PageProps<"/stock/transfers/[id]/edit"
   if (o) {
     return (
       <>
-        <PageHeader back={<BackLink href="/stock/transfers?kind=others">Transfers</BackLink>} title={`Edit transfer out #${o.outNo}`} subtitle={`${o.godownName} → ${o.toName}`} />
+        <PageHeader back={<BackLink href="/stock/transfers?kind=others">Transfers</BackLink>} title={`Edit carry forward #${o.outNo}`} subtitle={`${o.godownName} → ${o.toName}`} />
         <FormFor
           kind="others"
           initial={{ id: o.id, number: o.outNo, date: o.date, godownId: o.godownId, partyId: o.partyId, toName: o.toName, place: o.place, vehicle: o.vehicle, lines: o.lines, note: o.note }}

@@ -30,7 +30,7 @@ export type TransferFormInitial = {
   to?: string;
   status?: "in_transit" | "received";
   receivedOn?: string;
-  /** Transfer to others: a saved party, or a typed name. */
+  /** Carry forward: a saved party, or a typed name. */
   partyId?: string;
   toName?: string;
   place?: string;
@@ -41,7 +41,7 @@ export type TransferFormInitial = {
 
 /**
  * Stock › Transfers › New (or Edit). `self`: our stock moved from one of our godowns to another; it leaves at once
- * and joins the other godown when received. `others`: stock handed to someone outside the firm, not sold; it leaves
+ * and joins the other godown when received. `others` (Carry forward): stock carried to someone else, bag count only; it leaves
  * the count for good, with no bill and no money.
  */
 export function TransferForm({
@@ -108,8 +108,8 @@ export function TransferForm({
         ? "Choose two different godowns."
         : kind === "others" && !(custom ? toName.trim() : partyId)
           ? custom
-            ? "Type who takes it."
-            : "Choose who takes it."
+            ? "Type who it is carried to."
+            : "Choose who it is carried to."
           : filled.length === 0
             ? "Add at least one item with a quantity."
             : tooMuch
@@ -160,7 +160,7 @@ export function TransferForm({
           ? received
             ? "Transfer saved and received."
             : "Transfer saved. Mark it received when it reaches the godown."
-          : "Saved. The stock is out of the godown; no bill and no money.",
+          : "Carried forward: the bags are out of the godown. No bill, no money.",
     );
     router.push(kind === "self" ? "/stock/transfers" : "/stock/transfers?kind=others");
     router.refresh();
@@ -219,7 +219,7 @@ export function TransferForm({
           <div className="space-y-2">
             {custom ? (
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Given to" htmlFor={`${id}-name`} hint="Name of the person or shop">
+                <Field label="Carried to" htmlFor={`${id}-name`} hint="Name of the person or shop">
                   <input id={`${id}-name`} className={inputClass} maxLength={80} placeholder="e.g. Sri Sai Traders" value={toName} onChange={(e) => setToName(e.target.value)} />
                 </Field>
                 <Field label="Place" htmlFor={`${id}-place`}>
@@ -227,12 +227,12 @@ export function TransferForm({
                 </Field>
               </div>
             ) : (
-              <Field label="Given to" htmlFor={`${id}-party`} hint="Search by name or mobile number">
-                <Select id={`${id}-party`} label="Given to" placeholder="Choose a party" value={partyId} onChange={setPartyId} options={parties} searchable />
+              <Field label="Carried to" htmlFor={`${id}-party`} hint="Search by name or mobile number">
+                <Select id={`${id}-party`} label="Carried to" placeholder="Choose a party" value={partyId} onChange={setPartyId} options={parties} searchable />
               </Field>
             )}
             <div className="flex items-center justify-between px-0.5 text-[12px]">
-              <span className="text-ink-tertiary">Not a sale: no bill, and their balance does not change.</span>
+              <span className="text-ink-tertiary">Bag count only: no bill, and their balance does not change.</span>
               <button type="button" onClick={() => setCustom((c) => !c)} className="cursor-pointer font-medium text-link hover:underline">
                 {custom ? "← Pick from parties" : "Type a name instead →"}
               </button>
@@ -302,7 +302,7 @@ export function TransferForm({
       </section>
 
       <section className="surface p-5">
-        <Field label="Note" htmlFor={`${id}-note`} hint={kind === "self" ? "Why it's moving, who sent it" : "Why it was given, when it might be settled"}>
+        <Field label="Note" htmlFor={`${id}-note`} hint={kind === "self" ? "Why it's moving, who sent it" : "Why it is carried forward"}>
           <textarea id={`${id}-note`} rows={3} className={cn(inputClass, "h-auto py-3 text-[16px]")} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </section>
@@ -311,7 +311,7 @@ export function TransferForm({
         label={editing ? "Save changes" : "Save transfer"}
         disabled={Boolean(missing) || saving}
         hint={missing}
-        summary={{ label: kind === "self" ? "Moving" : "Going out", value: `${formatNumber(totalQty)} in all` }}
+        summary={{ label: kind === "self" ? "Moving" : "Carrying", value: `${formatNumber(totalQty)} in all` }}
         onSubmit={save}
       />
     </form>
