@@ -3,6 +3,7 @@
 ## Next up
 - [x] Run supabase/migrations/20261220000000_files.sql in Supabase (done by the owner 2026-12-20).
 - [ ] Try a self transfer, a transfer to others and a debit note once on the live app when the owner agrees (they change real stock and balances; checked without saving).
+- [ ] Try a supplier credit note and deleting a lorry bill once on the live app when the owner agrees (they change real ledgers and lorry stock; checked without saving).
 - [x] Save godown sales for real (done 2026-11-06).
 - [x] Save godown purchases for real (done 2026-11-06).
 - [ ] Ask every staff member to change their sign-in code from 000000 (Settings › Account).

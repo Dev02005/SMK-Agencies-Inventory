@@ -8,6 +8,7 @@ import { DataTools } from "@/components/ui/data-tools";
 import { Choices, FilterSection, ListFilterSort } from "@/components/ui/filter-sort";
 import { SearchInput } from "@/components/ui/filters";
 import type { PartyWithBalance } from "@/lib/data";
+import { cn } from "@/lib/cn";
 import { formatBalance, formatINR } from "@/lib/format";
 import { usePartyTypes } from "@/components/party-types";
 import { isBuyer, partyKindLabel, partyKindPlural } from "@/lib/party-kinds";
@@ -74,6 +75,28 @@ export function PartiesList({ parties, staff }: { parties: PartyWithBalance[]; s
         <StatCard label="To pay" value={formatINR(payable)} />
         <StatCard label="Over limit" value={parties.filter(overLimit).length} tone="danger" hint="parties" />
       </StatRow>
+
+      {/* Each party type with its count (Customers, Sub-dealers, Masons…, Suppliers): a tap shows only that type. */}
+      <div role="radiogroup" aria-label="Party type" className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+        {kindOptions.map((o) => {
+          const on = kind === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setKind(on && o.value !== "all" ? "all" : o.value)}
+              className={cn(
+                "flex h-9 shrink-0 cursor-pointer items-center rounded-full px-4 text-[14px] transition-colors",
+                on ? "bg-accent-soft font-medium text-accent" : "border border-hairline bg-card text-ink-secondary hover:text-ink",
+              )}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* One Filter & sort button: order and party type; then search and Download. */}
       <DataTools

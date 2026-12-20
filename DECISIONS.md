@@ -251,3 +251,9 @@
 - Chose: SKA One Trade (short name SKA One) for the app itself; each firm keeps its own name on bills and quotations.
 - Over: "Trade One".
 - Why: the owner offered both; SKA keeps the name staff and customers know, "One Trade" covers both firms (Agencies and Traders), and "Trade One" alone is generic and easy to confuse with other apps.
+
+## [2026-12-20] Supplier credit notes reuse the debit note record; sign-in stops per account
+- Chose: a credit note from a supplier is the same record as a customer debit note with kind "supplier" (set from the party's type, own number series): both are a debit on the party's ledger (a customer owes more, we owe a supplier less). The 6-minute sign-in stop counts wrong codes per account the login resolves to, in each server's memory, never per internet address.
+- Over: a separate supplier credit-note list and ledger kind; locking by address; keeping lock counts in Supabase.
+- Why: the ledger maths is the same, so one record keeps balances, ageing and the screens in step. The shop's staff share one connection, so an address lock would stop everyone; writing every wrong try to the records would let anyone outside cause database writes.
+
