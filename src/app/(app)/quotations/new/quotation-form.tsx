@@ -16,6 +16,7 @@ import type { Product, Quotation } from "@/lib/data/types";
 import { formatINR, formatNumber } from "@/lib/format";
 import { toMT, unitLabel } from "@/lib/sales";
 import { createQuotationAction, updateQuotationAction } from "../actions";
+import { confirmRemove } from "@/lib/confirm";
 
 type Client = { id: string; name: string; place?: string; gstin?: string; mobile?: string; email?: string };
 type Line = { key: number; productId: string; qty: string; rate: string };
@@ -226,7 +227,7 @@ export function QuotationForm({
                   <button
                     type="button"
                     aria-label={`Remove item ${index + 1}`}
-                    onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
+                    onClick={() => confirmRemove(`item ${index + 1}${p ? ` (${p.name})` : ""}`) && setLines((ls) => ls.filter((l) => l.key !== line.key))}
                     className="grid size-9 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
                   >
                     <X size={17} strokeWidth={2} aria-hidden />

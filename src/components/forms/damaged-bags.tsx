@@ -7,6 +7,7 @@ import { inputClass } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
 import type { DamagedBags } from "@/lib/damaged-bags";
 import type { Product } from "@/lib/data/types";
+import { confirmRemove } from "@/lib/confirm";
 
 /** What has been typed: torn and clotted per cement item. */
 export type DamagedDraft = Record<string, { torn: string; clotted: string }>;
@@ -86,6 +87,7 @@ export function DamagedBagsInput({
           type="button"
           aria-label="Remove damaged bags"
           onClick={() => {
+            if (!confirmRemove("the damaged bags")) return;
             onChange({});
             setOpen(false);
           }}

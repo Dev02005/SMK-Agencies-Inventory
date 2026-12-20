@@ -6,6 +6,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Attachment } from "@/lib/data/types";
 import { fileHref } from "@/lib/file-links";
+import { confirmRemove } from "@/lib/confirm";
 
 const MAX_BYTES = 4 * 1024 * 1024;
 /** Photos bigger than this are shrunk before upload (a phone photo is often 3 to 8 MB). */
@@ -106,7 +107,7 @@ export function AttachFiles({
                 <button
                   type="button"
                   aria-label={`Take off ${f.name}`}
-                  onClick={() => onChange(value.filter((x) => x.id !== f.id))}
+                  onClick={() => confirmRemove(f.name) && onChange(value.filter((x) => x.id !== f.id))}
                   className="grid size-7 shrink-0 cursor-pointer place-items-center rounded-full text-ink-secondary hover:bg-hairline"
                 >
                   <X size={15} strokeWidth={2} aria-hidden />

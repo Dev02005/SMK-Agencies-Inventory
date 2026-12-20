@@ -16,6 +16,7 @@ import type { Product } from "@/lib/data/types";
 import { formatNumber } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 import { createLoadAction } from "../actions";
+import { confirmRemove } from "@/lib/confirm";
 
 type VehicleOption = { id: string; label: string; number: string; hint?: string; driverId?: string; driver?: { name: string; mobile?: string } };
 type Line = { key: number; productId: string; qty: string };
@@ -222,7 +223,7 @@ export function LoadForm({
               <button
                 type="button"
                 aria-label={`Remove item ${index + 1}`}
-                onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
+                onClick={() => confirmRemove(`item ${index + 1}`) && setLines((ls) => ls.filter((l) => l.key !== line.key))}
                 className="mb-1.5 grid size-9 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
               >
                 <X size={17} strokeWidth={2} aria-hidden />

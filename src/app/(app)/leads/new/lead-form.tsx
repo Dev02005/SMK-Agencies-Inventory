@@ -14,6 +14,7 @@ import { cn } from "@/lib/cn";
 import { typedMobile } from "@/lib/mobile";
 import type { PartyType } from "@/lib/party-kinds";
 import { createLeadAction } from "../actions";
+import { confirmRemove } from "@/lib/confirm";
 
 const MAX_SIDE = 1024;
 
@@ -185,7 +186,7 @@ export function LeadForm({ kinds, categories = [], products = [] }: { kinds: Par
             <img src={photo} alt="Lead" className="h-32 w-auto rounded-xl border border-hairline object-cover" />
             <button
               type="button"
-              onClick={() => setPhoto(null)}
+              onClick={() => confirmRemove("the photo") && setPhoto(null)}
               aria-label="Remove photo"
               className="absolute -right-2 -top-2 grid size-7 place-items-center rounded-full border-2 border-card bg-ink text-white shadow-card"
             >

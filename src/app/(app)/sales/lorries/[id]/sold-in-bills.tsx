@@ -18,6 +18,7 @@ import { partyOptions } from "@/lib/party-options";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { NewCustomer } from "@/app/(app)/sales/new/new-customer";
 import { partyKindLabel } from "@/lib/party-kinds";
+import { confirmRemove } from "@/lib/confirm";
 
 /**
  * One sale bill from the lorry, as typed: its date, who bought, how much of each item and the bill's amount.
@@ -183,7 +184,7 @@ export function SoldInBills({
                   <button
                     type="button"
                     aria-label={`Remove bill ${number}`}
-                    onClick={() => onChange(bills.filter((x) => x.key !== b.key))}
+                    onClick={() => confirmRemove(`bill #${number} from this lorry`) && onChange(bills.filter((x) => x.key !== b.key))}
                     className="grid size-9 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-hairline cursor-pointer"
                   >
                     <X size={18} strokeWidth={2} aria-hidden />

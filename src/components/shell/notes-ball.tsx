@@ -17,6 +17,7 @@ import { NOTES_CHANGE_EVENT, notifyNotesChanged } from "@/lib/notes-events";
 import { quickAddItems, toneClasses, type Tone } from "@/lib/sections";
 import { DatePicker } from "@/components/ui/date-picker";
 import { TimeSelect } from "@/components/ui/time-select";
+import { confirmRemove } from "@/lib/confirm";
 
 const SIZE = 52;
 const KEY = "ska-notes-ball";
@@ -511,6 +512,7 @@ function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes:
                   aria-label="Delete note"
                   className="grid size-8 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-card hover:text-danger"
                   onClick={() =>
+                    confirmRemove("this note", true) &&
                     startTransition(async () => {
                       if (await deleteQuickNote(n.id)) onNotes(notes.filter((x) => x.id !== n.id));
                       else toast("That note was already deleted.");

@@ -8,6 +8,7 @@ import { AffixInput, Field } from "@/components/ui/field";
 import type { Product } from "@/lib/data/types";
 import { formatINR, formatNumber } from "@/lib/format";
 import { toMT, unitLabel } from "@/lib/sales";
+import { confirmRemove } from "@/lib/confirm";
 
 export type ItemLine = { key: number; productId: string; qty: string; rate: string };
 
@@ -58,7 +59,7 @@ export function ItemLines({
                   <button
                     type="button"
                     aria-label={`Remove item ${index + 1}`}
-                    onClick={() => onChange(lines.filter((l) => l.key !== line.key))}
+                    onClick={() => confirmRemove(`item ${index + 1}`) && onChange(lines.filter((l) => l.key !== line.key))}
                     className="grid size-10 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
                   >
                     <X size={17} strokeWidth={2} aria-hidden />

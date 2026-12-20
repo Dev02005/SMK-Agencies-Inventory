@@ -10,6 +10,7 @@ import { inputClass } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
 import type { ExpenseHeadItem } from "@/lib/data";
 import { createExpenseHeadAction, deleteExpenseHeadAction, renameExpenseHeadAction } from "./actions";
+import { confirmRemove } from "@/lib/confirm";
 
 export function ExpenseHeadsManager({ initial }: { initial: ExpenseHeadItem[] }) {
   const inputId = useId();
@@ -58,6 +59,7 @@ export function ExpenseHeadsManager({ initial }: { initial: ExpenseHeadItem[] })
   }
 
   function handleDelete(item: ExpenseHeadItem) {
+    if (!confirmRemove(`the expense head "${item.label}"`, true)) return;
     startTransition(async () => {
       const res = await deleteExpenseHeadAction(item.value);
       if (!res.ok) {

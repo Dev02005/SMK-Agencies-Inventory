@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import type { QuickNote } from "@/lib/data";
 import { NOTES_CHANGE_EVENT, notifyNotesChanged } from "@/lib/notes-events";
 import { deleteQuickNote, markQuickNoteDone, saveQuickNote } from "../../quick-note-actions";
+import { confirmRemove } from "@/lib/confirm";
 
 // India time on the server and in the browser alike, so the page reads the same before and after it loads.
 const TZ = "Asia/Kolkata";
@@ -90,6 +91,7 @@ export function PersonalNotes({ initial, nowMs }: { initial: QuickNote[]; nowMs:
   }
 
   function remove(n: QuickNote) {
+    if (!confirmRemove("this", true)) return;
     startTransition(async () => {
       if (!(await deleteQuickNote(n.id))) {
         toast("Couldn't delete it.", "error");

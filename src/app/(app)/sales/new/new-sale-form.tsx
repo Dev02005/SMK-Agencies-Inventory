@@ -31,6 +31,7 @@ import { NewCustomer } from "./new-customer";
 import { partyOptions } from "@/lib/party-options";
 import { useViewAs } from "@/lib/roles";
 import { createSaleAction } from "../actions";
+import { confirmRemove } from "@/lib/confirm";
 
 export type SaleParty = {
   id: string;
@@ -616,7 +617,7 @@ export function NewSaleForm({
                       <button
                         type="button"
                         aria-label={`Remove item ${index + 1}`}
-                        onClick={() => setLines((current) => current.filter((l) => l.key !== line.key))}
+                        onClick={() => confirmRemove(`item ${index + 1}`) && setLines((current) => current.filter((l) => l.key !== line.key))}
                         className="grid size-10 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
                       >
                         <X size={18} strokeWidth={2} aria-hidden />

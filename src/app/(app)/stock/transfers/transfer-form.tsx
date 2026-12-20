@@ -16,6 +16,7 @@ import type { Product } from "@/lib/data/types";
 import { formatNumber } from "@/lib/format";
 import { unitLabel } from "@/lib/sales";
 import { createStockOutAction, createTransferAction, updateStockOutAction, updateTransferAction } from "./actions";
+import { confirmRemove } from "@/lib/confirm";
 
 type Line = { key: number; productId: string; qty: string };
 const num = (v: string) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
@@ -277,7 +278,7 @@ export function TransferForm({
               <button
                 type="button"
                 aria-label={`Remove item ${index + 1}`}
-                onClick={() => setLines((ls) => ls.filter((l) => l.key !== line.key))}
+                onClick={() => confirmRemove(`item ${index + 1}`) && setLines((ls) => ls.filter((l) => l.key !== line.key))}
                 className="mb-1.5 grid size-9 cursor-pointer place-items-center rounded-full text-ink-secondary hover:bg-hairline"
               >
                 <X size={17} strokeWidth={2} aria-hidden />

@@ -5,6 +5,7 @@ import { useId } from "react";
 import { Button, IconButton } from "@/components/ui/button";
 import { AffixInput, inputClass } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
+import { confirmRemove } from "@/lib/confirm";
 
 /** One named charge as typed ("Hamali", "500"). */
 export type OtherCharge = { key: number; name: string; amount: string };
@@ -91,7 +92,7 @@ export function OtherCharges({
                 <button
                   type="button"
                   aria-label={`Remove ${c.name.trim() || `charge ${index + 1}`}`}
-                  onClick={() => onChange(value.filter((x) => x.key !== c.key))}
+                  onClick={() => confirmRemove(c.name.trim() || `charge ${index + 1}`) && onChange(value.filter((x) => x.key !== c.key))}
                   className="mt-1 grid size-10 shrink-0 place-items-center rounded-full text-ink-secondary hover:bg-hairline"
                 >
                   <X size={18} strokeWidth={2} aria-hidden />
