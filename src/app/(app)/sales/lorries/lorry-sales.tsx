@@ -14,8 +14,11 @@ import { cn } from "@/lib/cn";
 import { formatDate, formatINR } from "@/lib/format";
 import { lorryCost, lorryLeft, lorrySaleValue, lorryState, type LorryState } from "@/lib/lorries";
 import { pageDateFilter } from "@/lib/page-dates";
-import { describeQuantities } from "@/lib/quantities";
+import { describeQuantities, lineMT, sumQuantities } from "@/lib/quantities";
 import { isBuyer } from "@/lib/party-kinds";
+import { variantOf } from "@/lib/product-options";
+import { toMT } from "@/lib/sales";
+import { LorryBrandGroup } from "./lorry-brand-group";
 
 const tabs: { value: LorryState; label: string }[] = [
   { value: "selling", label: "Selling lorries" },
@@ -69,6 +72,34 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
     .filter((l) => lorryState(l) === show && matches(l))
     .sort((a, b) => (newestFirst ? -1 : 1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
+
+  // One table per brand (company), A to Z, matching how Godown sales groups bills by godown: closed until tapped,
+  // each header showing the brand's top items, bills and amount, and tonnes out in the chosen dates.
+  const productName = (id: string) => products.find((p) => p.id === id)?.name ?? "Item";
+  const groups = [...new Set(lorries.map((l) => l.companyName))]
+    .sort((a, b) => a.localeCompare(b))
+    .map((name) => ({ name, lorries: lorries.filter((l) => l.companyName === name) }));
+  // Per-product lines, unlike billsIn/soldBills which flattens qty to one number for the simple lists.
+  const rawBillsIn = (l: (typeof all)[number]) => (l.sale?.bills ?? []).filter((b) => inDateFilter(b.date, dates));
+  const billsOf = (group: (typeof groups)[number]) => group.lorries.flatMap(rawBillsIn);
+  const tonnesOut = (bills: ReturnType<typeof billsOf>) => {
+    const q = sumQuantities(bills.flatMap((b) => b.lines), products);
+    return Math.round((q.cementMT + q.steelMT) * 100) / 100;
+  };
+  const amountOf = (bills: ReturnType<typeof billsOf>) => bills.reduce((s, b) => s + b.amount, 0);
+  const topItems = (bills: ReturnType<typeof billsOf>) => {
+    const qty = new Map<string, number>();
+    for (const l of bills.flatMap((b) => b.lines)) qty.set(l.productId, (qty.get(l.productId) ?? 0) + l.qty);
+    const top = [...qty]
+      .map(([id, n]) => ({ id, n, p: products.find((x) => x.id === id) }))
+      .sort((a, b) => toMT(b.n, b.p?.unit ?? "bag") - toMT(a.n, a.p?.unit ?? "bag") || b.n - a.n)
+      .slice(0, 3);
+    // "PPC" alone, unless two brands' PPC are both in the top three.
+    const short = top.map((t) => (t.p ? variantOf(t.p) : productName(t.id)));
+    return top.map((t, i) => ({ id: t.id, label: short.filter((x) => x === short[i]).length > 1 ? productName(t.id) : short[i], qty: lineMT(t.n, t.p) }));
+  };
+  const outSuffix = `out${dates.kind === "all" ? "" : dates.kind === "today" ? " today" : dates.kind === "yesterday" ? " yesterday" : `, ${dates.label}`}`;
+
   return (
     <div className="space-y-4">
       {/* One Filter & sort button: dates, selling or sold out, and the order. */}
@@ -125,31 +156,46 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
           {q && " Try another search."}
         </SectionCard>
       )}
-      {lorries.map((l) => {
-        const cost = lorryCost(l);
-        const value = l.sold?.value ?? lorrySaleValue(l);
-        const left = lorryLeft(l).filter((x) => x.qty > 0);
+      {groups.map((g) => {
+        const bills = billsOf(g);
         return (
-          <SectionCard key={l.id} title={<LorryTitle lorry={l} />} action={<LorryStateChip lorry={l} />}>
-            <LorryMeta lorry={l} firmName={firmName(l.firmId)} />
-            <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <Figure label="Came on it" value={describeQuantities(l.lines, products)} />
-              <Figure label={l.sold ? "Sold out on" : "Left on it"} value={l.sold ? formatDate(l.sold.on) : left.length ? describeQuantities(left, products) : "Nothing"} />
-              <Figure label={l.sold ? "Sold for" : "Sold so far"} value={formatINR(value)} strong />
-              {/* Margin only once it is sold out: before that the sale so far is set against the whole lorry's invoice. */}
-              {cost && l.sold ? <Figure label="Margin" value={formatINR(l.sold.value - cost)} tone={l.sold.value >= cost ? "good" : "danger"} /> : null}
-            </dl>
-            <div className="mt-4">
-              <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={billsIn(l)} parties={parties} editHref={`/sales/lorries/${l.id}`} />
-            </div>
-            {lorryMissing(l).length > 0 && (
-              <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">Missing: {lorryMissing(l).join(", ")}</p>
-            )}
-            {l.sale?.notes && <p className="mt-2 text-[13px] text-ink-secondary">{l.sale.notes}</p>}
-            <ButtonLink href={`/sales/lorries/${l.id}`} variant={l.sold ? "secondary" : "primary"} className="mt-4">
-              {l.sold ? "View or correct" : "Update sale"}
-            </ButtonLink>
-          </SectionCard>
+          <LorryBrandGroup
+            key={g.name}
+            name={g.name}
+            bills={bills.length}
+            amount={amountOf(bills)}
+            tonnesOut={tonnesOut(bills)}
+            outSuffix={outSuffix}
+            topItems={topItems(bills)}
+          >
+            {g.lorries.map((l) => {
+              const cost = lorryCost(l);
+              const value = l.sold?.value ?? lorrySaleValue(l);
+              const left = lorryLeft(l).filter((x) => x.qty > 0);
+              return (
+                <SectionCard key={l.id} title={<LorryTitle lorry={l} />} action={<LorryStateChip lorry={l} />}>
+                  <LorryMeta lorry={l} firmName={firmName(l.firmId)} />
+                  <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <Figure label="Came on it" value={describeQuantities(l.lines, products)} />
+                    <Figure label={l.sold ? "Sold out on" : "Left on it"} value={l.sold ? formatDate(l.sold.on) : left.length ? describeQuantities(left, products) : "Nothing"} />
+                    <Figure label={l.sold ? "Sold for" : "Sold so far"} value={formatINR(value)} strong />
+                    {/* Margin only once it is sold out: before that the sale so far is set against the whole lorry's invoice. */}
+                    {cost && l.sold ? <Figure label="Margin" value={formatINR(l.sold.value - cost)} tone={l.sold.value >= cost ? "good" : "danger"} /> : null}
+                  </dl>
+                  <div className="mt-4">
+                    <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={billsIn(l)} parties={parties} editHref={`/sales/lorries/${l.id}`} />
+                  </div>
+                  {lorryMissing(l).length > 0 && (
+                    <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">Missing: {lorryMissing(l).join(", ")}</p>
+                  )}
+                  {l.sale?.notes && <p className="mt-2 text-[13px] text-ink-secondary">{l.sale.notes}</p>}
+                  <ButtonLink href={`/sales/lorries/${l.id}`} variant={l.sold ? "secondary" : "primary"} className="mt-4">
+                    {l.sold ? "View or correct" : "Update sale"}
+                  </ButtonLink>
+                </SectionCard>
+              );
+            })}
+          </LorryBrandGroup>
         );
       })}
     </div>

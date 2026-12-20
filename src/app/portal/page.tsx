@@ -108,7 +108,7 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
     }
 
     const { party, ledger, ageing } = account;
-    const billed = ledger.filter((e) => e.kind === "sale").reduce((s, e) => s + e.debit, 0);
+    const billed = ledger.filter((e) => e.kind === "sale" || e.kind === "debit_note").reduce((s, e) => s + e.debit, 0);
     const paid = ledger.filter((e) => e.kind === "receipt").reduce((s, e) => s + e.credit, 0);
     const overdue = ageing["31-60"] + ageing["61-90"] + ageing["90+"];
     const hasCustomPin = hasOwnPin(party.id);

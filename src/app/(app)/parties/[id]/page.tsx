@@ -1,4 +1,4 @@
-import { MessageCircle, Pencil, Phone } from "lucide-react";
+import { FilePlus2, MessageCircle, Pencil, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -7,10 +7,12 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getCurrentUser, getFirm, getLoyaltyBalance, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getCurrentUser, getDebitNotes, getFirm, getLoyaltyBalance, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { RowActions } from "@/components/ui/row-actions";
+import { deleteDebitNoteAction } from "./debit-notes/actions";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { whatsappUrl } from "@/lib/whatsapp/url";
-import { formatBalance, formatINR } from "@/lib/format";
+import { formatBalance, formatDate, formatINR } from "@/lib/format";
 import { partyKindLabel } from "@/lib/party-kinds";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
 import { removeParty } from "../actions";
@@ -35,7 +37,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
   const { id } = await params;
   const party = await getParty(id);
   if (!party) notFound();
-  const [ledger, ageing, staff, firm, wa, user, loyaltyPoints] = await Promise.all([
+  const [ledger, ageing, staff, firm, wa, user, loyaltyPoints, debitNotes] = await Promise.all([
     getPartyLedger(id),
     getPartyAgeing(id),
     getProfile(party.assignedTo),
@@ -43,7 +45,10 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
     getWhatsAppConfig(),
     getCurrentUser(),
     getLoyaltyBalance(id),
+    getDebitNotes(id),
   ]);
+  // Debit notes: the owner adds any charge to the party's account apart from sales.
+  const canDebit = user.role === "owner" && party.kind !== "cash";
   const canEdit = (user.role === "owner" || user.role === "office") && party.kind !== "cash";
   // How to pay, from Settings › WhatsApp; each part is left out when it isn't filled in there.
   const payBy = [
@@ -67,6 +72,11 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
             {canEdit && (
               <ButtonLink href={`/parties/${party.id}/edit`} variant="secondary" icon={Pencil}>
                 Edit
+              </ButtonLink>
+            )}
+            {canDebit && (
+              <ButtonLink href={`/parties/${party.id}/debit-notes/new`} variant="secondary" icon={FilePlus2}>
+                Debit note
               </ButtonLink>
             )}
             {isSupplier ? (
@@ -168,6 +178,31 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
           />
         </SectionCard>
       </div>
+
+      {debitNotes.length > 0 && (
+        <div className="mt-4">
+          <SectionCard title="Debit notes" action={canDebit ? <ButtonLink href={`/parties/${party.id}/debit-notes/new`} size="sm" variant="secondary">Add</ButtonLink> : undefined}>
+            <ul className="divide-y divide-hairline">
+              {debitNotes.map((n) => (
+                <li key={n.id} className="flex items-center gap-3 py-2.5">
+                  <div className="w-[110px] shrink-0">
+                    <span className="block font-medium text-ink">#{n.noteNo}</span>
+                    <span className="block whitespace-nowrap text-[13px] text-ink-secondary">{formatDate(n.date)}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="block font-medium text-ink">{n.head}</span>
+                    {n.note && <span className="block text-[13px] text-ink-secondary">{n.note}</span>}
+                  </div>
+                  <span className="shrink-0 font-semibold tabular-nums text-ink">{formatINR(n.amount)}</span>
+                  {canDebit && (
+                    <RowActions what={`Debit note #${n.noteNo}`} editHref={`/parties/${party.id}/debit-notes/${n.id}/edit`} onDelete={deleteDebitNoteAction.bind(null, n.id)} />
+                  )}
+                </li>
+              ))}
+            </ul>
+          </SectionCard>
+        </div>
+      )}
 
       <div className="mt-4">
         <LedgerView entries={ledger} partyName={party.name} />

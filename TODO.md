@@ -1,6 +1,8 @@
 # To Do (top = highest priority)
 
 ## Next up
+- [ ] Run supabase/migrations/20261220000000_files.sql once in the Supabase SQL editor, so documents can be uploaded on the live site (Personal › Documents, Insurance, Warranties, Chits).
+- [ ] Try a self transfer, a transfer to others and a debit note once on the live app when the owner agrees (they change real stock and balances; checked without saving).
 - [x] Save godown sales for real (done 2026-11-06).
 - [x] Save godown purchases for real (done 2026-11-06).
 - [ ] Ask every staff member to change their sign-in code from 000000 (Settings › Account).

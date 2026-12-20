@@ -236,3 +236,13 @@
 - Chose: Personal › Activities sits behind the PIN like the rest of Personal, but ticking and editing the checklist only checks the owner role, so the dashboard's side panel works without unlocking.
 - Over: the PIN on every tick.
 - Why: the owner asked for it on the dashboard to tick through the day; the dashboard is already owner-only.
+
+## [2026-12-20] Uploaded files live in their own locked table, not in the records
+- Chose: a separate table ska_files (base64, up to 4 MB a file) behind three functions guarded by the same data key as ska_records, read only when a file is opened; on a computer, local-data/files/. Uploads go through a route (/api/files), since server actions take at most 1 MB.
+- Over: keeping files inside the JSON records (every server fetches every record on start and every change, so files there would slow the whole app), or Supabase Storage (needs a service key the app doesn't have).
+- Why: the owner wanted documents on insurance, warranties, chits and the Documents page; this keeps the app fast and the files as private as the records.
+
+## [2026-12-20] Two kinds of stock transfer, and debit notes on the ledger
+- Chose: self transfers (between our godowns, in transit until received) and transfers to others (out of the count for good, no money), each with stock movements under its own id prefix so an edit swaps them and a delete puts the stock back. A debit note is its own record that the ledger adds as a debit, so balance, ageing, credit checks and the customer's statement all include it.
+- Over: one transfer list with a "to" that is sometimes a party; a debit note as a fake sale.
+- Why: the owner described them as different things: one moves our own stock, the other gives it away without billing; a debit note is "any kind of expense the admin adds to the existing ledger".

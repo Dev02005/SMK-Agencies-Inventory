@@ -314,7 +314,8 @@ const noteTime = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "shor
 
 type NoteView = "all" | "reminders" | "done";
 
-function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes: QuickNote[]) => void }) {
+/** The notes list with its writer (also on Personal › Notes & reminders, kept in step through NOTES_CHANGE_EVENT). */
+export function Notes({ notes, onNotes }: { notes: QuickNote[] | null; onNotes: (notes: QuickNote[]) => void }) {
   const toast = useToast();
   const [text, setText] = useState("");
   const [remind, setRemind] = useState(false);

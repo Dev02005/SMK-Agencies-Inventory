@@ -1,4 +1,4 @@
-import { ChevronRight, Pin } from "lucide-react";
+import { BellRing, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -6,7 +6,7 @@ import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/bl
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBankAccounts, getChits, getNotes, getPolicies, getRentals, getToday } from "@/lib/data";
+import { getBankAccounts, getChits, getMyQuickNotes, getPolicies, getRentals, getToday } from "@/lib/data";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { isPersonalUnlocked } from "@/lib/personal-lock";
 import { PersonalSection } from "./personal-section";
@@ -37,19 +37,34 @@ const days = (n: number) => (n < 0 ? `${-n} days late` : n === 0 ? "today" : n =
 async function Overview() {
   // Checked here, next to the data: the layout alone cannot stop a page from rendering.
   if (!(await isPersonalUnlocked())) return null;
-  const [banks, chits, rentals, policies, notes, today] = await Promise.all([getBankAccounts("personal"), getChits(), getRentals(), getPolicies(), getNotes(), getToday()]);
+  const [banks, chits, rentals, policies, notes, today] = await Promise.all([getBankAccounts("personal"), getChits(), getRentals(), getPolicies(), getMyQuickNotes(), getToday()]);
+  // A reminder's day in India time, from its ISO time.
+  const remindDay = (iso: string) => new Date(Date.parse(iso)).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const openNotes = notes.filter((n) => !n.done);
   const nextChit = chits.filter((c) => c.nextDue).sort((a, b) => a.daysToDue - b.daysToDue)[0];
   const rentDue = rentals.filter((r) => r.direction === "received" && r.status !== "paid");
 
   const coming = [
-    ...policies.filter((p) => p.daysLeft <= 60).map((p) => ({ key: p.id, title: `${p.title} premium`, detail: `${p.insurer} · ${formatINR(p.premium)}`, days: p.daysLeft, href: "/personal/insurance" })),
+    ...policies
+      .filter((p) => p.daysLeft <= 60)
+      .map((p) =>
+        p.kind === "electronics"
+          ? { key: p.id, title: `${p.title} warranty ends`, detail: p.insurer || "Warranty", days: p.daysLeft, href: "/personal/warranties" }
+          : { key: p.id, title: `${p.title} premium`, detail: `${p.insurer} · ${formatINR(p.premium)}`, days: p.daysLeft, href: "/personal/insurance" },
+      ),
     ...chits.filter((c) => c.nextDue && c.daysToDue <= 30).map((c) => ({ key: c.id, title: `Chit instalment · ${c.organiser}`, detail: formatINR(c.instalment), days: c.daysToDue, href: "/personal/chits" })),
     ...rentals
       .filter((r) => r.status !== "paid")
       .map((r) => ({ key: r.id, title: `Rent ${r.direction === "received" ? "from" : "to"} ${r.counterparty}`, detail: formatINR(r.amountDue), days: r.status === "overdue" ? -1 : 0, href: "/personal/rents" })),
-    ...notes
-      .filter((n) => n.remindOn && n.remindOn >= today)
-      .map((n) => ({ key: n.id, title: n.title, detail: `Reminder ${formatShortDate(n.remindOn!)}`, days: Math.round((Date.parse(n.remindOn!) - Date.parse(today)) / 86_400_000), href: "/personal/notes" })),
+    ...openNotes
+      .filter((n) => n.remindAt)
+      .map((n) => ({
+        key: n.id,
+        title: n.text.length > 80 ? `${n.text.slice(0, 80)}…` : n.text,
+        detail: `Reminder ${formatShortDate(remindDay(n.remindAt!))}`,
+        days: Math.round((Date.parse(remindDay(n.remindAt!)) - Date.parse(today)) / 86_400_000),
+        href: "/personal/notes",
+      })),
   ].sort((a, b) => a.days - b.days);
 
   return (
@@ -77,7 +92,7 @@ async function Overview() {
           </ul>
         </SectionCard>
         <SectionCard
-          title="Pinned notes"
+          title="Notes"
           className="lg:col-span-2"
           action={
             <ButtonLink href="/personal/notes" variant="secondary" size="sm" trailingIcon={ChevronRight}>
@@ -86,15 +101,18 @@ async function Overview() {
           }
         >
           <ul className="space-y-3">
-            {notes
-              .filter((n) => n.pinned)
+            {openNotes.length === 0 && <li className="text-[14px] text-ink-secondary">No notes yet. Write one under All notes.</li>}
+            {[...openNotes]
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .slice(0, 4)
               .map((n) => (
                 <li key={n.id} className="rounded-2xl bg-warning-soft/60 p-3">
-                  <p className="flex items-center gap-1.5 text-[15px] font-medium text-ink">
-                    <Pin size={14} strokeWidth={2} className="text-warning" aria-hidden /> {n.title}
-                  </p>
-                  <p className="mt-0.5 text-[13px] text-ink-secondary">{n.body}</p>
-                  {n.remindOn && <p className="mt-1 text-[12px] text-ink-tertiary">Remind {formatDate(n.remindOn)}</p>}
+                  <p className="whitespace-pre-line text-[15px] text-ink">{n.text.length > 160 ? `${n.text.slice(0, 160)}…` : n.text}</p>
+                  {n.remindAt && (
+                    <p className="mt-1 flex items-center gap-1 text-[12px] text-ink-tertiary">
+                      <BellRing size={12} strokeWidth={2} aria-hidden /> Remind {formatDate(remindDay(n.remindAt))}
+                    </p>
+                  )}
                 </li>
               ))}
           </ul>

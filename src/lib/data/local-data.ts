@@ -3,7 +3,7 @@ import { cleanAccessPaths } from "@/lib/access";
 import { mobileOf } from "@/lib/mobile";
 import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
-import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, VehicleKind, VehicleLoad } from "./types";
+import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, StockOut, DebitNote, VaultDocument, StockTransfer, VehicleKind, VehicleLoad } from "./types";
 
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
@@ -751,6 +751,81 @@ export function removeLocalVehicleLoad(id: string): boolean {
   const removed = removeFrom(vehicleLoads, (l) => l.id === id);
   if (!removed) return false;
   writeRecord("suspense-loads.json", { about: "Suspense loads: goods on a vehicle before the buyer is known (Sales › Suspense loads).", loads: vehicleLoads });
+  return true;
+}
+
+// ── Stock › Transfers: self transfers between our godowns, and stock handed to others (not sold) ──
+let transfers: StockTransfer[] = [];
+export const localTransfers = () => transfers;
+function writeTransfers() {
+  writeRecord("transfers.json", { about: "Self transfers: our stock moved between our own godowns (Stock › Transfers).", transfers });
+}
+export function saveLocalTransfer(t: StockTransfer): StockTransfer {
+  const at = transfers.findIndex((x) => x.id === t.id);
+  if (at >= 0) transfers[at] = t;
+  else transfers.unshift(t);
+  writeTransfers();
+  return t;
+}
+export function removeLocalTransfer(id: string): boolean {
+  if (!removeFrom(transfers, (t) => t.id === id)) return false;
+  writeTransfers();
+  return true;
+}
+
+// ── Personal › Documents: the owner's papers, each with its uploaded file ──
+let vaultDocuments: VaultDocument[] = [];
+export const localDocuments = () => vaultDocuments;
+function writeDocuments() {
+  writeRecord("documents.json", { about: "The owner's documents (Personal › Documents); the files themselves are stored apart, by id.", documents: vaultDocuments });
+}
+export function saveLocalDocument(d: VaultDocument): VaultDocument {
+  const at = vaultDocuments.findIndex((x) => x.id === d.id);
+  if (at >= 0) vaultDocuments[at] = d;
+  else vaultDocuments.unshift(d);
+  writeDocuments();
+  return d;
+}
+export function removeLocalDocument(id: string): boolean {
+  if (!removeFrom(vaultDocuments, (d) => d.id === id)) return false;
+  writeDocuments();
+  return true;
+}
+
+// ── Parties › Debit notes: charges the owner adds to a party's account apart from sales ──
+let debitNotes: DebitNote[] = [];
+export const localDebitNotes = () => debitNotes;
+function writeDebitNotes() {
+  writeRecord("debit-notes.json", { about: "Debit notes: charges the owner adds to a party's account apart from sales (Parties › Debit note).", debitNotes });
+}
+export function saveLocalDebitNote(n: DebitNote): DebitNote {
+  const at = debitNotes.findIndex((x) => x.id === n.id);
+  if (at >= 0) debitNotes[at] = n;
+  else debitNotes.unshift(n);
+  writeDebitNotes();
+  return n;
+}
+export function removeLocalDebitNote(id: string): boolean {
+  if (!removeFrom(debitNotes, (n) => n.id === id)) return false;
+  writeDebitNotes();
+  return true;
+}
+
+let stockOuts: StockOut[] = [];
+export const localStockOuts = () => stockOuts;
+function writeStockOuts() {
+  writeRecord("stock-outs.json", { about: "Transfers to others: stock handed to people outside the firm, not sold and not billed (Stock › Transfers).", stockOuts });
+}
+export function saveLocalStockOut(o: StockOut): StockOut {
+  const at = stockOuts.findIndex((x) => x.id === o.id);
+  if (at >= 0) stockOuts[at] = o;
+  else stockOuts.unshift(o);
+  writeStockOuts();
+  return o;
+}
+export function removeLocalStockOut(id: string): boolean {
+  if (!removeFrom(stockOuts, (o) => o.id === id)) return false;
+  writeStockOuts();
   return true;
 }
 
@@ -1590,6 +1665,10 @@ export function loadLocal() {
   orders = (listIn("orders.json", "orders") as Order[]).filter((o) => o && isText(o.id));
   banners = (listIn("banners.json", "banners") as Banner[]).filter((b) => b && isText(b.id) && isText(b.image));
   vehicleLoads = (listIn("suspense-loads.json", "loads") as VehicleLoad[]).filter((l) => l && isText(l.id) && Array.isArray(l.lines));
+  transfers = (listIn("transfers.json", "transfers") as StockTransfer[]).filter((t) => t && isText(t.id) && Array.isArray(t.lines));
+  stockOuts = (listIn("stock-outs.json", "stockOuts") as StockOut[]).filter((o) => o && isText(o.id) && Array.isArray(o.lines));
+  vaultDocuments = (listIn("documents.json", "documents") as VaultDocument[]).filter((d) => d && isText(d.id) && isText(d.title));
+  debitNotes = (listIn("debit-notes.json", "debitNotes") as DebitNote[]).filter((n) => n && isText(n.id) && isText(n.partyId) && Number.isFinite(n.amount));
   leads = (listIn("leads.json", "leads") as Lead[]).filter((l) => l && isText(l.id));
   targets = (listIn("targets.json", "targets") as StaffTarget[]).filter((t) => t && isText(t.profileId) && isText(t.month));
   attendance = listIn("attendance.json", "attendance").filter(isAttendance);

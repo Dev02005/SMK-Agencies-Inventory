@@ -3,13 +3,14 @@
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
+import { AttachFiles } from "@/components/forms/attach-files";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
-import type { InsurancePolicy } from "@/lib/data/types";
+import type { Attachment, InsurancePolicy } from "@/lib/data/types";
 import { addDaysISO } from "@/lib/format";
 import { savePolicy, type PolicyInput } from "../records-actions";
 
@@ -32,16 +33,27 @@ const frequencyOptions: { value: InsurancePolicy["frequency"]; label: string }[]
 ];
 
 /**
- * Add insurance (or Edit, with a policy): an insurance policy, or something bought (TV, fridge, laptop, AC) with the
- * day its warranty or insurance ends, for the reminder. With `policy` the form starts open and saves over it.
+ * Add insurance or Add warranty (or Edit, with a policy). `insurance`: a policy with a premium. `warranty`: something
+ * bought (TV, fridge, laptop, AC) with the day its warranty ends, for the reminder (saved as kind "electronics").
+ * With `policy` the form starts open and saves over it.
  */
-export function PolicyForm({ today, policy, onClose }: { today: string; policy?: InsurancePolicy; onClose?: () => void }) {
+export function PolicyForm({
+  today,
+  policy,
+  onClose,
+  mode = "insurance",
+}: {
+  today: string;
+  policy?: InsurancePolicy;
+  onClose?: () => void;
+  mode?: "insurance" | "warranty";
+}) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
   const [open, setOpen] = useState(Boolean(policy));
   const [pending, startTransition] = useTransition();
-  const [kind, setKind] = useState<InsurancePolicy["kind"]>(policy?.kind ?? "life");
+  const [kind, setKind] = useState<InsurancePolicy["kind"]>(policy?.kind ?? (mode === "warranty" ? "electronics" : "life"));
   const [scope, setScope] = useState<"personal" | "business">(policy?.scope ?? "personal");
   const [title, setTitle] = useState(policy?.title ?? "");
   const [insurer, setInsurer] = useState(policy?.insurer ?? "");
@@ -53,6 +65,7 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
   const [boughtOn, setBoughtOn] = useState(policy?.boughtOn ?? today);
   const [endsOn, setEndsOn] = useState(policy?.endsOn ?? "");
   const [note, setNote] = useState(policy?.note ?? "");
+  const [files, setFiles] = useState<Attachment[]>(policy?.files ?? []);
 
   const electronics = kind === "electronics";
   const once = electronics || frequency === "one-time";
@@ -89,6 +102,7 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
       endsOn: !electronics && endsOn ? endsOn : undefined,
       scope,
       note,
+      files,
     };
     startTransition(async () => {
       const result = await savePolicy(input);
@@ -105,6 +119,7 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
         setCover("");
         setNote("");
         setEndsOn("");
+        setFiles([]);
       }
       close();
       router.refresh();
@@ -115,7 +130,7 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
     return (
       <div className="mb-4 flex justify-end">
         <Button onClick={() => setOpen(true)}>
-          <Plus size={18} strokeWidth={2.25} aria-hidden /> Add insurance
+          <Plus size={18} strokeWidth={2.25} aria-hidden /> {mode === "warranty" ? "Add warranty" : "Add insurance"}
         </Button>
       </div>
     );
@@ -128,11 +143,14 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
         save();
       }}
     >
-      <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{policy ? `Edit ${policy.title}` : "Add insurance"}</h2>
+      <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{policy ? `Edit ${policy.title}` : mode === "warranty" ? "Add warranty" : "Add insurance"}</h2>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Type" htmlFor={`${id}-kind`}>
-          <Select id={`${id}-kind`} label="Type" value={kind} onChange={(v) => setKind(v as InsurancePolicy["kind"])} options={kindOptions} />
-        </Field>
+        {/* Warranties have their own tab, so the insurance form lists only policy types. */}
+        {mode === "insurance" && (
+          <Field label="Type" htmlFor={`${id}-kind`}>
+            <Select id={`${id}-kind`} label="Type" value={kind} onChange={(v) => setKind(v as InsurancePolicy["kind"])} options={kindOptions.filter((k) => k.value !== "electronics")} />
+          </Field>
+        )}
         <Segmented
           label="For"
           value={scope}
@@ -213,6 +231,13 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
         <input id={`${id}-note`} className={inputClass} value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Agent's name, where the papers are kept…" />
       </Field>
 
+      <AttachFiles
+        label={electronics ? "Warranty card and bill" : "Policy documents"}
+        hint="Optional: a PDF or photo, up to 4 MB each. Change them any time with Edit."
+        value={files}
+        onChange={setFiles}
+      />
+
       {missing && <p className="text-[13px] text-ink-secondary">{missing}</p>}
       <div className="flex justify-end gap-2">
         <Button variant="plain" onClick={close}>
@@ -227,7 +252,15 @@ export function PolicyForm({ today, policy, onClose }: { today: string; policy?:
 }
 
 /** Edit, opened by ?edit=<id> from a row's pencil; closing goes back to the plain list. */
-export function EditPolicy({ today, policy }: { today: string; policy: InsurancePolicy }) {
+export function EditPolicy({ today, policy, mode = "insurance" }: { today: string; policy: InsurancePolicy; mode?: "insurance" | "warranty" }) {
   const router = useRouter();
-  return <PolicyForm key={policy.id} today={today} policy={policy} onClose={() => router.replace("/personal/insurance", { scroll: false })} />;
+  return (
+    <PolicyForm
+      key={policy.id}
+      today={today}
+      policy={policy}
+      mode={mode}
+      onClose={() => router.replace(mode === "warranty" ? "/personal/warranties" : "/personal/insurance", { scroll: false })}
+    />
+  );
 }

@@ -265,7 +265,7 @@ export type Quotation = {
 
 export type LedgerEntry = {
   date: string;
-  kind: "opening" | "sale" | "receipt" | "purchase" | "payment" | "freight";
+  kind: "opening" | "sale" | "receipt" | "purchase" | "payment" | "freight" | "debit_note";
   ref: string;
   href?: string;
   narration: string;
@@ -273,6 +273,22 @@ export type LedgerEntry = {
   credit: number;
   /** Running balance after this entry; positive = Dr. */
   balance: number;
+};
+
+/**
+ * A debit note: an amount the owner adds to a party's account apart from any sale, for any kind of charge (a bounced
+ * cheque, unloading, interest, damages). It raises what the party owes, like a bill without items.
+ */
+export type DebitNote = {
+  id: string;
+  noteNo: number;
+  date: string;
+  partyId: string;
+  /** What it is for, in a few words ("Bounced cheque charges"). */
+  head: string;
+  amount: number;
+  note?: string;
+  createdBy?: string;
 };
 
 export type StockMovement = {
@@ -433,6 +449,9 @@ export type Reminder = {
 
 // ── Phase 2: personal (owner only) ───────────────────────────────────────────
 
+/** An uploaded file kept with a record (a PDF or photo); the bytes are stored apart, by id (lib/data/files.ts). */
+export type Attachment = { id: string; name: string; type: string; size: number };
+
 export type Chit = {
   id: string;
   organiser: string;
@@ -450,6 +469,8 @@ export type Chit = {
   lifted?: { month: number; amount: number; date: string };
   /** Instalments recorded in the app: which month, the day paid and what was paid (often less than the full instalment once the dividend is taken off). */
   payments?: { month: number; date: string; amount: number }[];
+  /** Chit papers: the agreement, receipts. */
+  files?: Attachment[];
   /** Saved in the firm's records (every record is; kept for the screens that check it). */
   original?: boolean;
 };
@@ -500,11 +521,12 @@ export type InsurancePolicy = {
   endsOn?: string;
   scope?: "business" | "personal";
   note?: string;
+  /** The policy papers, or the warranty card and invoice. */
+  files?: Attachment[];
 };
 
-export type Note = { id: string; title: string; body: string; pinned: boolean; remindOn?: string };
-
-export type VaultDocument = { id: string; title: string; kind: string; fileName: string; expires?: string; addedOn: string };
+/** Personal › Documents: an agreement, RC, ID or receipt, with its file and, if it has one, the day it expires. */
+export type VaultDocument = { id: string; title: string; kind: string; file?: Attachment; expires?: string; note?: string; addedOn: string };
 
 // ── Phase 3: field team and orders ───────────────────────────────────────────
 
@@ -634,10 +656,15 @@ export type Lead = {
 
 // ── Phase 4: stock movement and fleet ────────────────────────────────────────
 
+/**
+ * Self transfer: our own stock moved from one of our godowns to another. It leaves `from` on `date` and joins `to`
+ * when marked received (`receivedOn`). No money moves.
+ */
 export type StockTransfer = {
   id: string;
   transferNo: number;
   date: string;
+  /** Godown ids. */
   from: string;
   to: string;
   vehicle: string;
@@ -645,6 +672,27 @@ export type StockTransfer = {
   status: "in_transit" | "received";
   receivedOn?: string;
   note?: string;
+  createdBy?: string;
+};
+
+/**
+ * Transfer to others: stock handed over to someone outside the firm (another dealer, a friend's shop) that is not a
+ * sale. It leaves the godown's count for good on `date`; there is no bill, no amount and no change to anyone's balance.
+ */
+export type StockOut = {
+  id: string;
+  outNo: number;
+  date: string;
+  godownId: string;
+  /** A saved party, when picked from the list; otherwise only `toName`. */
+  partyId?: string;
+  /** Who took it: the party's name, or the name typed in. */
+  toName: string;
+  place?: string;
+  vehicle?: string;
+  lines: { productId: string; qty: number }[];
+  note?: string;
+  createdBy?: string;
 };
 
 /**

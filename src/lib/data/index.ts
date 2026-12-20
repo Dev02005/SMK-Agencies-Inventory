@@ -23,7 +23,7 @@ import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type Backup
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
 import { readPolicies, writePolicies } from "./policies";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
@@ -31,7 +31,7 @@ import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } fro
 import type { Firm, ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, saving, syncRecords, whenRecordsChange } from "./store";
-import type { Ageing, BankEntry, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Note, Order, OrderPaymentStatus, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
+import type { Ageing, BankEntry, DebitNote, CashCount, CashHandover, CashHolder, Chit, Delivery, Expense, Godown, InsurancePolicy, Lead, LedgerEntry, Loan, Lorry, Order, OrderPaymentStatus, OrderStatus, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Reminder, ReminderRules, ReminderTemplate, Rental, Role, SalarySlip, Sale, SaleLine, SaleStatus, ServiceRecord, StaffTarget, StockMovement, StockOut, StockSource, StockTransfer, TourVisit, TransportMode, Trip, Vehicle, VaultDocument, VehicleLoad } from "./types";
 import { isOpenOrderStatus } from "./types";
 import { mobileOf } from "@/lib/mobile";
 import { isBuyer, partyKindLabel, type BuyerKind, type PartyType } from "@/lib/party-kinds";
@@ -47,8 +47,6 @@ const notStoredYet = {
   cashCounts: [] as CashCount[],
   handovers: [] as CashHandover[],
   reminders: [] as Reminder[],
-  documents: [] as VaultDocument[],
-  personalNotes: [] as Note[],
   bankExtras: [] as BankEntry[],
   visits: [] as TourVisit[],
   loans: [] as Loan[],
@@ -56,7 +54,6 @@ const notStoredYet = {
   deliveries: [] as Delivery[],
   serviceLog: [] as ServiceRecord[],
   trips: [] as Trip[],
-  transfers: [] as StockTransfer[],
 };
 
 // When the records change on another server (online), every list built from them is built again, in the order they
@@ -853,7 +850,22 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         }),
       );
 
-  const order = { opening: 0, sale: 1, purchase: 1, freight: 1, receipt: 2, payment: 2 };
+  // Debit notes: charges the owner added to this party's account apart from sales.
+  localDebitNotes()
+    .filter((n) => n.partyId === partyId)
+    .forEach((n) =>
+      rows.push({
+        date: n.date,
+        kind: "debit_note",
+        ref: `Debit note #${n.noteNo}`,
+        href: `/parties/${partyId}/debit-notes/${n.id}/edit`,
+        narration: [n.head, n.note].filter(Boolean).join(" · "),
+        debit: n.amount,
+        credit: 0,
+      }),
+    );
+
+  const order = { opening: 0, sale: 1, purchase: 1, freight: 1, debit_note: 1, receipt: 2, payment: 2 };
   rows.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind]);
   let balance = 0;
   return rows.map((r) => {
@@ -1025,6 +1037,60 @@ export async function getCustomerAccount(partyId: string) {
 export async function getPartyLedger(id: string) {
   await live();
   return ledgerFor(id);
+}
+
+// ── Parties › Debit notes ────────────────────────────────────────────────────
+
+/** A party's debit notes, oldest first. */
+export async function getDebitNotes(partyId: string): Promise<DebitNote[]> {
+  await live();
+  return localDebitNotes()
+    .filter((n) => n.partyId === partyId)
+    .sort((a, b) => a.date.localeCompare(b.date) || a.noteNo - b.noteNo);
+}
+
+export async function getDebitNote(id: string): Promise<DebitNote | undefined> {
+  await live();
+  return localDebitNotes().find((n) => n.id === id);
+}
+
+/** What debit notes have been for so far, most used first: offered as suggestions on the form. */
+export async function getDebitNoteHeads(): Promise<string[]> {
+  await live();
+  const count = new Map<string, number>();
+  for (const n of localDebitNotes()) count.set(n.head, (count.get(n.head) ?? 0) + 1);
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([h]) => h);
+}
+
+export type DebitNoteInput = Pick<DebitNote, "date" | "partyId" | "head" | "amount" | "note">;
+
+/** Adds a debit note: the amount goes on the party's account as a debit. Owner only. */
+export async function addDebitNote(input: DebitNoteInput): Promise<DebitNote> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can add a debit note.");
+  return saving(() => {
+    if (!base.parties.some((p) => p.id === input.partyId)) throw new Error("That party wasn't found.");
+    const noteNo = Math.max(0, ...localDebitNotes().map((n) => n.noteNo)) + 1;
+    return saveLocalDebitNote({ ...input, id: `dn-${Date.now().toString(36)}`, noteNo, createdBy: user.id });
+  });
+}
+
+/** Changes a debit note (date, what for, amount, note); its number and party stay. Owner only. */
+export async function editDebitNote(id: string, input: Omit<DebitNoteInput, "partyId">): Promise<DebitNote | undefined> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can change a debit note.");
+  return saving(() => {
+    const old = localDebitNotes().find((n) => n.id === id);
+    if (!old) return undefined;
+    return saveLocalDebitNote({ ...old, ...input });
+  });
+}
+
+/** Deletes a debit note; the amount comes off the party's account. Owner only. */
+export async function deleteDebitNote(id: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can delete a debit note.");
+  return saving(() => removeLocalDebitNote(id));
 }
 
 export async function getPartyAgeing(id: string) {
@@ -2061,7 +2127,7 @@ export async function getDashboard() {
     // A premium a week ahead; a cover that ends (electronics, warranties) a month ahead, so there is time to renew.
     ...(await getPolicies())
       .filter((p) => p.daysLeft >= 0 && p.daysLeft <= (p.frequency === "one-time" ? 30 : 7))
-      .map((p) => ({ id: p.id, title: p.frequency === "one-time" ? `${p.title} cover renewal` : `${p.title} insurance`, when: inDays(p.daysLeft), href: "/personal/insurance" })),
+      .map((p) => ({ id: p.id, title: p.frequency === "one-time" ? `${p.title} cover renewal` : `${p.title} insurance`, when: inDays(p.daysLeft), href: p.kind === "electronics" ? "/personal/warranties" : "/personal/insurance" })),
     ...(await getChits()).filter((c) => c.daysToDue >= 0 && c.daysToDue <= 7).map((c) => ({ id: c.id, title: "Chit instalment", when: inDays(c.daysToDue), href: "/personal/chits" })),
     ...(await getRentals()).filter((r) => r.status === "overdue").map((r) => ({ id: r.id, title: `Rent ${r.direction === "received" ? "from" : "to"} ${r.counterparty}`, when: "overdue", href: "/personal/rents" })),
   ];
@@ -2497,6 +2563,17 @@ export async function addChitRecord(chit: Omit<Chit, "id" | "original">): Promis
   return saved;
 }
 
+/** Personal › Chits › Edit: saves changes to a chit (its instalments and lifting stay); null when it's gone. */
+export async function editChitRecord(id: string, change: Omit<Chit, "id" | "original" | "payments" | "lifted">): Promise<{ saved: Chit; before: Chit } | null> {
+  return saving(() => {
+    const before = localChits().find((c) => c.id === id);
+    if (!before) return null;
+    const saved: Chit = { ...before, ...change, id };
+    saveLocalChit(saved);
+    return { saved, before };
+  });
+}
+
 export async function deleteChit(id: string): Promise<boolean> {
   return saving(() => removeLocalChit(id));
 }
@@ -2586,14 +2663,36 @@ export async function deletePolicyRecord(id: string): Promise<boolean> {
   });
 }
 
-export async function getNotes() {
+
+/** The owner's documents, newest first. Owner only. */
+export async function getDocuments(): Promise<VaultDocument[]> {
   await live();
-  return [...notStoredYet.personalNotes].sort((a, b) => Number(b.pinned) - Number(a.pinned));
+  if ((await getCurrentUser()).role !== "owner") return [];
+  return [...localDocuments()].sort((a, b) => b.addedOn.localeCompare(a.addedOn) || b.id.localeCompare(a.id));
 }
 
-export async function getDocuments() {
-  await live();
-  return [...notStoredYet.documents].sort((a, b) => b.addedOn.localeCompare(a.addedOn));
+/** Adds a document (no id) or saves changes to one; returns the document as it was before (for its old file). Owner only. */
+export async function saveDocumentRecord(doc: Omit<VaultDocument, "id" | "addedOn"> & { id?: string }): Promise<{ saved: VaultDocument; before?: VaultDocument } | null> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can change documents.");
+  return saving(() => {
+    const before = doc.id ? localDocuments().find((d) => d.id === doc.id) : undefined;
+    if (doc.id && !before) return null;
+    const saved: VaultDocument = { ...doc, id: before?.id ?? `doc-${Date.now().toString(36)}`, addedOn: before?.addedOn ?? today };
+    saveLocalDocument(saved);
+    return { saved, before };
+  });
+}
+
+/** Deletes a document; returns it (for its file), or undefined when it was gone. Owner only. */
+export async function deleteDocumentRecord(id: string): Promise<VaultDocument | undefined> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can delete documents.");
+  return saving(() => {
+    const doc = localDocuments().find((d) => d.id === id);
+    if (!doc || !removeLocalDocument(id)) return undefined;
+    return doc;
+  });
 }
 
 // ── People: employees, tours, targets, salary ───────────────────────────────
@@ -3554,13 +3653,223 @@ export async function getGodownHome() {
 
 const godownName = (id: string) => base.godowns.find((g) => g.id === id)?.name ?? id;
 
-export async function getTransfers() {
+// Stock › Transfers. Self transfers (between our godowns) and transfers to others (not sold) each keep their stock
+// movements under their own id prefix, so an edit swaps them and a delete takes them away.
+
+/** Who may record a transfer or mark one received: the owner, the office and godown staff (from godowns they can see). */
+const movesStock = (role: Role) => role === "owner" || role === "office" || role === "godown";
+
+/** Swaps every stock movement whose id starts with `prefix` for `next`, in one save. */
+function replaceMovements(prefix: string, next: StockMovement[]) {
+  updateLocalStockMovements((movements) => {
+    const kept = movements.filter((m) => !m.id.startsWith(prefix));
+    movements.length = 0;
+    movements.push(...kept, ...next);
+  });
+}
+
+const transferPrefix = (id: string) => `sm-tr-${id}-`;
+const stockOutPrefix = (id: string) => `sm-so-${id}-`;
+
+/** A self transfer's movements: out of `from` on its date, and into `to` once received. */
+function transferMovements(t: StockTransfer): StockMovement[] {
+  const out = t.lines.map((l, i) => ({
+    id: `${transferPrefix(t.id)}out-${i}`,
+    date: t.date,
+    godownId: t.from,
+    productId: l.productId,
+    qty: -Math.abs(l.qty),
+    kind: "transfer" as const,
+    ref: `Transfer #${t.transferNo} to ${godownName(t.to)}`,
+  }));
+  const into =
+    t.status === "received"
+      ? t.lines.map((l, i) => ({
+          id: `${transferPrefix(t.id)}in-${i}`,
+          date: t.receivedOn ?? t.date,
+          godownId: t.to,
+          productId: l.productId,
+          qty: Math.abs(l.qty),
+          kind: "transfer" as const,
+          ref: `Transfer #${t.transferNo} from ${godownName(t.from)}`,
+        }))
+      : [];
+  return [...out, ...into];
+}
+
+/** A transfer to others' movements: out of the godown for good. */
+function stockOutMovements(o: StockOut): StockMovement[] {
+  return o.lines.map((l, i) => ({
+    id: `${stockOutPrefix(o.id)}${i}`,
+    date: o.date,
+    godownId: o.godownId,
+    productId: l.productId,
+    qty: -Math.abs(l.qty),
+    kind: "transfer" as const,
+    ref: `Transfer out #${o.outNo} to ${o.toName} (not sold)`,
+  }));
+}
+
+export type TransferView = StockTransfer & { fromName: string; toName: string };
+
+/** Self transfers the signed-in person can see (from or to one of their godowns), oldest first. */
+export async function getTransfers(): Promise<TransferView[]> {
   await live();
   const visible = await visibleGodowns();
-  return notStoredYet.transfers
+  return localTransfers()
     .filter((t) => canSee(visible, t.from) || canSee(visible, t.to))
     .map((t) => ({ ...t, fromName: godownName(t.from), toName: godownName(t.to) }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort((a, b) => a.date.localeCompare(b.date) || a.transferNo - b.transferNo);
+}
+
+export async function getTransfer(id: string): Promise<TransferView | undefined> {
+  return (await getTransfers()).find((t) => t.id === id);
+}
+
+export type TransferInput = Pick<StockTransfer, "date" | "from" | "to" | "vehicle" | "lines" | "note"> & { status?: StockTransfer["status"]; receivedOn?: string };
+
+/** Records a self transfer: the stock leaves `from` at once and waits on the way until it is marked received. */
+export async function addTransfer(input: TransferInput): Promise<StockTransfer> {
+  const user = await getCurrentUser();
+  if (!movesStock(user.role)) throw new Error("Only the owner, the office or godown staff can record a transfer.");
+  const visible = await visibleGodowns();
+  if (!canSee(visible, input.from)) throw new Error("You can only send stock from a godown you look after.");
+  return saving(() => {
+    const transferNo = Math.max(0, ...localTransfers().map((t) => t.transferNo)) + 1;
+    const received = user.role === "owner" && input.status === "received";
+    const t: StockTransfer = {
+      id: `tr-${Date.now().toString(36)}`,
+      transferNo,
+      date: input.date,
+      from: input.from,
+      to: input.to,
+      vehicle: input.vehicle,
+      lines: input.lines,
+      note: input.note,
+      status: received ? "received" : "in_transit",
+      receivedOn: received ? (input.receivedOn ?? input.date) : undefined,
+      createdBy: user.id,
+    };
+    saveLocalTransfer(t);
+    replaceMovements(transferPrefix(t.id), transferMovements(t));
+    return t;
+  });
+}
+
+/** Marks a transfer received: its stock joins the receiving godown on that day. */
+export async function receiveTransfer(id: string, on: string): Promise<StockTransfer | undefined> {
+  const user = await getCurrentUser();
+  if (!movesStock(user.role)) throw new Error("Only the owner, the office or godown staff can mark a transfer received.");
+  const visible = await visibleGodowns();
+  return saving(() => {
+    const t = localTransfers().find((x) => x.id === id);
+    if (!t) return undefined;
+    if (!canSee(visible, t.to)) throw new Error("Only the receiving godown's staff can mark it received.");
+    const next: StockTransfer = { ...t, status: "received", receivedOn: on < t.date ? t.date : on };
+    saveLocalTransfer(next);
+    replaceMovements(transferPrefix(t.id), transferMovements(next));
+    return next;
+  });
+}
+
+/** Changes any field of a transfer, its number kept; its stock movements follow. Owner only. */
+export async function editTransfer(id: string, input: TransferInput): Promise<StockTransfer | undefined> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can change a transfer.");
+  return saving(() => {
+    const old = localTransfers().find((x) => x.id === id);
+    if (!old) return undefined;
+    const status = input.status ?? old.status;
+    const next: StockTransfer = {
+      ...old,
+      date: input.date,
+      from: input.from,
+      to: input.to,
+      vehicle: input.vehicle,
+      lines: input.lines,
+      note: input.note,
+      status,
+      receivedOn: status === "received" ? (input.receivedOn ?? old.receivedOn ?? input.date) : undefined,
+    };
+    saveLocalTransfer(next);
+    replaceMovements(transferPrefix(id), transferMovements(next));
+    return next;
+  });
+}
+
+/** Deletes a transfer and puts its stock back where it was. Owner only. */
+export async function deleteTransfer(id: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can delete a transfer.");
+  return saving(() => {
+    if (!localTransfers().some((t) => t.id === id)) return false;
+    replaceMovements(transferPrefix(id), []);
+    return removeLocalTransfer(id);
+  });
+}
+
+export type StockOutView = StockOut & { godownName: string };
+
+/** Transfers to others the signed-in person can see, oldest first. */
+export async function getStockOuts(): Promise<StockOutView[]> {
+  await live();
+  const visible = await visibleGodowns();
+  return localStockOuts()
+    .filter((o) => canSee(visible, o.godownId))
+    .map((o) => ({ ...o, toName: o.partyId ? (base.parties.find((p) => p.id === o.partyId)?.name ?? o.toName) : o.toName, godownName: godownName(o.godownId) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.outNo - b.outNo);
+}
+
+export async function getStockOut(id: string): Promise<StockOutView | undefined> {
+  return (await getStockOuts()).find((o) => o.id === id);
+}
+
+export type StockOutInput = Pick<StockOut, "date" | "godownId" | "partyId" | "toName" | "place" | "vehicle" | "lines" | "note">;
+
+/** A saved party's name wins over what was typed; a party that no longer exists falls back to the typed name. */
+function stockOutReceiver(input: StockOutInput) {
+  const party = input.partyId ? base.parties.find((p) => p.id === input.partyId) : undefined;
+  return party ? { partyId: party.id, toName: party.name, place: input.place ?? party.place } : { partyId: undefined, toName: input.toName, place: input.place };
+}
+
+/** Records stock handed to someone outside the firm, not sold: it leaves the godown's count for good. No money moves. */
+export async function addStockOut(input: StockOutInput): Promise<StockOut> {
+  const user = await getCurrentUser();
+  if (!movesStock(user.role)) throw new Error("Only the owner, the office or godown staff can record a transfer.");
+  const visible = await visibleGodowns();
+  if (!canSee(visible, input.godownId)) throw new Error("You can only send stock from a godown you look after.");
+  return saving(() => {
+    const outNo = Math.max(0, ...localStockOuts().map((o) => o.outNo)) + 1;
+    const o: StockOut = { ...input, ...stockOutReceiver(input), id: `so-${Date.now().toString(36)}`, outNo, createdBy: user.id };
+    saveLocalStockOut(o);
+    replaceMovements(stockOutPrefix(o.id), stockOutMovements(o));
+    return o;
+  });
+}
+
+/** Changes any field of a transfer to others, its number kept; its stock movements follow. Owner only. */
+export async function editStockOut(id: string, input: StockOutInput): Promise<StockOut | undefined> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can change a transfer.");
+  return saving(() => {
+    const old = localStockOuts().find((x) => x.id === id);
+    if (!old) return undefined;
+    const next: StockOut = { ...old, ...input, ...stockOutReceiver(input) };
+    saveLocalStockOut(next);
+    replaceMovements(stockOutPrefix(id), stockOutMovements(next));
+    return next;
+  });
+}
+
+/** Deletes a transfer to others and puts its stock back in the godown. Owner only. */
+export async function deleteStockOut(id: string): Promise<boolean> {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") throw new Error("Only the owner can delete a transfer.");
+  return saving(() => {
+    if (!localStockOuts().some((o) => o.id === id)) return false;
+    replaceMovements(stockOutPrefix(id), []);
+    return removeLocalStockOut(id);
+  });
 }
 
 /** Company lorries sold straight off the truck, oldest first. Owner only. */

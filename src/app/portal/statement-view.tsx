@@ -11,7 +11,7 @@ import { formatBalance, formatDate, formatINR, formatShortDate } from "@/lib/for
 type Show = "all" | "bills" | "payments";
 const shows: Record<Show, (e: LedgerEntry) => boolean> = {
   all: () => true,
-  bills: (e) => e.kind === "sale",
+  bills: (e) => e.kind === "sale" || e.kind === "debit_note",
   payments: (e) => e.kind === "receipt",
 };
 

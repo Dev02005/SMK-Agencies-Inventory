@@ -1,6 +1,8 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
+import { AttachFiles } from "@/components/forms/attach-files";
+import type { Attachment } from "@/lib/data/types";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -9,26 +11,34 @@ import { AffixInput, Field, inputClass } from "@/components/ui/field";
 import { Segmented } from "@/components/ui/segmented";
 import { useToast } from "@/components/ui/toast";
 import { formatINR } from "@/lib/format";
-import { addChit, recordInstalment, recordLifted } from "../records-actions";
+import { addChit, editChit, recordInstalment, recordLifted, type ChitInput } from "../records-actions";
 
 const num = (v: string) => (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0);
 
-/** Add chit, which opens the form below it. */
-export function AddChit({ today }: { today: string }) {
+/** A chit as saved, to open it for editing (paidMonths: those paid before it was added, not the ones recorded since). */
+export type ChitInitial = ChitInput & { id: string };
+
+/** Add chit, which opens the form below it; with `chit`, the same form open for Edit. */
+export function AddChit({ today, chit, onClose }: { today: string; chit?: ChitInitial; onClose?: () => void }) {
   const id = useId();
   const router = useRouter();
   const toast = useToast();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(Boolean(chit));
+  const setOpen = (next: boolean) => {
+    setOpenState(next);
+    if (!next) onClose?.();
+  };
   const [pending, startTransition] = useTransition();
-  const [organiser, setOrganiser] = useState("");
-  const [chitNo, setChitNo] = useState("");
-  const [scope, setScope] = useState<"personal" | "business">("personal");
-  const [value, setValue] = useState("");
-  const [months, setMonths] = useState("");
-  const [instalment, setInstalment] = useState("");
-  const [startDate, setStartDate] = useState(today);
-  const [paidMonths, setPaidMonths] = useState("");
-  const [paidBefore, setPaidBefore] = useState("");
+  const [organiser, setOrganiser] = useState(chit?.organiser ?? "");
+  const [chitNo, setChitNo] = useState(chit?.chitNo ?? "");
+  const [scope, setScope] = useState<"personal" | "business">(chit?.scope ?? "personal");
+  const [value, setValue] = useState(chit ? String(chit.totalValue) : "");
+  const [months, setMonths] = useState(chit ? String(chit.months) : "");
+  const [instalment, setInstalment] = useState(chit ? String(chit.instalment) : "");
+  const [startDate, setStartDate] = useState(chit?.startDate ?? today);
+  const [paidMonths, setPaidMonths] = useState(chit?.paidMonths ? String(chit.paidMonths) : "");
+  const [paidBefore, setPaidBefore] = useState(chit?.paidBefore != null ? String(chit.paidBefore) : "");
+  const [files, setFiles] = useState<Attachment[]>(chit?.files ?? []);
 
   const monthCount = parseInt(months, 10) || 0;
   // Until it is typed, the instalment is the chit value spread evenly over the months.
@@ -50,7 +60,7 @@ export function AddChit({ today }: { today: string }) {
   function save() {
     if (missing || pending) return;
     startTransition(async () => {
-      const result = await addChit({
+      const input: ChitInput = {
         organiser,
         chitNo,
         scope,
@@ -60,13 +70,16 @@ export function AddChit({ today }: { today: string }) {
         startDate,
         paidMonths: alreadyPaid,
         paidBefore: paidBefore.trim() ? num(paidBefore) : null,
-      });
+        files,
+      };
+      const result = chit ? await editChit(chit.id, input) : await addChit(input);
       if (!result.ok) {
         toast(result.problem, "error");
         return;
       }
-      toast(`${organiser.trim()} chit added`);
+      toast(chit ? `${organiser.trim()} chit saved` : `${organiser.trim()} chit added`);
       setOpen(false);
+      setFiles([]);
       setOrganiser("");
       setChitNo("");
       setValue("");
@@ -95,7 +108,7 @@ export function AddChit({ today }: { today: string }) {
             save();
           }}
         >
-          <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">Add chit</h2>
+          <h2 className="text-[17px] font-semibold tracking-[-0.3px] text-ink">{chit ? `Edit ${chit.organiser} chit` : "Add chit"}</h2>
           <Segmented
             label="Chit for"
             value={scope}
@@ -144,18 +157,41 @@ export function AddChit({ today }: { today: string }) {
               </Field>
             )}
           </div>
+          <AttachFiles label="Chit papers" hint="Optional: the agreement or receipts, a PDF or photo up to 4 MB each. Change them any time with Edit." value={files} onChange={setFiles} />
           {missing && <p className="text-[13px] text-ink-secondary">{missing}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="plain" onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={Boolean(missing) || pending}>
-              {pending ? "Saving…" : "Save chit"}
+              {pending ? "Saving…" : chit ? "Save changes" : "Save chit"}
             </Button>
           </div>
         </form>
       )}
     </div>
+  );
+}
+
+/** Edit, opened by ?edit=<id> from a chit's pencil; closing goes back to the plain list. */
+export function EditChit({ today, chit }: { today: string; chit: ChitInitial }) {
+  const router = useRouter();
+  return <AddChit key={chit.id} today={today} chit={chit} onClose={() => router.replace("/personal/chits", { scroll: false })} />;
+}
+
+/** The pencil on a chit card. */
+export function EditChitLink({ id, what }: { id: string; what: string }) {
+  const router = useRouter();
+  return (
+    <button
+      type="button"
+      aria-label={`Edit ${what}`}
+      title={`Edit ${what}`}
+      onClick={() => router.push(`/personal/chits?edit=${id}`, { scroll: true })}
+      className="grid size-8 cursor-pointer place-items-center rounded-lg text-stone-500 hover:text-accent"
+    >
+      <Pencil size={16} strokeWidth={1.9} aria-hidden />
+    </button>
   );
 }
 

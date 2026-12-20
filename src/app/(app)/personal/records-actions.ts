@@ -1,6 +1,26 @@
 "use server";
 
-import { addChitRecord, addRentalRecord, deleteChit, deletePolicyRecord, deleteRental, getChits, getCurrentUser, getRentals, recordChitLifted, recordChitPayment, recordRentPayment, savePolicyRecord } from "@/lib/data";
+import { revalidatePath } from "next/cache";
+import {
+  addChitRecord,
+  addRentalRecord,
+  deleteChit,
+  deleteDocumentRecord,
+  deletePolicyRecord,
+  deleteRental,
+  editChitRecord,
+  getChits,
+  getCurrentUser,
+  getPolicies,
+  getRentals,
+  recordChitLifted,
+  recordChitPayment,
+  recordRentPayment,
+  saveDocumentRecord,
+  savePolicyRecord,
+  type Attachment,
+} from "@/lib/data";
+import { cleanAttachments, deleteFiles, droppedFiles } from "@/lib/data/files";
 import { shiftMonth } from "@/lib/format";
 import { isPersonalUnlocked } from "@/lib/personal-lock";
 
@@ -32,25 +52,26 @@ export type ChitInput = {
   startDate: string;
   paidMonths: number;
   paidBefore: number | null;
+  /** Chit papers, optional. */
+  files?: Attachment[];
 };
 
-export async function addChit(input: ChitInput): Promise<RecordResult> {
-  const problem = await locked();
-  if (problem) return { ok: false, problem };
+function cleanChit(input: ChitInput): Omit<Parameters<typeof addChitRecord>[0], never> | string {
   const organiser = text(input?.organiser, 60);
-  if (organiser.length < 2) return { ok: false, problem: "Enter the chit company." };
+  if (organiser.length < 2) return "Enter the chit company.";
   const totalValue = money(input.totalValue);
-  if (!totalValue) return { ok: false, problem: "Enter the chit value." };
+  if (!totalValue) return "Enter the chit value.";
   const months = whole(input.months, 1, 120);
-  if (!months) return { ok: false, problem: "Enter how many months the chit runs (1 to 120)." };
+  if (!months) return "Enter how many months the chit runs (1 to 120).";
   const instalment = money(input.instalment);
-  if (!instalment) return { ok: false, problem: "Enter the monthly instalment." };
-  if (!isDate(input.startDate)) return { ok: false, problem: "Enter the first instalment date." };
+  if (!instalment) return "Enter the monthly instalment.";
+  if (!isDate(input.startDate)) return "Enter the first instalment date.";
   const paidMonths = whole(input.paidMonths, 0, months);
-  if (paidMonths === null) return { ok: false, problem: "Instalments already paid can't be more than the months." };
+  if (paidMonths === null) return "Instalments already paid can't be more than the months.";
   const paidBefore = input.paidBefore === null || paidMonths === 0 ? undefined : money(input.paidBefore);
-  if (paidBefore === null) return { ok: false, problem: "Enter what was paid so far in rupees." };
-  await addChitRecord({
+  if (paidBefore === null) return "Enter what was paid so far in rupees.";
+  const files = cleanAttachments(input.files);
+  return {
     organiser,
     chitNo: text(input.chitNo, 30),
     scope: input.scope === "business" ? "business" : "personal",
@@ -61,7 +82,28 @@ export async function addChit(input: ChitInput): Promise<RecordResult> {
     dueDay: Number(input.startDate.slice(8, 10)),
     paidMonths,
     paidBefore,
-  });
+    ...(files.length ? { files } : {}),
+  };
+}
+
+export async function addChit(input: ChitInput): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  const chit = cleanChit(input);
+  if (typeof chit === "string") return { ok: false, problem: chit };
+  await addChitRecord(chit);
+  return { ok: true };
+}
+
+/** Saves changes to a chit: every field, and its papers (instalments recorded in the app stay). */
+export async function editChit(id: string, input: ChitInput): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  const chit = cleanChit(input);
+  if (typeof chit === "string") return { ok: false, problem: chit };
+  const result = await editChitRecord(String(id), { ...chit, files: chit.files });
+  if (!result) return { ok: false, problem: "That chit is no longer there. Reload the page." };
+  await deleteFiles(droppedFiles(result.before.files, result.saved.files));
   return { ok: true };
 }
 
@@ -160,7 +202,10 @@ export async function recordRent(id: string, input: { date: string; amount: numb
 export async function removeChit(id: string): Promise<RecordResult> {
   const problem = await locked();
   if (problem) return { ok: false, problem };
-  return (await deleteChit(String(id))) ? { ok: true } : { ok: false, problem: "Only chits you added can be deleted." };
+  const files = (await getChits()).find((c) => c.id === id)?.files ?? [];
+  if (!(await deleteChit(String(id)))) return { ok: false, problem: "Only chits you added can be deleted." };
+  await deleteFiles(files.map((f) => f.id));
+  return { ok: true };
 }
 
 export async function removeRent(id: string): Promise<RecordResult> {
@@ -185,6 +230,8 @@ export type PolicyInput = {
   endsOn?: string;
   scope: "business" | "personal";
   note?: string;
+  /** Policy papers, or the warranty card and invoice; optional. */
+  files?: Attachment[];
 };
 
 const policyKinds = ["life", "health", "vehicle", "property", "electronics", "other"] as const;
@@ -210,6 +257,8 @@ export async function savePolicy(input: PolicyInput): Promise<RecordResult> {
   if (input.boughtOn !== undefined && input.boughtOn !== "" && !isDate(input.boughtOn)) return { ok: false, problem: "Enter the day it was bought." };
   if (input.endsOn !== undefined && input.endsOn !== "" && !isDate(input.endsOn)) return { ok: false, problem: "Enter when the policy ends, or leave it empty." };
   const note = text(input.note, 200);
+  const files = cleanAttachments(input.files);
+  const before = typeof input.id === "string" && input.id ? (await getPolicies()).find((p) => p.id === input.id) : undefined;
   const saved = await savePolicyRecord({
     ...(typeof input.id === "string" && input.id ? { id: input.id } : {}),
     kind,
@@ -224,12 +273,56 @@ export async function savePolicy(input: PolicyInput): Promise<RecordResult> {
     ...(!electronics && input.endsOn ? { endsOn: input.endsOn } : {}),
     scope: input.scope === "business" ? "business" : "personal",
     ...(note ? { note } : {}),
+    ...(files.length ? { files } : {}),
   });
-  return saved ? { ok: true } : { ok: false, problem: "That entry is no longer there. Reload the page." };
+  if (!saved) return { ok: false, problem: "That entry is no longer there. Reload the page." };
+  await deleteFiles(droppedFiles(before?.files, saved.files));
+  return { ok: true };
 }
 
 export async function removePolicy(id: string): Promise<RecordResult> {
   const problem = await locked();
   if (problem) return { ok: false, problem };
-  return (await deletePolicyRecord(String(id))) ? { ok: true } : { ok: false, problem: "That entry is no longer there." };
+  const files = (await getPolicies()).find((p) => p.id === id)?.files ?? [];
+  if (!(await deletePolicyRecord(String(id)))) return { ok: false, problem: "That entry is no longer there." };
+  await deleteFiles(files.map((f) => f.id));
+  return { ok: true };
+}
+
+// ── Documents ────────────────────────────────────────────────────────────────
+
+export type DocumentInput = { id?: string; title: string; kind: string; file?: Attachment; expires?: string; note?: string };
+
+/** Adds a document (with its uploaded file) or saves changes to one; a replaced file is deleted. */
+export async function saveDocument(input: DocumentInput): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  const title = text(input?.title, 80);
+  if (title.length < 2) return { ok: false, problem: "Enter what the document is." };
+  const file = cleanAttachments(input.file ? [input.file] : [], 1)[0];
+  if (!file) return { ok: false, problem: "Add the file: a PDF or a photo." };
+  if (input.expires && !isDate(input.expires)) return { ok: false, problem: "Enter when it expires, or leave it empty." };
+  const note = text(input.note, 200);
+  const result = await saveDocumentRecord({
+    ...(typeof input.id === "string" && input.id ? { id: input.id } : {}),
+    title,
+    kind: text(input.kind, 40) || "Other",
+    file,
+    ...(input.expires ? { expires: input.expires } : {}),
+    ...(note ? { note } : {}),
+  });
+  if (!result) return { ok: false, problem: "That document is no longer there. Reload the page." };
+  await deleteFiles(droppedFiles(result.before?.file ? [result.before.file] : [], [file]));
+  revalidatePath("/personal/documents");
+  return { ok: true };
+}
+
+export async function removeDocument(id: string): Promise<RecordResult> {
+  const problem = await locked();
+  if (problem) return { ok: false, problem };
+  const doc = await deleteDocumentRecord(String(id));
+  if (!doc) return { ok: false, problem: "That document is no longer there." };
+  if (doc.file) await deleteFiles([doc.file.id]);
+  revalidatePath("/personal/documents");
+  return { ok: true };
 }
