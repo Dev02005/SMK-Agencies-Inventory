@@ -274,7 +274,9 @@ textarea:focus-visible {
 }
 
 @utility animate-fade-up {
-  animation: fade-up 280ms var(--ease-out) both;
+  /* backwards, not both: a transform left on after the animation would pin every
+     position: fixed child (the save bar on phones) to this box instead of the screen. */
+  animation: fade-up 280ms var(--ease-out) backwards;
 }
 
 @utility animate-sheet-up {

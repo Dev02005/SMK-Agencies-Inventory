@@ -81,6 +81,7 @@
 ## [2026-12-07] White theme
 - Chose: White pages and a white sidebar and bars; cards drawn by a cement-grey line (#e7e9ee) instead of a grey page and shadows. Ledger-ink indigo (#2747b5) for buttons, links and the open tab; the saffron of the SKA logo (#e07b0a) only as the brand mark (open-page marker, "gold" icon tones). All in the tokens at the top of `src/app/globals.css`.
 - Chose: Motion only where it means something: each screen settles in once as it opens (fade-up), menus and pop-overs grow from where they opened (pop-in), sheets slide up, buttons press in. No hover zooms. All of it stops under "reduce motion".
+- [2026-12-21] The screen fade-up uses fill mode backwards, never both: a transform kept after the animation makes every position: fixed child (the phone save bar) sit inside the page box instead of the screen.
 - Over: The dark navy sidebar, the blue and teal wash behind pages, gradient bars under titles and tinted figure cards.
 - Why: The owner asked for the whole app in a white theme with better colours and animations. The sign-in page keeps its dark showcase panel on desktop, matching the owner's reference.
 
