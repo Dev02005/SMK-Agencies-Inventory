@@ -22,8 +22,8 @@ import { newSysAdminSession, SYSADMIN_COOKIE } from "@/lib/sysadmin-session";
 
 // Rate-limit failed Sys Admin login attempts per username key.
 const attempts = new Map<string, number[]>();
-const ATTEMPT_LIMIT = 8;
-const ATTEMPT_WINDOW = 15 * 60_000;
+const ATTEMPT_LIMIT = 5;
+const ATTEMPT_WINDOW = 6 * 60_000;
 const slow = () => new Promise((resolve) => setTimeout(resolve, 600));
 
 export type SysAdminActionResult = { ok: true } | { ok: false; problem: string };
@@ -39,7 +39,7 @@ export async function sysAdminSignIn(usernameInput: string, pinInput: string): P
   const now = Date.now();
   const recent = (attempts.get(key) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
   if (recent.length >= ATTEMPT_LIMIT) {
-    return { ok: false, problem: "Too many wrong attempts. Please wait 15 minutes." };
+    return { ok: false, problem: "Too many wrong attempts. Please wait 6 minutes." };
   }
 
   const verified = await verifySysAdminLogin(username, pin);

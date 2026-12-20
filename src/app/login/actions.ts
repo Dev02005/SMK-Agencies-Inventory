@@ -7,6 +7,7 @@ import type { Role } from "@/lib/data/types";
 import { findLogin, findPerson } from "@/lib/login";
 import { PERSONAL_COOKIE } from "@/lib/personal-lock";
 import { newSession, SESSION_COOKIE } from "@/lib/session";
+import { clearFailures, LOCK_MINUTES, lockedMessage, minutesLocked, noteFailure } from "@/lib/sign-in-limit";
 
 /** Only paths inside this app, so a crafted link can't send someone to another site after signing in. */
 const safeNext = (next: string | undefined) => (next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/");
@@ -22,10 +23,10 @@ async function startSession(userId: string, role: Role) {
   });
 }
 
-// Name look-ups per address in the last 10 minutes, so the staff list can't be read off number by number.
+// Name look-ups per address in the last 6 minutes, so the staff list can't be read off number by number.
 const lookups = new Map<string, number[]>();
 const LOOKUP_LIMIT = 20;
-const LOOKUP_WINDOW = 10 * 60_000;
+const LOOKUP_WINDOW = LOCK_MINUTES * 60_000;
 
 export type LookUpResult = { ok: true; name: string; initials: string; designation: string } | { ok: false; reason: "unknown" | "too-many" };
 
@@ -46,16 +47,29 @@ export async function lookUpLogin(loginId: string): Promise<LookUpResult> {
   return { ok: true, ...person };
 }
 
-export type SignInResult = { ok: false } | { ok: true; user: { id: string; role: Role; accessPaths?: string[] }; next: string };
+export type SignInResult = { ok: false; problem?: string } | { ok: true; user: { id: string; role: Role; accessPaths?: string[] }; next: string };
 
-/** Mobile number or email, and password. The browser then opens `next` with the person's own screens. */
+/**
+ * Mobile number or email, and password. The browser then opens `next` with the person's own screens. After 5 wrong
+ * codes for the same account, sign-in for it stops for 6 minutes (lib/sign-in-limit.ts).
+ */
 export async function signIn(loginId: string, password: string, next?: string): Promise<SignInResult> {
+  const id = typeof loginId === "string" ? loginId.trim().toLowerCase().replace(/\s+/g, "") : "";
+  const account = `staff:${/^[+\d-]+$/.test(id) ? id.replace(/\D/g, "").slice(-10) : id}`;
+  // Counted per account only: the staff at the shop share one internet address, so one person's wrong tries must
+  // never stop everyone else signing in.
+  const wait = minutesLocked(account);
+  if (wait) return { ok: false, problem: lockedMessage(wait) };
+
   const user = typeof loginId === "string" && typeof password === "string" ? await findLogin(loginId, password) : null;
   if (!user) {
-    // A short wait on every wrong attempt makes guessing slow.
+    // A short wait on every wrong attempt makes guessing slow; then the count towards the 6-minute stop.
     await new Promise((resolve) => setTimeout(resolve, 600));
-    return { ok: false };
+    const left = noteFailure(account);
+    if (left === 0) return { ok: false, problem: lockedMessage(LOCK_MINUTES) };
+    return { ok: false, problem: left <= 2 ? `That code is wrong. ${left} ${left === 1 ? "try" : "tries"} left before sign-in stops for ${LOCK_MINUTES} minutes.` : undefined };
   }
+  clearFailures(account);
   await startSession(user.id, user.role as Role);
   // Staff signing in marks today's attendance (waiting for an admin to authorise it); it never stops the sign-in.
   if (user.role !== "owner") await markAttendanceOnSignIn(user.id);

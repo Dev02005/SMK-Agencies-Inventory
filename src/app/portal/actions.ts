@@ -11,10 +11,11 @@ import { addCustomerOrder, findBuyerByMobile, getAppName, getCustomerCatalogue, 
 import { todayISO } from "@/lib/format";
 import { customerPinProblem } from "@/lib/password-rules";
 
-// Wrong attempts per mobile number in the last 15 minutes, so a PIN can't be guessed by trying many.
+// Wrong attempts per mobile number in the last 6 minutes, so a PIN can't be guessed by trying many: after 5 the
+// sign-in stops for 6 minutes.
 const attempts = new Map<string, number[]>();
-const ATTEMPT_LIMIT = 8;
-const ATTEMPT_WINDOW = 15 * 60_000;
+const ATTEMPT_LIMIT = 5;
+const ATTEMPT_WINDOW = 6 * 60_000;
 
 const slow = () => new Promise((resolve) => setTimeout(resolve, 600));
 
@@ -32,7 +33,7 @@ export async function customerSignIn(mobileInput: string, pinInput: string): Pro
 
   const now = Date.now();
   const recent = (attempts.get(mobile) ?? []).filter((at) => now - at < ATTEMPT_WINDOW);
-  if (recent.length >= ATTEMPT_LIMIT) return { ok: false, problem: "Too many wrong tries. Please wait 15 minutes, or call us." };
+  if (recent.length >= ATTEMPT_LIMIT) return { ok: false, problem: "Too many wrong tries. Please wait 6 minutes, or call us." };
 
   const app = await getAppName();
   if (!app.customer.access.enabled) {

@@ -142,7 +142,7 @@ export function LoginForm({ people, allowDirectory = true }: { people: SignInPer
       } else {
         setProblem(
           result.reason === "too-many"
-            ? "Too many tries from this device. Wait 10 minutes and try again."
+            ? "Too many tries from this device. Wait 6 minutes and try again."
             : `This number isn't registered. Check it, or ask ${ownerName} to add you.`,
         );
         mobileInputRef.current?.focus();
@@ -168,7 +168,7 @@ export function LoginForm({ people, allowDirectory = true }: { people: SignInPer
     startTransition(async () => {
       const result = await signIn(confirmedPerson.loginId, password, next);
       if (!result.ok) {
-        setProblem("That code is wrong. Try again.");
+        setProblem(result.problem ?? "That code is wrong. Try again.");
         setPassword("");
         passwordInputRef.current?.focus();
         return;
