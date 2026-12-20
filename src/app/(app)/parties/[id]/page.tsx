@@ -7,7 +7,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
-import { getCurrentUser, getDebitNotes, getFirm, getLoyaltyBalance, getParty, getPartyAgeing, getPartyLedger, getProfile } from "@/lib/data";
+import { getCurrentUser, getDebitNotes, getFirm, getLoyaltyBalance, getParty, getPartyAgeing, getPartyLedger, getProfile, noteLabel } from "@/lib/data";
 import { RowActions } from "@/components/ui/row-actions";
 import { deleteDebitNoteAction } from "./debit-notes/actions";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
@@ -76,7 +76,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
             )}
             {canDebit && (
               <ButtonLink href={`/parties/${party.id}/debit-notes/new`} variant="secondary" icon={FilePlus2}>
-                Debit note
+                {isSupplier ? "Credit note" : "Debit note"}
               </ButtonLink>
             )}
             {isSupplier ? (
@@ -181,7 +181,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
 
       {debitNotes.length > 0 && (
         <div className="mt-4">
-          <SectionCard title="Debit notes" action={canDebit ? <ButtonLink href={`/parties/${party.id}/debit-notes/new`} size="sm" variant="secondary">Add</ButtonLink> : undefined}>
+          <SectionCard title={isSupplier ? "Credit notes from them" : "Debit notes"} action={canDebit ? <ButtonLink href={`/parties/${party.id}/debit-notes/new`} size="sm" variant="secondary">Add</ButtonLink> : undefined}>
             <ul className="divide-y divide-hairline">
               {debitNotes.map((n) => (
                 <li key={n.id} className="flex items-center gap-3 py-2.5">
@@ -195,7 +195,7 @@ async function PartyDetail({ params }: { params: PageProps<"/parties/[id]">["par
                   </div>
                   <span className="shrink-0 font-semibold tabular-nums text-ink">{formatINR(n.amount)}</span>
                   {canDebit && (
-                    <RowActions what={`Debit note #${n.noteNo}`} editHref={`/parties/${party.id}/debit-notes/${n.id}/edit`} onDelete={deleteDebitNoteAction.bind(null, n.id)} />
+                    <RowActions what={`${noteLabel(n)} #${n.noteNo}`} editHref={`/parties/${party.id}/debit-notes/${n.id}/edit`} onDelete={deleteDebitNoteAction.bind(null, n.id)} />
                   )}
                 </li>
               ))}

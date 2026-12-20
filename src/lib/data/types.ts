@@ -289,6 +289,11 @@ export type DebitNote = {
   amount: number;
   note?: string;
   createdBy?: string;
+  /**
+   * "customer" (left out on older notes): an extra amount a customer owes us. "supplier": a credit note a supplier
+   * gave us, which brings down what we owe them. Both go on the party's ledger as a debit; set from the party's type.
+   */
+  kind?: "customer" | "supplier";
 };
 
 export type StockMovement = {

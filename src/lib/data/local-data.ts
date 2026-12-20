@@ -813,7 +813,7 @@ export function removeLocalDocument(id: string): boolean {
 let debitNotes: DebitNote[] = [];
 export const localDebitNotes = () => debitNotes;
 function writeDebitNotes() {
-  writeRecord("debit-notes.json", { about: "Debit notes: charges the owner adds to a party's account apart from sales (Parties › Debit note).", debitNotes });
+  writeRecord("debit-notes.json", { about: "Debit notes: charges the owner adds to a party's account apart from sales; on a supplier (kind supplier), credit notes they gave us (Parties › Credit notes).", debitNotes });
 }
 export function saveLocalDebitNote(n: DebitNote): DebitNote {
   const at = debitNotes.findIndex((x) => x.id === n.id);

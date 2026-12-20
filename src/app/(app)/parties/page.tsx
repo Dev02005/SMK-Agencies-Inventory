@@ -5,6 +5,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getParties, getProfiles } from "@/lib/data";
 import { PartiesList } from "./parties-list";
+import { PartiesTabs } from "./parties-tabs";
 
 export const metadata: Metadata = { title: "Parties" };
 
@@ -18,6 +19,7 @@ export default function PartiesPage() {
           <ButtonLink href="/parties/new">New party</ButtonLink>
         }
       />
+      <PartiesTabs />
       <Suspense fallback={<ListSkeleton />}>
         <PartiesData />
       </Suspense>

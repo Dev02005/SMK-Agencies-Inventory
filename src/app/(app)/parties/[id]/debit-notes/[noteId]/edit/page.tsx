@@ -4,10 +4,10 @@ import { Suspense } from "react";
 import { OwnerOnly } from "@/components/auth/owner-only";
 import { BackLink, ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
-import { getDebitNote, getDebitNoteHeads, getParty, getToday } from "@/lib/data";
+import { getDebitNote, getDebitNoteHeads, getParty, getToday, noteLabel } from "@/lib/data";
 import { DebitNoteForm } from "../../debit-note-form";
 
-export const metadata: Metadata = { title: "Edit debit note" };
+export const metadata: Metadata = { title: "Edit note" };
 
 export default function EditDebitNotePage({ params }: PageProps<"/parties/[id]/debit-notes/[noteId]/edit">) {
   return (
@@ -27,11 +27,10 @@ async function Form({ params }: { params: PageProps<"/parties/[id]/debit-notes/[
   if (!party || !note || note.partyId !== party.id) notFound();
   return (
     <>
-      <PageHeader back={<BackLink href={`/parties/${party.id}`}>{party.name}</BackLink>} title={`Edit debit note #${note.noteNo}`} />
+      <PageHeader back={<BackLink href={`/parties/${party.id}`}>{party.name}</BackLink>} title={`Edit ${noteLabel(note).toLowerCase()} #${note.noteNo}`} />
       <DebitNoteForm
-        partyId={party.id}
-        partyName={party.name}
-        balance={party.balance}
+        kind={note.kind ?? "customer"}
+        party={{ id: party.id, name: party.name, place: party.place, balance: party.balance }}
         today={today}
         heads={heads}
         initial={{ id: note.id, date: note.date, head: note.head, amount: note.amount, note: note.note }}

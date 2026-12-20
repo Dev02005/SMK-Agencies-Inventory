@@ -861,14 +861,15 @@ function ledgerFor(partyId: string): LedgerEntry[] {
         }),
       );
 
-  // Debit notes: charges the owner added to this party's account apart from sales.
+  // Debit notes: charges the owner added to this party's account apart from sales; on a supplier, the credit notes
+  // they gave us (both bring the account up: a customer owes more, we owe a supplier less).
   localDebitNotes()
     .filter((n) => n.partyId === partyId)
     .forEach((n) =>
       rows.push({
         date: n.date,
         kind: "debit_note",
-        ref: `Debit note #${n.noteNo}`,
+        ref: `${noteLabel(n)} #${n.noteNo}`,
         href: `/parties/${partyId}/debit-notes/${n.id}/edit`,
         narration: [n.head, n.note].filter(Boolean).join(" · "),
         debit: n.amount,
@@ -1050,7 +1051,28 @@ export async function getPartyLedger(id: string) {
   return ledgerFor(id);
 }
 
-// ── Parties › Debit notes ────────────────────────────────────────────────────
+// ── Parties › Debit notes (customers) and credit notes (from suppliers) ──────
+
+/** Supplier companies and lorry owners: who we buy from. A note on one of them is a credit note they gave us. */
+const isSupplierKind = (kind: string) => kind === "company" || kind === "lorry_owner";
+
+/** "Debit note" (an extra amount a customer owes us) or "Credit note" (from a supplier). */
+export function noteLabel(n: Pick<DebitNote, "kind">) {
+  return n.kind === "supplier" ? "Credit note" : "Debit note";
+}
+
+export type DebitNoteRow = DebitNote & { partyName: string; partyPlace?: string };
+
+/** Every note for the Parties › Credit notes tab, newest first, with the party's name. */
+export async function getAllDebitNotes(): Promise<DebitNoteRow[]> {
+  await live();
+  return localDebitNotes()
+    .map((n) => {
+      const party = base.parties.find((p) => p.id === n.partyId);
+      return { ...n, partyName: party?.name ?? "Party removed", partyPlace: party?.place };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date) || b.noteNo - a.noteNo);
+}
 
 /** A party's debit notes, oldest first. */
 export async function getDebitNotes(partyId: string): Promise<DebitNote[]> {
@@ -1075,14 +1097,20 @@ export async function getDebitNoteHeads(): Promise<string[]> {
 
 export type DebitNoteInput = Pick<DebitNote, "date" | "partyId" | "head" | "amount" | "note">;
 
-/** Adds a debit note: the amount goes on the party's account as a debit. Owner only. */
+/**
+ * Adds a note: the amount goes on the party's account as a debit. On a supplier it is a credit note they gave us,
+ * numbered in its own series; on anyone else, a debit note. Owner only.
+ */
 export async function addDebitNote(input: DebitNoteInput): Promise<DebitNote> {
   const user = await getCurrentUser();
-  if (user.role !== "owner") throw new Error("Only the owner can add a debit note.");
+  if (user.role !== "owner") throw new Error("Only the owner can add a debit or credit note.");
   return saving(() => {
-    if (!base.parties.some((p) => p.id === input.partyId)) throw new Error("That party wasn't found.");
-    const noteNo = Math.max(0, ...localDebitNotes().map((n) => n.noteNo)) + 1;
-    return saveLocalDebitNote({ ...input, id: `dn-${Date.now().toString(36)}`, noteNo, createdBy: user.id });
+    const party = base.parties.find((p) => p.id === input.partyId);
+    if (!party) throw new Error("That party wasn't found.");
+    if (party.kind === "cash") throw new Error("Choose a saved party, not the cash counter.");
+    const kind = isSupplierKind(party.kind) ? "supplier" : "customer";
+    const noteNo = Math.max(0, ...localDebitNotes().filter((n) => (n.kind ?? "customer") === kind).map((n) => n.noteNo)) + 1;
+    return saveLocalDebitNote({ ...input, id: `dn-${Date.now().toString(36)}`, noteNo, kind, createdBy: user.id });
   });
 }
 

@@ -10,6 +10,7 @@ const text = (v: unknown, max: number) => (typeof v === "string" ? v.trim().repl
 function refresh(partyId: string) {
   revalidatePath("/");
   revalidatePath("/parties");
+  revalidatePath("/parties/credit-notes");
   revalidatePath(`/parties/${partyId}`);
   revalidatePath("/reports");
 }
@@ -23,7 +24,7 @@ function clean(input: Omit<DebitNoteInput, "partyId">): Omit<DebitNoteInput, "pa
   return { date: input.date, head, amount, note: text(input?.note, 300) || undefined };
 }
 
-/** Parties › Debit note: adds a charge to the party's account (the data layer checks it's the owner). */
+/** Parties › Debit note or credit note: adds it to the party's account (the data layer checks it's the owner). */
 export async function createDebitNoteAction(partyId: string, input: Omit<DebitNoteInput, "partyId">): Promise<Result> {
   const value = clean(input);
   if (typeof value === "string") return { ok: false, problem: value };
@@ -32,7 +33,7 @@ export async function createDebitNoteAction(partyId: string, input: Omit<DebitNo
     refresh(n.partyId);
     return { ok: true, id: n.id };
   } catch (err) {
-    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't save the debit note." };
+    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't save the note." };
   }
 }
 
@@ -41,21 +42,21 @@ export async function updateDebitNoteAction(id: string, input: Omit<DebitNoteInp
   if (typeof value === "string") return { ok: false, problem: value };
   try {
     const n = await editDebitNote(text(id, 80), value);
-    if (!n) return { ok: false, problem: "That debit note wasn't found." };
+    if (!n) return { ok: false, problem: "That note wasn't found." };
     refresh(n.partyId);
     return { ok: true, id: n.id };
   } catch (err) {
-    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't save the debit note." };
+    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't save the note." };
   }
 }
 
 export async function deleteDebitNoteAction(id: string): Promise<{ ok: true } | { ok: false; problem: string }> {
   try {
     const n = await getDebitNote(text(id, 80));
-    if (!n || !(await deleteDebitNote(n.id))) return { ok: false, problem: "That debit note wasn't found." };
+    if (!n || !(await deleteDebitNote(n.id))) return { ok: false, problem: "That note wasn't found." };
     refresh(n.partyId);
     return { ok: true };
   } catch (err) {
-    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't delete the debit note." };
+    return { ok: false, problem: err instanceof Error ? err.message : "Couldn't delete the note." };
   }
 }
