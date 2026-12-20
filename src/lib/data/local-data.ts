@@ -1276,7 +1276,7 @@ export function removeLocalDailyTask(id: string): boolean {
 // ── Loyalty points (customer portal orders): local-data/loyalty.json ────────────────────────────────────────────
 
 /** One award (or, with a negative points, a spend) of a customer's loyalty points. */
-export type StoredLoyaltyEntry = { id: string; partyId: string; points: number; reason: string; at: string };
+export type StoredLoyaltyEntry = { id: string; partyId: string; points: number; reason: string; at: string; /** The order that earned (or took back) these points. */ orderId?: string };
 
 function isLoyaltyEntry(e: unknown): e is StoredLoyaltyEntry {
   const x = e as Partial<StoredLoyaltyEntry> | null;

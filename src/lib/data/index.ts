@@ -3412,7 +3412,29 @@ export async function updateOrderStatus(id: string, status: OrderStatus): Promis
     if (!found) throw new Error("Order not found");
     const updated: Order = { ...found, status };
     saveLocalOrder(updated);
+    if ((status === "cancelled") !== (found.status === "cancelled")) settleOrderPoints(updated, status !== "cancelled");
     return updated;
+  });
+}
+
+/**
+ * Keeps the points an order earned in step with it: a cancelled or deleted order's points are taken back with an
+ * entry of their own, and given again if the order is brought back. Only entries tied to the order count.
+ */
+function settleOrderPoints(order: Order, active: boolean) {
+  const mine = localLoyaltyEntries().filter((e) => e.orderId === order.id);
+  if (mine.length === 0) return;
+  const earned = mine.filter((e) => e.points > 0 && !e.reason.startsWith(`Order #${order.orderNo} back on`)).reduce((s, e) => s + e.points, 0);
+  const now = mine.reduce((s, e) => s + e.points, 0);
+  const diff = (active ? earned : 0) - now;
+  if (diff === 0) return;
+  addLocalLoyaltyEntry({
+    id: `loy-${Date.now().toString(36)}-r`,
+    partyId: order.partyId,
+    points: diff,
+    reason: diff < 0 ? `Order #${order.orderNo} cancelled: points taken back` : `Order #${order.orderNo} back on: points given again`,
+    at: new Date().toISOString(),
+    orderId: order.id,
   });
 }
 
@@ -3441,7 +3463,12 @@ export async function updateOrderPaymentStatus(
 export async function deleteOrder(id: string) {
   const me = await getCurrentUser();
   if (me.role !== "owner") return { ok: false as const, problem: "Only the owner can delete orders." };
-  return saving(() => (removeLocalOrder(id) ? { ok: true as const } : { ok: false as const, problem: "This order is no longer there. Reload the page." }));
+  return saving(() => {
+    const order = localOrders().find((o) => o.id === id);
+    if (!order || !removeLocalOrder(id)) return { ok: false as const, problem: "This order is no longer there. Reload the page." };
+    settleOrderPoints(order, false);
+    return { ok: true as const };
+  });
 }
 
 // ── Customer portal banners (Settings › Customer banners) ───────────────────────
@@ -3599,9 +3626,9 @@ export async function addCustomerOrder(partyId: string, input: CustomerOrderInpu
     saveLocalOrder(order);
     const at = new Date().toISOString();
     const earned = orderPoints(totalAmount ?? 0);
-    if (earned > 0) addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}`, partyId, points: earned, reason: `Order #${orderNo} placed on the customer app`, at });
+    if (earned > 0) addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}`, partyId, points: earned, reason: `Order #${orderNo} placed on the customer app`, at, orderId: order.id });
     if (order.offer && offer?.kind === "points" && offer.value && offer.value > 0) {
-      addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}-o`, partyId, points: Math.round(offer.value), reason: `Offer: ${offer.title} (order #${orderNo})`, at });
+      addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}-o`, partyId, points: Math.round(offer.value), reason: `Offer: ${offer.title} (order #${orderNo})`, at, orderId: order.id });
     }
     return order;
   });
