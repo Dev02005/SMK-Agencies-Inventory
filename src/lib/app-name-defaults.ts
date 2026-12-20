@@ -41,8 +41,9 @@ export type AppNameSaved = {
   customer: CustomerPublicCopy;
 };
 
-export const DEFAULT_APP_NAME = "Sri Kameswari Agencies";
-export const DEFAULT_SHORT_NAME = "SKA";
+/** The app's own name (sign-in, tabs, install name); bills and quotations keep the firm's name (Settings › Firm details). */
+export const DEFAULT_APP_NAME = "SKA One Trade";
+export const DEFAULT_SHORT_NAME = "SKA One";
 export const DEFAULT_TAGLINE = "Cement and steel, wholesale and retail";
 export const ALL_STAFF_ACCESS_ROLES: StaffAccessRole[] = ["office", "field", "godown"];
 

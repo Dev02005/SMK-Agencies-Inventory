@@ -246,3 +246,8 @@
 - Chose: self transfers (between our godowns, in transit until received) and transfers to others (out of the count for good, no money), each with stock movements under its own id prefix so an edit swaps them and a delete puts the stock back. A debit note is its own record that the ledger adds as a debit, so balance, ageing, credit checks and the customer's statement all include it.
 - Over: one transfer list with a "to" that is sometimes a party; a debit note as a fake sale.
 - Why: the owner described them as different things: one moves our own stock, the other gives it away without billing; a debit note is "any kind of expense the admin adds to the existing ledger".
+
+## [2026-12-20] The app is "SKA One Trade"
+- Chose: SKA One Trade (short name SKA One) for the app itself; each firm keeps its own name on bills and quotations.
+- Over: "Trade One".
+- Why: the owner offered both; SKA keeps the name staff and customers know, "One Trade" covers both firms (Agencies and Traders), and "Trade One" alone is generic and easy to confuse with other apps.
