@@ -56,6 +56,8 @@ export type SignInResult = { ok: false; problem?: string } | { ok: true; user: {
 export async function signIn(loginId: string, password: string, next?: string): Promise<SignInResult> {
   // Counted per account (the person the login resolves to), not per address: the staff at the shop share one
   // internet address, so one person's wrong tries must never stop everyone else signing in.
+  // The same text both counts the try and is checked: anything odd (not text, or too long) is refused outright.
+  if (typeof loginId !== "string" || typeof password !== "string" || loginId.length > 100) return { ok: false };
   const account = `staff:${await loginAccount(loginId)}`;
   const wait = minutesLocked(account);
   if (wait) return { ok: false, problem: lockedMessage(wait) };

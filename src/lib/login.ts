@@ -43,8 +43,11 @@ async function personFor(loginId: string) {
  * email or name), else the typed text, so wrong tries can't be spread over several spellings of one account.
  */
 export async function loginAccount(loginId: string): Promise<string> {
-  const person = typeof loginId === "string" && loginId.length <= 100 ? await personFor(loginId) : null;
-  return person ? `person:${person.id}` : `unknown:${String(loginId).trim().toLowerCase().slice(0, 100)}`;
+  const person = await personFor(loginId);
+  if (person) return `person:${person.id}`;
+  const text = loginId.trim().toLowerCase();
+  const mobile = text.includes("@") ? "" : mobileOf(text);
+  return `unknown:${mobile && mobile.length === 10 ? mobile : text}`;
 }
 
 /** Sign-in step 1: whose number this is, so the screen can greet them by name before asking for their code. */
