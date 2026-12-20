@@ -3702,22 +3702,6 @@ export async function getLoyaltyBalances(): Promise<LoyaltyBalance[]> {
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
 }
 
-/** Gives a customer points, or takes some away (a negative number) when they use them (admins only). */
-export async function addLoyaltyPoints(partyId: string, points: number, reason: string) {
-  const me = await getCurrentUser();
-  if (me.role !== "owner") return ownerOnlyLoyalty;
-  await live();
-  const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
-  if (!party) return { ok: false as const, problem: "Choose a customer." };
-  if (!Number.isInteger(points) || points === 0 || Math.abs(points) > 10_000_000) return { ok: false as const, problem: "Enter the points as a whole number." };
-  const balance = loyaltyEntriesOf(partyId).reduce((s, e) => s + e.points, 0);
-  if (points < 0 && balance + points < 0) return { ok: false as const, problem: `${party.name} has only ${balance} points.` };
-  return saving(() => {
-    addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}`, partyId, points, reason, at: new Date().toISOString() });
-    return { ok: true as const, balance: balance + points };
-  });
-}
-
 /** Takes one change of points off a customer's history (admins only). */
 export async function deleteLoyaltyEntry(id: string) {
   const me = await getCurrentUser();

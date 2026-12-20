@@ -263,3 +263,4 @@
 - Over: changing the order's prices or the bill automatically; points only after an order is billed.
 - Why: bills are made by staff from orders with rates that change, so a discount is safest applied by them on the bill; points at ordering is how it already worked.
 - [2026-12-21] Offers and loyalty points share one Customer app tab (Offers & points); offer products are picked category > brand > type and stored as product ids (a whole brand is all its ids at the time of saving, so a type added later is not in an older offer).
+- [2026-12-21] No giving or taking away points by hand (owner removed it): points come only from orders and offer points, tied to their order.

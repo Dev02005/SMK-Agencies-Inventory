@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addLoyaltyPoints, deleteLoyaltyEntry, saveLoyaltySettings } from "@/lib/data";
+import { deleteLoyaltyEntry, saveLoyaltySettings } from "@/lib/data";
 
 const count = (v: unknown, min: number) => (typeof v === "number" && Number.isFinite(v) && v >= min && v < 100_000_000 ? v : undefined);
 
@@ -29,15 +29,6 @@ export async function saveLoyaltySettingsAction(input: unknown) {
     ...(count(x.minRedeem, 1) ? { minRedeem: Math.round(count(x.minRedeem, 1) ?? 0) } : {}),
     ...(note ? { note } : {}),
   });
-  if (result.ok) done();
-  return result;
-}
-
-/** Gives a customer points (or takes them away when `points` is below zero), with the reason. */
-export async function addLoyaltyPointsAction(partyId: string, points: number, reason: string) {
-  const why = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ").slice(0, 120) : "";
-  if (!why) return { ok: false as const, problem: "Say why (e.g. Diwali gift, used for ₹500 off)." };
-  const result = await addLoyaltyPoints(String(partyId), Number(points), why);
   if (result.ok) done();
   return result;
 }

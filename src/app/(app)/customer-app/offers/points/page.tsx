@@ -5,20 +5,19 @@ import { Suspense } from "react";
 import { ListSkeleton, SectionCard, StatCard, StatRow } from "@/components/ui/blocks";
 import { RowActions } from "@/components/ui/row-actions";
 import { RoleGuard } from "@/components/ui/sub-nav";
-import { getLoyaltyBalances, getLoyaltyEntries, getLoyaltySettings, getParties, type LoyaltyRow } from "@/lib/data";
+import { getLoyaltyBalances, getLoyaltyEntries, getLoyaltySettings, type LoyaltyRow } from "@/lib/data";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
-import { isBuyer, partyKindLabel } from "@/lib/party-kinds";
+import { partyKindLabel } from "@/lib/party-kinds";
 import { CustomerAppHeader } from "../../customer-app-header";
 import { OffersPointsSwitch } from "../offers-points-switch";
 import { deleteLoyaltyEntryAction } from "./actions";
 import { LoyaltySettingsForm } from "./loyalty-settings-form";
-import { PointsForm } from "./points-form";
 
 export const metadata: Metadata = { title: "Loyalty points · Offers & points" };
 
 /**
- * Customer app › Offers & points › Loyalty points (owner): how customers earn points and what a point is worth, giving or taking away
- * points by hand, each customer's points, and every change, newest first.
+ * Customer app › Offers & points › Loyalty points (owner): how customers earn points and what a point is worth, each
+ * customer's points, and every change, newest first.
  */
 export default function LoyaltyPage() {
   return (
@@ -35,12 +34,7 @@ export default function LoyaltyPage() {
 }
 
 async function Loyalty() {
-  const [settings, balances, entries, parties] = await Promise.all([getLoyaltySettings(), getLoyaltyBalances(), getLoyaltyEntries(100), getParties()]);
-  const pointsOf = new Map(balances.map((b) => [b.partyId, b.points]));
-  const customers = parties
-    .filter((p) => isBuyer(p.kind))
-    .sort((a, b) => (pointsOf.get(b.id) ?? 0) - (pointsOf.get(a.id) ?? 0) || a.name.localeCompare(b.name))
-    .map((p) => ({ id: p.id, name: p.name, place: p.place, points: pointsOf.get(p.id) ?? 0 }));
+  const [settings, balances, entries] = await Promise.all([getLoyaltySettings(), getLoyaltyBalances(), getLoyaltyEntries(100)]);
   const totalPoints = balances.reduce((s, b) => s + Math.max(0, b.points), 0);
   const worth = settings.pointValue ? totalPoints * settings.pointValue : undefined;
   const days = [...new Set(entries.map((e) => e.at.slice(0, 10)))].map((day) => ({ day, entries: entries.filter((e) => e.at.slice(0, 10) === day) }));
@@ -58,9 +52,6 @@ async function Loyalty() {
       </SectionCard>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <SectionCard title="Give or take away points">
-          <PointsForm customers={customers} pointValue={settings.pointValue} />
-        </SectionCard>
         <section className="surface overflow-hidden">
           <header className="border-b border-hairline px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-ink">Points by customer</h2>
@@ -86,9 +77,7 @@ async function Loyalty() {
             </ul>
           )}
         </section>
-      </div>
 
-      <div>
         <section className="surface overflow-hidden">
           <header className="border-b border-hairline px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-ink">Every change of points</h2>
