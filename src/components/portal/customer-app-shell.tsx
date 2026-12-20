@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Banner, getCustomerOrders, getCustomerQuotations } from "@/lib/data";
 import type { LedgerEntry, OrderPaymentStatus, OrderStatus } from "@/lib/data/types";
+import type { AboutUsContent, FaqItem } from "@/lib/faq-about-types";
 
 type CustomerOrders = Awaited<ReturnType<typeof getCustomerOrders>>;
 type CustomerQuotations = Awaited<ReturnType<typeof getCustomerQuotations>>;
@@ -31,13 +32,14 @@ import { lineQty } from "@/lib/quantities";
 import { unitLabel } from "@/lib/sales";
 import { BannerPanel } from "@/app/portal/banner-panel";
 import { Catalogue, type CatalogueGroup } from "@/app/portal/catalogue";
-import { CartCheckoutModal, type CartItem } from "@/app/portal/place-order";
+import { CartCheckoutView, type CartItem } from "@/app/portal/place-order";
 import { StatementView } from "@/app/portal/statement-view";
 import { VoiceMicButton, useVoiceSupported } from "@/components/ui/voice-search";
 import { AccountPanel, type AccountProfileProps } from "./account-panel";
+import { AboutUsPageView, FaqPageView } from "./info-pages";
 import { PRIMARY_LOGO } from "@/lib/firm-logo";
 
-export type PortalTab = "home" | "orders" | "wallet" | "account";
+export type PortalTab = "home" | "orders" | "wallet" | "account" | "cart" | "about" | "faq";
 
 const TABS: { key: PortalTab; label: string; icon: typeof House }[] = [
   { key: "home", label: "Home", icon: House },
@@ -99,10 +101,12 @@ export function CustomerAppShell({
   catalogue,
   payLines,
   customer,
+  about,
+  faqs,
 }: {
   mode: "live" | "preview";
   initialTab?: PortalTab;
-  firm: { name: string; phone?: string };
+  firm: { name: string; phone?: string; address?: string; gstin?: string };
   shortName: string;
   /** The app's name for the header (Settings › App name); the firm's name when not given. */
   appName?: string;
@@ -110,13 +114,14 @@ export function CustomerAppShell({
   catalogue: CatalogueGroup[];
   payLines: { label: string; value: string }[];
   customer?: CustomerPortalData;
+  about?: AboutUsContent;
+  faqs?: FaqItem[];
 }) {
   const [tab, setTab] = useState<PortalTab>(initialTab);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [cartMap, setCartMap] = useState<Record<string, number>>({});
-  const [cartOpen, setCartOpen] = useState(false);
   const voiceSupported = useVoiceSupported();
 
   const isPreview = mode === "preview";
@@ -197,7 +202,7 @@ export function CustomerAppShell({
     .map((g) => ({
       ...g,
       products: q
-        ? g.products.filter((p) => `${p.name} ${p.brand ?? ""} ${p.note ?? ""} ${g.label}`.toLowerCase().includes(q))
+        ? g.products.filter((p) => `${p.name} ${p.brand ?? ""} ${p.variant ?? ""} ${p.note ?? ""} ${g.label}`.toLowerCase().includes(q))
         : g.products,
     }))
     .filter((g) => g.products.length > 0);
@@ -211,6 +216,7 @@ export function CustomerAppShell({
     if (!isPreview && typeof window !== "undefined") {
       const url = next === "home" ? "/portal" : `/portal?tab=${next}`;
       window.history.replaceState(null, "", url);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
   const ageingTotal = customer ? Object.values(customer.ageing).reduce((s, v) => s + v, 0) : 0;
@@ -233,9 +239,14 @@ export function CustomerAppShell({
           <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
+              onClick={() => openTab(tab === "cart" ? "home" : "cart")}
+              aria-current={tab === "cart" ? "page" : undefined}
               aria-label={`Shopping cart (${cartItems.length} items)`}
-              className="relative inline-flex h-8 items-center gap-1.5 rounded-full border border-[#e2e8f0] bg-[#f8fafc] px-2.5 text-[12px] font-semibold text-[#0f172a] hover:bg-[#f1f5f9] @md:h-9 @md:px-3"
+              className={`relative inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold transition-colors @md:h-9 @md:px-3 ${
+                tab === "cart"
+                  ? "border-[#f97316] bg-[#fff7ed] text-[#ea580c]"
+                  : "border-[#e2e8f0] bg-[#f8fafc] text-[#0f172a] hover:bg-[#f1f5f9]"
+              }`}
             >
               <ShoppingCart size={15} className="text-[#ea580c]" aria-hidden />
               <span className="hidden @md:inline">Cart</span>
@@ -350,6 +361,7 @@ export function CustomerAppShell({
                 cartQuantities={cartMap}
                 onAddToCart={handleAddToCart}
                 onStepCart={handleStepCart}
+                expandAll={Boolean(q) || selectedCategory !== "all"}
               />
             ) : (
               <div className="rounded-2xl border border-dashed border-[#cbd5e1] bg-white px-4 py-8 text-center">
@@ -470,7 +482,36 @@ export function CustomerAppShell({
         )}
 
         {tab === "account" && (
-          <AccountPanel customer={customer?.profile} firm={firm} payLines={payLines} preview={isPreview} />
+          <AccountPanel
+            customer={customer?.profile}
+            firm={firm}
+            payLines={payLines}
+            onOpenAbout={() => openTab("about")}
+            onOpenFaq={() => openTab("faq")}
+            preview={isPreview}
+          />
+        )}
+
+        {tab === "about" && about && (
+          <AboutUsPageView firm={firm} about={about} onBack={() => openTab("account")} backLabel="Account" />
+        )}
+
+        {tab === "faq" && (
+          <FaqPageView firm={firm} faqs={faqs ?? []} onBack={() => openTab("account")} backLabel="Account" />
+        )}
+
+        {tab === "cart" && (
+          <CartCheckoutView
+            items={cartItems}
+            signedIn={Boolean(customer)}
+            preview={isPreview}
+            customerDefaults={customer ? { name: customer.profile.name, mobile: customer.profile.mobile, place: customer.profile.place } : undefined}
+            onSetQty={handleSetCartQty}
+            onRemoveItem={handleRemoveCartItem}
+            onClearCart={() => saveCart({})}
+            onBackToShop={() => openTab("home")}
+            onViewMyOrders={() => openTab("orders")}
+          />
         )}
         </div>
 
@@ -480,11 +521,11 @@ export function CustomerAppShell({
       </main>
 
       {/* Floating Shopping Cart summary bar when items are in cart */}
-      {cartItems.length > 0 && !cartOpen && tab === "home" && (
+      {cartItems.length > 0 && tab === "home" && (
         <div className={isPreview ? "sticky bottom-14 z-20 mx-auto mb-2 w-fit px-3" : "fixed inset-x-0 bottom-[62px] z-25 mx-auto w-fit px-3"}>
           <button
             type="button"
-            onClick={() => setCartOpen(true)}
+            onClick={() => openTab("cart")}
             className="flex items-center gap-2.5 rounded-full bg-[#0f172a] px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg transition-transform hover:scale-[1.02]"
           >
             <ShoppingCart size={16} className="text-[#fb923c]" aria-hidden />
@@ -494,23 +535,6 @@ export function CustomerAppShell({
             </span>
           </button>
         </div>
-      )}
-
-      {cartOpen && (
-        <CartCheckoutModal
-          items={cartItems}
-          signedIn={Boolean(customer)}
-          preview={isPreview}
-          customerDefaults={customer ? { name: customer.profile.name, mobile: customer.profile.mobile, place: customer.profile.place } : undefined}
-          onSetQty={handleSetCartQty}
-          onRemoveItem={handleRemoveCartItem}
-          onClearCart={() => saveCart({})}
-          onClose={() => setCartOpen(false)}
-          onViewMyOrders={() => {
-            setCartOpen(false);
-            openTab("orders");
-          }}
-        />
       )}
 
       {/* Bottom 4-tab navigation dock across both mobile and PC screens */}

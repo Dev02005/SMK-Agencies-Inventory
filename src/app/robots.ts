@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: "*",
-      allow: ["/portal$", "/login$", "/opengraph-image", "/firm-logo"],
+      allow: ["/portal$", "/portal/about$", "/portal/faq$", "/login$", "/opengraph-image", "/firm-logo"],
       disallow: ["/", "/portal/login", "/portal/quotations/", "/sysadmin", "/api/"],
     },
     sitemap: `${siteUrl}/sitemap.xml`,

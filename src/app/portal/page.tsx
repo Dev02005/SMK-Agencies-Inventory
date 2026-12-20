@@ -4,12 +4,14 @@ import { CustomerAppShell, type CustomerPortalData, type PortalTab } from "@/com
 import { getOptionalCustomerSession } from "@/lib/auth";
 import { hasOwnPin } from "@/lib/customer-pins";
 import {
+  getAboutUs,
   getAppName,
   getBanners,
   getCustomerAccount,
   getCustomerCatalogue,
   getCustomerOrders,
   getCustomerQuotations,
+  getFaqs,
   getFirm,
   getLoyaltyBalance,
 } from "@/lib/data";
@@ -46,6 +48,9 @@ const tabAliases: Record<string, PortalTab> = {
   statement: "wallet",
   purchases: "wallet",
   account: "account",
+  cart: "cart",
+  about: "about",
+  faq: "faq",
 };
 
 export default function PortalPage({ searchParams }: PageProps<"/portal">) {
@@ -57,7 +62,7 @@ export default function PortalPage({ searchParams }: PageProps<"/portal">) {
 }
 
 async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal">["searchParams"] }) {
-  const [params, session, firm, app, wa, catalogue, banners] = await Promise.all([
+  const [params, session, firm, app, wa, catalogue, banners, about, allFaqs] = await Promise.all([
     searchParams,
     getOptionalCustomerSession(),
     getFirm(),
@@ -65,6 +70,8 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
     getWhatsAppConfig(),
     getCustomerCatalogue(),
     getBanners({ shown: true }),
+    getAboutUs(),
+    getFaqs(),
   ]);
 
   const rawTab = typeof params.tab === "string" ? params.tab : "home";
@@ -160,13 +167,15 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
       <CustomerAppShell
         mode="live"
         initialTab={initialTab}
-        firm={{ name: firm.name, phone: firm.phone }}
+        firm={{ name: firm.name, phone: firm.phone, address: firm.address, gstin: firm.gstin }}
         shortName={app.shortName}
         appName={app.name}
         banners={banners}
         catalogue={catalogue}
         payLines={payLines}
         customer={customerData}
+        about={about}
+        faqs={allFaqs.filter((f) => f.shownInPortal)}
       />
     </>
   );

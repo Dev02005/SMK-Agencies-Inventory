@@ -19,6 +19,7 @@ import { getSysAdminMeta } from "@/lib/sysadmin-auth";
 import { SYSADMIN_USER_ID } from "@/lib/sysadmin-session";
 import * as base from "./masters";
 import { loadAppName } from "./app-name";
+import { loadAboutUs, loadFaqs } from "./faq-about";
 import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type BackupCounts, type BackupOverview, type BackupSummary } from "./backups";
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
@@ -117,6 +118,16 @@ export async function getFirms() {
 /** The app's own name and short name (Settings › App name); the primary firm's name until one is saved. */
 export async function getAppName() {
   return loadAppName();
+}
+
+/** Frequently asked questions (Settings › FAQ) with built-in defaults until customized. */
+export async function getFaqs() {
+  return loadFaqs();
+}
+
+/** Business overview & highlights (Settings › About us) shown in Settings and the Customer App. */
+export async function getAboutUs() {
+  return loadAboutUs();
 }
 
 /** The signed-in person, from the session (signing in again if there is none). */

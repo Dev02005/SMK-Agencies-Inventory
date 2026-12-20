@@ -1,6 +1,7 @@
 "use client";
 
-import { AlertCircle, Eye, EyeOff, KeyRound, LoaderCircle, Lock, Phone } from "lucide-react";
+import { AlertCircle, Eye, EyeOff, HelpCircle, Info, KeyRound, LoaderCircle, Lock, Phone } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
 import { typedMobile } from "@/lib/mobile";
@@ -65,6 +66,7 @@ export function CustomerSignIn({
             </>
           ) : null}
         </p>
+        <CustomerInfoLinks />
       </div>
     );
   }
@@ -174,6 +176,28 @@ export function CustomerSignIn({
           .
         </p>
       )}
+      <CustomerInfoLinks />
+    </div>
+  );
+}
+
+function CustomerInfoLinks() {
+  return (
+    <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-[#e2e8f0] pt-4">
+      <Link
+        href="/portal/about?from=login"
+        className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white text-[13px] font-semibold text-[#334155] transition-colors hover:border-[#cbd5e1] hover:bg-[#f8fafc] hover:text-[#0f172a]"
+      >
+        <Info className="size-4 text-[#6d28d9]" aria-hidden />
+        <span>About us</span>
+      </Link>
+      <Link
+        href="/portal/faq?from=login"
+        className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white text-[13px] font-semibold text-[#334155] transition-colors hover:border-[#cbd5e1] hover:bg-[#f8fafc] hover:text-[#0f172a]"
+      >
+        <HelpCircle className="size-4 text-[#0e7490]" aria-hidden />
+        <span>FAQ</span>
+      </Link>
     </div>
   );
 }

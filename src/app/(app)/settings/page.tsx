@@ -1,4 +1,4 @@
-import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, Landmark, MapPin, MessageSquare, ReceiptText, UserCog, Warehouse } from "lucide-react";
+import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, HelpCircle, Info, Landmark, MapPin, MessageSquare, ReceiptText, UserCog, Warehouse } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
@@ -49,6 +49,12 @@ export default function SettingsPage() {
       <ul className="surface divide-y divide-hairline overflow-hidden">
         <ItemRow
           item={{ href: "/settings/account", title: "Account", description: "Your name, photo, sign-in and automatic sign-out", icon: CircleUserRound, live: true, tone: "blue" }}
+        />
+        <ItemRow
+          item={{ href: "/settings/faq", title: "FAQ", description: "Common answers on orders, delivery, payments & accounts", icon: HelpCircle, live: true, tone: "teal" }}
+        />
+        <ItemRow
+          item={{ href: "/settings/about", title: "About us", description: "Company story, brands, coverage & support hours", icon: Info, live: true, tone: "purple" }}
         />
         <li>
           <InstallRow />

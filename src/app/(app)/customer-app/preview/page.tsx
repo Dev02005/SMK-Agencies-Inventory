@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CustomerAppShell } from "@/components/portal/customer-app-shell";
 import { ListSkeleton } from "@/components/ui/blocks";
-import { getAppName, getBanners, getCustomerCatalogue, getFirm } from "@/lib/data";
+import { getAboutUs, getAppName, getBanners, getCustomerCatalogue, getFaqs, getFirm } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { CustomerAppHeader } from "../customer-app-header";
 import { PreviewFrame } from "./preview-frame";
@@ -22,12 +22,14 @@ export default function PreviewPage() {
 }
 
 async function Preview() {
-  const [firm, app, wa, banners, catalogue] = await Promise.all([
+  const [firm, app, wa, banners, catalogue, about, allFaqs] = await Promise.all([
     getFirm(),
     getAppName(),
     getWhatsAppConfig(),
     getBanners({ shown: true }),
     getCustomerCatalogue(),
+    getAboutUs(),
+    getFaqs(),
   ]);
 
   const payLines = [
@@ -41,12 +43,14 @@ async function Preview() {
     <PreviewFrame>
       <CustomerAppShell
         mode="preview"
-        firm={{ name: firm.name, phone: firm.phone }}
+        firm={{ name: firm.name, phone: firm.phone, address: firm.address, gstin: firm.gstin }}
         shortName={app.shortName}
         appName={app.name}
         banners={banners}
         catalogue={catalogue}
         payLines={payLines}
+        about={about}
+        faqs={allFaqs.filter((f) => f.shownInPortal)}
       />
     </PreviewFrame>
   );

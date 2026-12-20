@@ -34,10 +34,10 @@ export function proxy(request: NextRequest) {
     return sysadmin ? NextResponse.next() : clearCookie(NextResponse.redirect(new URL("/sysadmin/login", request.url)), sysadminToken, SYSADMIN_COOKIE);
   }
 
-  // The customer portal storefront (/portal) can be browsed freely; customer account data & sub-routes require sign-in.
+  // The customer portal storefront (/portal, /portal/about, /portal/faq) can be browsed freely; account data & quotes require sign-in.
   const customer = readCustomerSession(request.cookies.get(CUSTOMER_COOKIE)?.value);
   if (pathname === "/portal/login") return customer ? to("/portal") : NextResponse.next();
-  if (pathname === "/portal") return NextResponse.next();
+  if (pathname === "/portal" || pathname === "/portal/about" || pathname === "/portal/faq") return NextResponse.next();
   if (pathname.startsWith("/portal/")) return customer ? NextResponse.next() : to("/portal/login");
 
   if (pathname === "/login") {

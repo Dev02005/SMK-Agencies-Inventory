@@ -12,12 +12,11 @@ import {
   Store,
   Trash2,
   Truck,
-  X,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, inputClass } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
@@ -32,11 +31,11 @@ export type CartItem = { product: Product & { inStock: boolean }; qty: number };
 type Step = "cart" | "checkout" | "success";
 
 /**
- * Full Shopping Cart -> Checkout -> Order Placed Confirmation modal for registered customers (and preview).
- * Supports modifying quantities, removing items, reviewing line & total prices, verifying contact & delivery/collection,
- * generating a unique Order ID, and tracking payment separately offline (zero online payment gateway).
+ * Dedicated full-page Shopping Cart -> Checkout -> Order Placed view for registered customers (and preview).
+ * Supports modifying quantities, removing items, verifying contact & delivery/collection details,
+ * generating a unique Order ID, and tracking payment separately offline (zero popup overlay).
  */
-export function CartCheckoutModal({
+export function CartCheckoutView({
   items,
   signedIn,
   preview = false,
@@ -44,7 +43,7 @@ export function CartCheckoutModal({
   onSetQty,
   onRemoveItem,
   onClearCart,
-  onClose,
+  onBackToShop,
   onViewMyOrders,
 }: {
   items: CartItem[];
@@ -54,7 +53,7 @@ export function CartCheckoutModal({
   onSetQty: (productId: string, qty: number) => void;
   onRemoveItem: (productId: string) => void;
   onClearCart: () => void;
-  onClose: () => void;
+  onBackToShop: () => void;
   onViewMyOrders: () => void;
 }) {
   const id = useId();
@@ -71,14 +70,6 @@ export function CartCheckoutModal({
   const [problem, setProblem] = useState<string | null>(null);
   const [placedOrder, setPlacedOrder] = useState<{ orderNo: number; orderId: string; totalAmount?: number } | null>(null);
   const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const subtotal = items.reduce((sum, item) => sum + (item.product.price ? item.product.price * item.qty : 0), 0);
   const hasUnpriced = items.some((item) => !item.product.price);
@@ -139,59 +130,41 @@ export function CartCheckoutModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-2 sm:items-center sm:p-4" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${id}-title`}
-        className="flex max-h-[90dvh] w-full max-w-[600px] flex-col overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-2xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between gap-3 border-b border-[#f1f5f9] px-4 py-3.5 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            {step === "checkout" && (
-              <button
-                type="button"
-                aria-label="Back to cart"
-                onClick={() => setStep("cart")}
-                className="grid size-8 shrink-0 place-items-center rounded-full text-[#475569] hover:bg-[#f1f5f9]"
-              >
-                <ArrowLeft size={17} aria-hidden />
-              </button>
-            )}
-            <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-[#fff7ed] text-[#ea580c]">
-              {step === "success" ? <CheckCircle2 size={18} aria-hidden /> : <ShoppingCart size={18} aria-hidden />}
-            </span>
-            <div className="min-w-0">
-              <h2 id={`${id}-title`} className="truncate text-[16px] font-bold text-[#0f172a]">
-                {step === "cart"
-                  ? `Shopping Cart (${items.length} ${items.length === 1 ? "item" : "items"})`
-                  : step === "checkout"
-                    ? "Checkout & Confirm Details"
-                    : "Order Submitted"}
-              </h2>
-              <p className="truncate text-[12px] text-[#64748b]">
-                {step === "cart"
-                  ? "Adjust quantities, check individual prices, and review your total."
-                  : step === "checkout"
-                    ? "Verify your contact details and delivery or collection preference."
-                    : "Your order is saved and awaiting employee confirmation."}
-              </p>
-            </div>
-          </div>
+    <section aria-labelledby={`${id}-title`} className="space-y-4">
+      {/* Page Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            aria-label="Close cart"
-            onClick={onClose}
-            className="grid size-8 shrink-0 place-items-center rounded-full text-[#64748b] hover:bg-[#f1f5f9]"
+            aria-label={step === "checkout" ? "Back to cart" : "Back to shop"}
+            onClick={() => (step === "checkout" ? setStep("cart") : onBackToShop())}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-[#e2e8f0] bg-white px-3 text-[13px] font-semibold text-[#334155] hover:bg-[#f8fafc]"
           >
-            <X size={18} aria-hidden />
+            <ArrowLeft size={15} aria-hidden />
+            <span>{step === "checkout" ? "Cart" : "Back"}</span>
           </button>
+          <div className="min-w-0">
+            <h1 id={`${id}-title`} className="truncate text-[18px] font-bold tracking-[-0.2px] text-[#0f172a] @md:text-[20px]">
+              {step === "cart"
+                ? `Shopping Cart (${items.length} ${items.length === 1 ? "item" : "items"})`
+                : step === "checkout"
+                  ? "Checkout & Confirm Details"
+                  : "Order Submitted"}
+            </h1>
+            <p className="truncate text-[12.5px] text-[#64748b]">
+              {step === "cart"
+                ? "Adjust quantities, check individual prices, and review your total."
+                : step === "checkout"
+                  ? "Verify your contact details and delivery or collection preference."
+                  : "Your order is saved and awaiting employee confirmation."}
+            </p>
+          </div>
         </div>
+      </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+      {/* Main Page Card */}
+      <div className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="p-4 sm:p-5">
           {step === "success" && placedOrder ? (
             <div className="space-y-4 py-4 text-center">
               <span className="mx-auto grid size-14 place-items-center rounded-full bg-[#ecfdf5] text-[#059669]">
@@ -225,7 +198,7 @@ export function CartCheckoutModal({
               <div className="flex flex-wrap justify-center gap-2.5 pt-2">
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={onBackToShop}
                   className="h-10 rounded-xl border border-[#e2e8f0] bg-white px-4 text-[13.5px] font-semibold text-[#334155] hover:bg-[#f8fafc]"
                 >
                   Continue Browsing
@@ -247,7 +220,7 @@ export function CartCheckoutModal({
                 <p className="mt-1 text-[13px] text-[#64748b]">Browse products on Home and tap + Add to add items to your cart.</p>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={onBackToShop}
                   className="mt-4 inline-flex h-10 items-center rounded-xl bg-[#f97316] px-5 text-[13.5px] font-semibold text-white hover:bg-[#ea580c]"
                 >
                   Browse Products
@@ -467,7 +440,7 @@ export function CartCheckoutModal({
               <>
                 <button
                   type="button"
-                  onClick={onClose}
+                  onClick={onBackToShop}
                   className="inline-flex h-10 items-center rounded-xl border border-[#e2e8f0] bg-white px-4 text-[13.5px] font-semibold text-[#334155] hover:bg-[#f1f5f9]"
                 >
                   Continue Shopping
@@ -513,6 +486,6 @@ export function CartCheckoutModal({
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

@@ -34,14 +34,6 @@ export function BannerPanel({ banners }: { banners: Banner[] }) {
   if (banners.length === 0) return null;
   return (
     <section aria-label="Special offers" className="space-y-2.5" data-export-skip>
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <h2 className="text-[17px] font-bold tracking-[-0.2px] text-[#0f172a]">Special Offers</h2>
-        {banners.length > 1 && (
-          <span className="text-[12.5px] font-semibold text-[#ea580c]">
-            {at + 1} / {banners.length}
-          </span>
-        )}
-      </div>
       <div ref={track} onScroll={onScroll} className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-2xl shadow-sm">
         {banners.map((b) => {
           const picture = (

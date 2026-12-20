@@ -1,6 +1,6 @@
 "use client";
 
-import { KeyRound, LoaderCircle, LogIn, LogOut, MessageCircle, Pencil, Phone, ShieldCheck, UserRound, Wallet, X } from "lucide-react";
+import { ChevronRight, HelpCircle, Info, KeyRound, LoaderCircle, LogIn, LogOut, MessageCircle, Pencil, Phone, ShieldCheck, UserRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
@@ -35,11 +35,15 @@ export function AccountPanel({
   customer,
   firm,
   payLines,
+  onOpenAbout,
+  onOpenFaq,
   preview = false,
 }: {
   customer?: AccountProfileProps;
   firm: { name: string; phone?: string };
   payLines: { label: string; value: string }[];
+  onOpenAbout: () => void;
+  onOpenFaq: () => void;
   preview?: boolean;
 }) {
   const id = useId();
@@ -98,6 +102,7 @@ export function AccountPanel({
         </section>
 
         <PayAndSupport firm={firm} payLines={payLines} partyName="Customer" />
+        <HelpAndInfoLinks firmName={firm.name} onOpenAbout={onOpenAbout} onOpenFaq={onOpenFaq} />
       </div>
     );
   }
@@ -458,6 +463,7 @@ export function AccountPanel({
       ) : null}
 
       <PayAndSupport firm={firm} payLines={payLines} partyName={customer.name} />
+      <HelpAndInfoLinks firmName={firm.name} onOpenAbout={onOpenAbout} onOpenFaq={onOpenFaq} />
 
       {/* Logout strictly inside Account section */}
       <section className="rounded-2xl border border-[#fee2e2] bg-white p-4">
@@ -517,6 +523,52 @@ function PayAndSupport({
           </a>
         </div>
       )}
+    </section>
+  );
+}
+
+function HelpAndInfoLinks({
+  firmName,
+  onOpenAbout,
+  onOpenFaq,
+}: {
+  firmName: string;
+  onOpenAbout: () => void;
+  onOpenFaq: () => void;
+}) {
+  return (
+    <section aria-label="Company info and help" className="overflow-hidden rounded-2xl border border-[#e5e7eb] bg-white">
+      <div className="divide-y divide-[#f1f5f9]">
+        <button
+          type="button"
+          onClick={onOpenAbout}
+          className="flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[#f8fafc]"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#f5f3ff] text-[#6d28d9]">
+            <Info size={18} strokeWidth={2} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-[#0f172a]">About us</span>
+            <span className="block truncate text-[12.5px] text-[#64748b]">About {firmName}, delivery coverage &amp; support hours</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-[#94a3b8]" aria-hidden />
+        </button>
+
+        <button
+          type="button"
+          onClick={onOpenFaq}
+          className="flex w-full items-center gap-3.5 px-5 py-4 text-left transition-colors hover:bg-[#f8fafc]"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#ecfeff] text-[#0e7490]">
+            <HelpCircle size={18} strokeWidth={2} aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-[#0f172a]">FAQ</span>
+            <span className="block truncate text-[12.5px] text-[#64748b]">Frequently asked questions on orders, billing &amp; delivery</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-[#94a3b8]" aria-hidden />
+        </button>
+      </div>
     </section>
   );
 }
