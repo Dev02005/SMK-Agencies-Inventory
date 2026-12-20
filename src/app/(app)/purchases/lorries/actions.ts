@@ -1,6 +1,6 @@
 "use server";
 
-import { addLorryPurchase, deleteLorry, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills, updateLorryPurchase } from "@/lib/data";
+import { addLorryPurchase, deleteLorry, deleteLorryBill, getCurrentUser, getFirms, getLorries, getParties, getProducts, getToday, updateLorry, updateLorryBills, updateLorryPurchase } from "@/lib/data";
 import type { Lorry } from "@/lib/data/types";
 import { checkDamaged } from "@/lib/damaged-bags";
 import { mobileOf } from "@/lib/mobile";
@@ -94,6 +94,12 @@ async function checkLorry(input: LorryInput): Promise<Omit<Lorry, "id" | "origin
 export async function removeLorry(id: string): Promise<LorryResult> {
   if (!(await isOwner())) return { ok: false, problem: "Only the owner can delete lorry purchases." };
   return (await deleteLorry(String(id))) ? { ok: true } : { ok: false, problem: "Only lorries you entered can be deleted." };
+}
+
+/** Deletes one sale bill from a lorry (owner only); its bags go back on the lorry. */
+export async function removeLorryBill(id: string, billNo: string): Promise<LorryResult> {
+  if (!(await isOwner())) return { ok: false, problem: "Only the owner can delete lorry bills." };
+  return (await deleteLorryBill(String(id), String(billNo))) ? { ok: true } : { ok: false, problem: "That bill is no longer there. Reload the page." };
 }
 
 /** A new lorry purchase. Only the owner deals in lorries. */

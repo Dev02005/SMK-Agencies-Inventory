@@ -8,6 +8,7 @@ import { formatDate, formatINR, formatNumber, formatShortDate } from "@/lib/form
 import { unitLabel } from "@/lib/sales";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { partyKindLabel } from "@/lib/party-kinds";
+import { removeLorryBill } from "@/app/(app)/purchases/lorries/actions";
 
 export type SoldBill = {
   date?: string;
@@ -32,6 +33,8 @@ export function LorryProgress({
   bills,
   parties,
   editHref,
+  lorryId,
+  shares,
 }: {
   /** What came on the lorry. */
   loaded: { productId: string; qty: number }[];
@@ -44,12 +47,29 @@ export function LorryProgress({
   parties?: SaleParty[];
   /** Where the pencil on each bill goes (the lorry's sale page); no pencil when left out. */
   editHref?: string;
+  /** The lorry the bills are on: gives each bill a Delete (its bags go back on the lorry). */
+  lorryId?: string;
+  /** Each bill's WhatsApp message, by bill number: gives each bill a Share on WhatsApp. */
+  shares?: Record<string, { href: string; toNumber: boolean }>;
 }) {
   const product = (pid: string) => products.find((p) => p.id === pid);
   // The saved party a bill is for (by id, or by the name typed), else the name and place on the bill.
   const buyer = (b: SoldBill) => {
     const party = parties?.find((p) => p.id === b.partyId || (b.soldTo && p.name.trim().toLowerCase() === b.soldTo.trim().toLowerCase()));
     return { party, name: party?.name ?? b.cashName ?? b.soldTo, place: party?.place ?? b.place, mobile: party?.mobile ?? b.cashMobile };
+  };
+  // The bill's own buttons: edit (the lorry's sale page), share on WhatsApp and delete, as on godown sales.
+  const hasActions = Boolean(editHref || lorryId || shares);
+  const actions = (b: SoldBill) => {
+    const share = shares?.[b.billNo];
+    return (
+      <RowActions
+        what={`Bill #${b.billNo}`}
+        editHref={editHref}
+        share={shares ? (share ? { href: share.href, label: share.toNumber ? "Share on WhatsApp" : "Share on WhatsApp (no mobile saved)" } : null) : undefined}
+        onDelete={lorryId && b.billNo ? removeLorryBill.bind(null, lorryId, b.billNo) : undefined}
+      />
+    );
   };
   return (
     <div className="space-y-4">
@@ -85,7 +105,7 @@ export function LorryProgress({
       {bills && bills.length > 0 && (
         <div>
           <p className="mb-2 text-[15px] font-semibold text-ink">Sold from this lorry</p>
-          {/* The same layout as godown sales: bill over date, party, bags, amount, and the pencil. */}
+          {/* The same layout as godown sales: bill over date, party, bags, amount, then edit, share and delete. */}
           <DataTable
             rows={bills.map((b, i) => ({ ...b, key: `${b.billNo}-${i}` }))}
             rowKey={(b) => b.key}
@@ -95,7 +115,7 @@ export function LorryProgress({
                 title: who.name ?? "Spot sale",
                 subtitle: [`Bill #${b.billNo}`, b.date && formatShortDate(b.date), `${formatNumber(b.qty)} bags`, who.place].filter(Boolean).join(" · "),
                 value: formatINR(b.amount),
-                meta: editHref ? <RowActions what={`Bill #${b.billNo}`} editHref={editHref} /> : undefined,
+                meta: hasActions ? actions(b) : undefined,
               };
             }}
             columns={[
@@ -145,9 +165,7 @@ export function LorryProgress({
               },
               { key: "bags", header: "Bags", align: "right", className: "w-[110px]", cell: (b) => <span className="tabular-nums text-ink-secondary">{formatNumber(b.qty)} bags</span> },
               { key: "amount", header: "Amount", align: "right", className: "w-[150px]", cell: (b) => <span className="tabular-nums">{formatINR(b.amount)}</span> },
-              ...(editHref
-                ? [{ key: "actions", header: "", srHeader: "Edit", className: "w-[60px] text-right", cell: (b: SoldBill) => <RowActions what={`Bill #${b.billNo}`} editHref={editHref} /> }]
-                : []),
+              ...(hasActions ? [{ key: "actions", header: "", srHeader: "Actions", className: "w-[120px] text-right", cell: actions }] : []),
             ]}
           />
         </div>

@@ -3959,6 +3959,27 @@ export async function updateLorry(id: string, patch: Pick<Lorry, "sale" | "sold"
   });
 }
 
+/**
+ * Deletes one sale bill from a lorry: its bags go back on the lorry, the sale's totals are worked out again and a
+ * sold-out lorry is selling again. False when the lorry or the bill is no longer there.
+ */
+export async function deleteLorryBill(id: string, billNo: string): Promise<boolean> {
+  return saving(() => {
+    const lorry = localLorries().find((l) => l.id === id);
+    const sale = lorry?.sale;
+    const bill = sale?.bills?.find((b) => b.billNo === billNo);
+    if (!lorry || !sale || !bill) return false;
+    const bills = (sale.bills ?? []).filter((b) => b !== bill);
+    const lines = lorry.lines.map((l) => ({
+      productId: l.productId,
+      qty: bills.reduce((s, b) => s + (b.lines.find((x) => x.productId === l.productId)?.qty ?? 0), 0),
+    }));
+    const invoiceValue = bills.length ? Math.max(0, Math.round((sale.invoiceValue - bill.amount) * 100) / 100) : 0;
+    saveLocalLorry({ ...lorry, sold: undefined, sale: { ...sale, bills, lines, invoiceValue, invoiceNo: bills.map((b) => b.billNo).join(", ") || undefined } });
+    return true;
+  });
+}
+
 // ── Sales › Suspense loads (the owner's; saved in suspense-loads.json) ──────
 
 export type VehicleLoadView = VehicleLoad & {

@@ -17,7 +17,9 @@ import { pageDateFilter } from "@/lib/page-dates";
 import { describeQuantities, lineMT, sumQuantities } from "@/lib/quantities";
 import { isBuyer } from "@/lib/party-kinds";
 import { variantOf } from "@/lib/product-options";
-import { toMT } from "@/lib/sales";
+import { toMT, unitLabel } from "@/lib/sales";
+import { buildInvoiceMessage } from "@/lib/whatsapp/templates";
+import { whatsappUrl } from "@/lib/whatsapp/url";
 import { LorryBrandGroup } from "./lorry-brand-group";
 
 const tabs: { value: LorryState; label: string }[] = [
@@ -72,6 +74,36 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
     .filter((l) => lorryState(l) === show && matches(l))
     .sort((a, b) => (newestFirst ? -1 : 1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
+
+  // Each sale bill's WhatsApp message (English, then Telugu): items, amount, lorry number and, for a saved
+  // customer, their balance with us; sent to the customer's mobile when one is saved.
+  const sharesFor = (l: (typeof all)[number]) =>
+    Object.fromEntries(
+      (l.sale?.bills ?? [])
+        .filter((b) => b.billNo)
+        .map((b) => {
+          const party = allParties.find((p) => p.id === b.partyId || (b.soldTo && p.name.trim().toLowerCase() === b.soldTo.trim().toLowerCase()));
+          const credit = party && party.kind !== "cash" ? party : undefined;
+          const mobile = (credit?.mobile ?? b.cashMobile ?? "").replace(/\D/g, "").slice(-10);
+          const text = buildInvoiceMessage(
+            {
+              billNo: b.billNo,
+              partyName: credit?.name ?? b.cashName ?? b.soldTo ?? "Customer",
+              partyMobile: mobile,
+              items: b.lines.map((x) => {
+                const product = products.find((p) => p.id === x.productId);
+                return { name: product?.name ?? "Item", qty: x.qty, unit: unitLabel[product?.unit ?? "bag"] ?? "bags" };
+              }),
+              total: b.amount,
+              vehicleNo: l.lorryNo,
+              date: formatDate(b.date ?? l.sale?.updatedOn ?? l.invoiceDate),
+              balanceAfter: credit?.balance,
+            },
+            firms.find((f) => f.id === l.firmId) ?? firms[0],
+          );
+          return [b.billNo, { href: whatsappUrl(text, mobile), toNumber: mobile.length === 10 }];
+        }),
+    );
 
   // One table per brand (company), A to Z, matching how Godown sales groups bills by godown: closed until tapped,
   // each header showing the brand's top items, bills and amount, and tonnes out in the chosen dates.
@@ -183,7 +215,7 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
                     {cost && l.sold ? <Figure label="Margin" value={formatINR(l.sold.value - cost)} tone={l.sold.value >= cost ? "good" : "danger"} /> : null}
                   </dl>
                   <div className="mt-4">
-                    <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={billsIn(l)} parties={parties} editHref={`/sales/lorries/${l.id}`} />
+                    <LorryProgress loaded={l.lines} sold={(pid) => l.sale?.lines.find((x) => x.productId === pid)?.qty ?? 0} products={products} bills={billsIn(l)} parties={parties} editHref={`/sales/lorries/${l.id}`} lorryId={l.id} shares={sharesFor(l)} />
                   </div>
                   {lorryMissing(l).length > 0 && (
                     <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">Missing: {lorryMissing(l).join(", ")}</p>
