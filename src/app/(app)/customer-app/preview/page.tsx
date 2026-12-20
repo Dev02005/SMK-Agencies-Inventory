@@ -43,6 +43,7 @@ async function Preview() {
         mode="preview"
         firm={{ name: firm.name, phone: firm.phone }}
         shortName={app.shortName}
+        appName={app.name}
         banners={banners}
         catalogue={catalogue}
         payLines={payLines}

@@ -94,6 +94,7 @@ export function CustomerAppShell({
   initialTab = "home",
   firm,
   shortName,
+  appName,
   banners,
   catalogue,
   payLines,
@@ -103,6 +104,8 @@ export function CustomerAppShell({
   initialTab?: PortalTab;
   firm: { name: string; phone?: string };
   shortName: string;
+  /** The app's name for the header (Settings › App name); the firm's name when not given. */
+  appName?: string;
   banners: Banner[];
   catalogue: CatalogueGroup[];
   payLines: { label: string; value: string }[];
@@ -220,7 +223,7 @@ export function CustomerAppShell({
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <Image src={PRIMARY_LOGO} alt={firm.name} width={38} height={38} unoptimized className="size-8 shrink-0 object-contain @md:size-9" />
             <div className="min-w-0">
-              <p className="truncate text-[14px] font-bold tracking-[-0.2px] text-[#0f172a] @md:text-[15.5px]">{firm.name}</p>
+              <p className="truncate text-[14px] font-bold tracking-[-0.2px] text-[#0f172a] @md:text-[15.5px]">{appName ?? firm.name}</p>
               <p className="truncate text-[11px] font-medium text-[#64748b] @md:text-[11.5px]">
                 {customer ? `Namaste, ${customer.profile.name}` : isPreview ? "Namaste, Customer" : "Welcome"}
               </p>

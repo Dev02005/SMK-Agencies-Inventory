@@ -19,7 +19,7 @@ import { SetPinDialog } from "./set-pin-dialog";
 
 export async function generateMetadata(): Promise<Metadata> {
   const [firm, app] = await Promise.all([getFirm(), getAppName()]);
-  const title = `${firm.name} • Order Cement & TMT Steel`;
+  const title = `${app.name} • Order Cement & TMT Steel`;
   const description = `${firm.name}${firm.address ? `, ${firm.address}` : ""}: wholesale cement, TMT steel bars, live order tracking, and customer account portal (${app.shortName}).`;
   return {
     title,
@@ -162,6 +162,7 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
         initialTab={initialTab}
         firm={{ name: firm.name, phone: firm.phone }}
         shortName={app.shortName}
+        appName={app.name}
         banners={banners}
         catalogue={catalogue}
         payLines={payLines}
