@@ -7,7 +7,7 @@ import { requireCustomer } from "@/lib/auth";
 import { checkCustomerPin, setCustomerPin } from "@/lib/customer-pins";
 import { CUSTOMER_COOKIE, newCustomerSession } from "@/lib/customer-session";
 import { revalidatePath } from "next/cache";
-import { addCustomerOrder, findBuyerByMobile, getAppName, getCustomerCatalogue, getParty, type CustomerOrderInput, updateParty } from "@/lib/data";
+import { addCustomerOrder, checkOrderOffer, findBuyerByMobile, getAppName, getCustomerCatalogue, getParty, type CustomerOrderInput, updateParty } from "@/lib/data";
 import { todayISO } from "@/lib/format";
 import { customerPinProblem } from "@/lib/password-rules";
 import { clearFailures, minutesLocked, noteFailure } from "@/lib/sign-in-limit";
@@ -79,7 +79,7 @@ export async function customerSignOut() {
   redirect("/portal/login");
 }
 
-export type PlaceOrderResult = { ok: true; orderNo: number; orderId: string; totalAmount?: number } | { ok: false; problem: string };
+export type PlaceOrderResult = { ok: true; orderNo: number; orderId: string; totalAmount?: number; offer?: string } | { ok: false; problem: string };
 
 /**
  * The customer places an order from checkout. Only their own account, active catalogue products in stock,
@@ -103,6 +103,12 @@ export async function placeOrder(input: CustomerOrderInput): Promise<PlaceOrderR
   const contactMobile = text(input.contactMobile, 20) || party.mobile;
   const destination = fulfilment === "collection" ? text(input.destination, 120) || "Self collection at godown" : text(input.destination, 120) || party.place;
 
+  const offerId = typeof input.offerId === "string" && input.offerId.length < 120 ? input.offerId : undefined;
+  if (offerId) {
+    const problem = await checkOrderOffer(partyId, offerId, lines);
+    if (problem) return { ok: false, problem: `Offer: ${problem}` };
+  }
+
   const order = await addCustomerOrder(partyId, {
     lines,
     fulfilment,
@@ -111,11 +117,12 @@ export async function placeOrder(input: CustomerOrderInput): Promise<PlaceOrderR
     deliverBy,
     destination,
     remarks: text(input.remarks, 300),
+    offerId,
   });
   revalidatePath("/portal");
   revalidatePath("/orders");
   revalidatePath("/orders/customer");
-  return { ok: true, orderNo: order.orderNo, orderId: order.id, totalAmount: order.totalAmount };
+  return { ok: true, orderNo: order.orderNo, orderId: order.id, totalAmount: order.totalAmount, offer: order.offer ? `${order.offer.title}: ${order.offer.text}` : undefined };
 }
 
 /** Lets a signed-in customer update their display name, email, and place on their account. */

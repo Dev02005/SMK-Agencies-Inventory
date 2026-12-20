@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CustomerAppShell } from "@/components/portal/customer-app-shell";
 import { ListSkeleton } from "@/components/ui/blocks";
-import { getAboutUs, getAppName, getBanners, getCustomerCatalogue, getFaqs, getFirm } from "@/lib/data";
+import { getAboutUs, getAppName, getBanners, getCustomerCatalogue, getCustomerOffers, getFaqs, getFirm } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { CustomerAppHeader } from "../customer-app-header";
 import { PreviewFrame } from "./preview-frame";
@@ -22,7 +22,7 @@ export default function PreviewPage() {
 }
 
 async function Preview() {
-  const [firm, app, wa, banners, catalogue, about, allFaqs] = await Promise.all([
+  const [firm, app, wa, banners, catalogue, about, allFaqs, offers] = await Promise.all([
     getFirm(),
     getAppName(),
     getWhatsAppConfig(),
@@ -30,6 +30,7 @@ async function Preview() {
     getCustomerCatalogue(),
     getAboutUs(),
     getFaqs(),
+    getCustomerOffers(undefined, { all: true }),
   ]);
 
   const payLines = [
@@ -51,6 +52,7 @@ async function Preview() {
         payLines={payLines}
         about={about}
         faqs={allFaqs.filter((f) => f.shownInPortal)}
+        offers={offers}
       />
     </PreviewFrame>
   );

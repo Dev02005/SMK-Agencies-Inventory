@@ -159,6 +159,7 @@ async function OrderDetail({ params }: { params: PageProps<"/orders/[id]">["para
               { label: "Need it by", value: order.deliverBy && formatDate(order.deliverBy) },
               { label: "Address / place", value: order.destination },
               { label: "Remarks", value: order.remarks },
+              { label: "Offer chosen", value: order.offer && `${order.offer.title}: ${order.offer.text} (give it on the bill)` },
               { label: "Paid amount", value: order.paidAmount ? formatINR(order.paidAmount) : undefined },
               { label: "Payment ref", value: order.paymentRef },
             ]}

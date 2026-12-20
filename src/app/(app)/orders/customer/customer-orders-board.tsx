@@ -213,6 +213,11 @@ export function CustomerOrdersBoard({
                       {o.deliverBy && <span>Needed by {formatDate(o.deliverBy)}</span>}
                     </div>
                     {o.remarks && <p className="text-[12.5px] italic text-ink-secondary">Note: &ldquo;{o.remarks}&rdquo;</p>}
+                    {o.offer && (
+                      <p className="w-fit rounded-full bg-good-soft px-2.5 py-0.5 text-[12.5px] font-medium text-good">
+                        Offer: {o.offer.title} · {o.offer.text} (give it on the bill)
+                      </p>
+                    )}
                   </div>
 
                   <div className="text-right">

@@ -3,7 +3,7 @@ import { cleanAccessPaths } from "@/lib/access";
 import { mobileOf } from "@/lib/mobile";
 import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
-import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, Lorry, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, StockOut, DebitNote, VaultDocument, StockTransfer, VehicleKind, VehicleLoad } from "./types";
+import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, LoyaltySettings, Lorry, Offer, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, StockOut, DebitNote, VaultDocument, StockTransfer, VehicleKind, VehicleLoad } from "./types";
 
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
@@ -1285,7 +1285,30 @@ function isLoyaltyEntry(e: unknown): e is StoredLoyaltyEntry {
 
 let loyaltyEntries: StoredLoyaltyEntry[] = [];
 
-const writeLoyalty = () => writeRecord("loyalty.json", { about: "Loyalty points customers earn by ordering through the portal.", loyaltyEntries });
+/** Until the owner changes them: 10 points for each order, as before there were settings. */
+export const defaultLoyaltySettings: LoyaltySettings = { enabled: true, pointsPerOrder: 10 };
+let loyaltySettings: LoyaltySettings = { ...defaultLoyaltySettings };
+
+const wholeAtLeast = (v: unknown, min: number) => typeof v === "number" && Number.isFinite(v) && v >= min;
+
+function cleanLoyaltySettings(raw: unknown): LoyaltySettings {
+  const x = (raw ?? {}) as Partial<LoyaltySettings>;
+  const per = x.perAmount as { points?: unknown; every?: unknown } | undefined;
+  return {
+    enabled: typeof x.enabled === "boolean" ? x.enabled : defaultLoyaltySettings.enabled,
+    pointsPerOrder: wholeAtLeast(x.pointsPerOrder, 0) ? (x.pointsPerOrder as number) : defaultLoyaltySettings.pointsPerOrder,
+    ...(per && wholeAtLeast(per.points, 1) && wholeAtLeast(per.every, 1) ? { perAmount: { points: per.points as number, every: per.every as number } } : {}),
+    ...(wholeAtLeast(x.pointValue, 0.01) ? { pointValue: x.pointValue } : {}),
+    ...(wholeAtLeast(x.minRedeem, 1) ? { minRedeem: x.minRedeem } : {}),
+    ...(isText(x.note) ? { note: x.note } : {}),
+  };
+}
+
+const writeLoyalty = () =>
+  writeRecord("loyalty.json", { about: "Loyalty points customers earn on the customer app, the owner's changes, and how points are earned.", settings: loyaltySettings, loyaltyEntries });
+
+/** Every loyalty entry, newest first. */
+export const localLoyaltyEntries = () => loyaltyEntries;
 
 /** One customer's loyalty entries, newest first. */
 export function loyaltyEntriesOf(partyId: string): StoredLoyaltyEntry[] {
@@ -1295,6 +1318,49 @@ export function loyaltyEntriesOf(partyId: string): StoredLoyaltyEntry[] {
 export function addLocalLoyaltyEntry(entry: StoredLoyaltyEntry) {
   loyaltyEntries.unshift(entry);
   writeLoyalty();
+}
+
+export function removeLocalLoyaltyEntry(id: string): boolean {
+  const before = loyaltyEntries.length;
+  loyaltyEntries = loyaltyEntries.filter((e) => e.id !== id);
+  if (loyaltyEntries.length === before) return false;
+  writeLoyalty();
+  return true;
+}
+
+export const localLoyaltySettings = () => loyaltySettings;
+
+export function saveLocalLoyaltySettings(settings: LoyaltySettings) {
+  loyaltySettings = cleanLoyaltySettings(settings);
+  writeLoyalty();
+  return loyaltySettings;
+}
+
+// ── Customer app offers: local-data/offers.json ───────────────────────────────────────────────────────────────────
+
+let offers: Offer[] = [];
+export const localOffers = () => offers;
+const writeOffers = () => writeRecord("offers.json", { about: "Offers on the customer app (Customer app › Offers).", offers });
+
+function isOffer(o: unknown): o is Offer {
+  const x = o as Partial<Offer> | null;
+  return Boolean(x && isText(x.id) && isText(x.title) && isText(x.kind) && isISODate(x.from) && isISODate(x.to));
+}
+
+export function saveLocalOffer(offer: Offer): Offer {
+  const at = offers.findIndex((o) => o.id === offer.id);
+  if (at >= 0) offers[at] = offer;
+  else offers.unshift(offer);
+  writeOffers();
+  return offer;
+}
+
+export function removeLocalOffer(id: string): boolean {
+  const before = offers.length;
+  offers = offers.filter((o) => o.id !== id);
+  if (offers.length === before) return false;
+  writeOffers();
+  return true;
 }
 
 // ── Vehicles: local-data/vehicles.json ────────────────────────────────────────────────────────────────────────────
@@ -1691,6 +1757,8 @@ export function loadLocal() {
   attendance = listIn("attendance.json", "attendance").filter(isAttendance);
   dailyTasks = listIn("daily-tasks.json", "dailyTasks").filter(isDailyTask);
   loyaltyEntries = listIn("loyalty.json", "loyaltyEntries").filter(isLoyaltyEntry);
+  loyaltySettings = cleanLoyaltySettings((readRecord("loyalty.json") as { settings?: unknown } | undefined)?.settings);
+  offers = listIn("offers.json", "offers").filter(isOffer);
 }
 
 loadLocal();

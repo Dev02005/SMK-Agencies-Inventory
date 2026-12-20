@@ -257,3 +257,7 @@
 - Over: a separate supplier credit-note list and ledger kind; locking by address; keeping lock counts in Supabase.
 - Why: the ledger maths is the same, so one record keeps balances, ageing and the screens in step. The shop's staff share one connection, so an address lock would stop everyone; writing every wrong try to the records would let anyone outside cause database writes.
 
+## [2026-12-20] Customer app offers are chosen on the order and given on the bill
+- Chose: an offer is chosen by the customer at checkout and saved on the order (its name and what it gives); staff give it when the bill is made. A use is an order with the offer that isn't cancelled. Points are earned when the order is placed, by the owner's rules (per order and per ₹), plus an offer's extra points; the owner gives or takes away points by hand. Offers and the loyalty rules are their own records (offers.json, settings in loyalty.json).
+- Over: changing the order's prices or the bill automatically; points only after an order is billed.
+- Why: bills are made by staff from orders with rates that change, so a discount is safest applied by them on the bill; points at ordering is how it already worked.

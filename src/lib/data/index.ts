@@ -24,7 +24,9 @@ import { buildBackupPayload, readBackupOverview, saveBackupSnapshot, type Backup
 import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, removeExpenseHeadRecord, renameExpenseHeadRecord, type ExpenseHeadItem } from "./expense-heads";
 import { loadFirms } from "./firms";
 import { readPolicies, writePolicies } from "./policies";
-import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, removeLocalExpense, removeLocalReceipt, removeLocalPayment, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry } from "./local-data";
+import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, removeLocalExpense, removeLocalReceipt, removeLocalPayment, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry, localLoyaltyEntries, removeLocalLoyaltyEntry, localLoyaltySettings, saveLocalLoyaltySettings, localOffers, saveLocalOffer, removeLocalOffer, type StoredLoyaltyEntry } from "./local-data";
+import { offerConditions, offerShortBy, offerStatus, offerText, type OfferLine, type OfferStatus } from "@/lib/offers";
+import type { LoyaltySettings, Offer, OfferKind } from "./types";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
@@ -3527,6 +3529,7 @@ export async function getCustomerOrders(partyId: string) {
         deliverBy: o.deliverBy,
         destination: o.destination,
         remarks: o.remarks,
+        offer: o.offer,
         totalAmount,
         lines,
         bills: bills
@@ -3554,10 +3557,9 @@ export type CustomerOrderInput = {
   deliverBy?: string;
   destination?: string;
   remarks?: string;
+  /** A customer app offer the customer chose; kept only when it fits the order. */
+  offerId?: string;
 };
-
-/** Loyalty points a customer earns for each order they place themselves through the portal. */
-const LOYALTY_POINTS_PER_ORDER = 10;
 
 export async function addCustomerOrder(partyId: string, input: CustomerOrderInput): Promise<Order> {
   await live();
@@ -3592,22 +3594,242 @@ export async function addCustomerOrder(partyId: string, input: CustomerOrderInpu
       paymentStatus: "unpaid",
       remarks: input.remarks || undefined,
     };
+    const offer = input.offerId && party ? localOffers().find((o) => o.id === input.offerId) : undefined;
+    if (offer && party && !offerProblem(offer, party, lines)) order.offer = { id: offer.id, title: offer.title, text: offerText(offer) };
     saveLocalOrder(order);
-    addLocalLoyaltyEntry({
-      id: `loy-${Date.now().toString(36)}`,
-      partyId,
-      points: LOYALTY_POINTS_PER_ORDER,
-      reason: `Order #${orderNo} placed through the portal`,
-      at: new Date().toISOString(),
-    });
+    const at = new Date().toISOString();
+    const earned = orderPoints(totalAmount ?? 0);
+    if (earned > 0) addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}`, partyId, points: earned, reason: `Order #${orderNo} placed on the customer app`, at });
+    if (order.offer && offer?.kind === "points" && offer.value && offer.value > 0) {
+      addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}-o`, partyId, points: Math.round(offer.value), reason: `Offer: ${offer.title} (order #${orderNo})`, at });
+    }
     return order;
   });
 }
 
-/** A customer's loyalty points balance, earned by ordering through the portal. */
+/** A customer's loyalty points balance: earned on the customer app, given or taken away by the owner. */
 export async function getLoyaltyBalance(partyId: string): Promise<number> {
   await live();
   return loyaltyEntriesOf(partyId).reduce((s, e) => s + e.points, 0);
+}
+
+// ── Loyalty settings, the owner's changes, and customer app offers ──────────────────────────────────────────────
+
+/** Points an order of this value earns under the owner's settings (none while points are switched off). */
+function orderPoints(total: number): number {
+  const s = localLoyaltySettings();
+  if (!s.enabled) return 0;
+  const byValue = s.perAmount && total > 0 ? Math.floor(total / s.perAmount.every) * s.perAmount.points : 0;
+  return Math.max(0, Math.round(s.pointsPerOrder + byValue));
+}
+
+const ownerOnlyLoyalty = { ok: false as const, problem: "Only an admin can change loyalty points and offers." };
+
+export async function getLoyaltySettings(): Promise<LoyaltySettings> {
+  await live();
+  return localLoyaltySettings();
+}
+
+/** Saves how points are earned and what they are worth (admins only); the caller has checked the numbers. */
+export async function saveLoyaltySettings(input: LoyaltySettings) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  return saving(() => {
+    saveLocalLoyaltySettings(input);
+    return { ok: true as const };
+  });
+}
+
+/** A customer's loyalty history: what earned or used each change of points. */
+export async function getLoyaltyHistory(partyId: string, limit = 10): Promise<StoredLoyaltyEntry[]> {
+  await live();
+  return loyaltyEntriesOf(partyId).slice(0, limit);
+}
+
+export type LoyaltyRow = StoredLoyaltyEntry & { partyName: string; partyPlace?: string };
+
+/** Every change of points, newest first, with the customer's name. */
+export async function getLoyaltyEntries(limit = 100): Promise<LoyaltyRow[]> {
+  await live();
+  return localLoyaltyEntries()
+    .slice(0, limit)
+    .map((e) => {
+      const p = base.parties.find((x) => x.id === e.partyId);
+      return { ...e, partyName: p?.name ?? "Customer no longer listed", partyPlace: p?.place };
+    });
+}
+
+export type LoyaltyBalance = { partyId: string; name: string; place?: string; kind: string; points: number };
+
+/** Each customer who has points (or owes some back), most points first. */
+export async function getLoyaltyBalances(): Promise<LoyaltyBalance[]> {
+  await live();
+  const totals = new Map<string, number>();
+  for (const e of localLoyaltyEntries()) totals.set(e.partyId, (totals.get(e.partyId) ?? 0) + e.points);
+  return [...totals]
+    .filter(([, points]) => points !== 0)
+    .map(([partyId, points]) => {
+      const p = base.parties.find((x) => x.id === partyId);
+      return { partyId, name: p?.name ?? "Customer no longer listed", place: p?.place, kind: p?.kind ?? "customer", points };
+    })
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+/** Gives a customer points, or takes some away (a negative number) when they use them (admins only). */
+export async function addLoyaltyPoints(partyId: string, points: number, reason: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  await live();
+  const party = base.parties.find((p) => p.id === partyId && isBuyer(p.kind));
+  if (!party) return { ok: false as const, problem: "Choose a customer." };
+  if (!Number.isInteger(points) || points === 0 || Math.abs(points) > 10_000_000) return { ok: false as const, problem: "Enter the points as a whole number." };
+  const balance = loyaltyEntriesOf(partyId).reduce((s, e) => s + e.points, 0);
+  if (points < 0 && balance + points < 0) return { ok: false as const, problem: `${party.name} has only ${balance} points.` };
+  return saving(() => {
+    addLocalLoyaltyEntry({ id: `loy-${Date.now().toString(36)}`, partyId, points, reason, at: new Date().toISOString() });
+    return { ok: true as const, balance: balance + points };
+  });
+}
+
+/** Takes one change of points off a customer's history (admins only). */
+export async function deleteLoyaltyEntry(id: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  return saving(() => (removeLocalLoyaltyEntry(id) ? { ok: true as const } : { ok: false as const, problem: "This entry is no longer there. Reload the page." }));
+}
+
+/** Orders (not cancelled) that used the offer, in all and by one customer. */
+function offerUses(offerId: string, partyId?: string): number {
+  return localOrders().filter((o) => o.offer?.id === offerId && o.status !== "cancelled" && (!partyId || o.partyId === partyId)).length;
+}
+
+/** Why this customer can't use the offer on this order, or null when they can. */
+function offerProblem(o: Offer, party: Party, lines: OfferLine[]): string | null {
+  const status = offerStatus(o, todayISO(), offerUses(o.id));
+  if (status !== "running") return status === "used_up" ? "This offer has been used up." : "This offer is not running now.";
+  if (!offerIsFor(o, party)) return "This offer is not for your account.";
+  if (o.perCustomer && offerUses(o.id, party.id) >= o.perCustomer) return "You have already used this offer.";
+  return offerShortBy(o, lines);
+}
+
+const offerIsFor = (o: Offer, party: Pick<Party, "id" | "kind">) =>
+  o.partyIds && o.partyIds.length > 0 ? o.partyIds.includes(party.id) : !o.kinds || o.kinds.length === 0 || o.kinds.includes(party.kind);
+
+export type OfferRow = Offer & { used: number; status: OfferStatus; text: string; conditions: string[] };
+
+const productNameOf = (id: string) => base.products.find((p) => p.id === id)?.name;
+
+/** Every offer for the owner's list: what it gives, its conditions, how many times it was used, and whether it is running. */
+export async function getOffers(): Promise<OfferRow[]> {
+  await live();
+  const day = todayISO();
+  return localOffers().map((o) => {
+    const used = offerUses(o.id);
+    return { ...o, used, status: offerStatus(o, day, used), text: offerText(o), conditions: offerConditions(o, productNameOf) };
+  });
+}
+
+export async function getOffer(id: string): Promise<Offer | undefined> {
+  await live();
+  return localOffers().find((o) => o.id === id);
+}
+
+export type OfferInput = Omit<Offer, "id" | "createdAt">;
+
+/** Adds an offer, or changes one with `id` (admins only); the caller has checked the input. */
+export async function saveOffer(input: OfferInput, id?: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  await live();
+  const old = id ? localOffers().find((o) => o.id === id) : undefined;
+  if (id && !old) return { ok: false as const, problem: "This offer is no longer there. Reload the page." };
+  return saving(() => {
+    const offer = saveLocalOffer({ ...input, id: old?.id ?? `off-${Date.now().toString(36)}`, createdAt: old?.createdAt ?? todayISO() });
+    return { ok: true as const, id: offer.id };
+  });
+}
+
+export async function setOfferShown(id: string, shown: boolean) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  await live();
+  const o = localOffers().find((x) => x.id === id);
+  if (!o) return { ok: false as const, problem: "This offer is no longer there. Reload the page." };
+  return saving(() => {
+    saveLocalOffer({ ...o, shown });
+    return { ok: true as const };
+  });
+}
+
+/** Deletes an offer (admins only); orders that used it keep its name. */
+export async function deleteOffer(id: string) {
+  const me = await getCurrentUser();
+  if (me.role !== "owner") return ownerOnlyLoyalty;
+  return saving(() => (removeLocalOffer(id) ? { ok: true as const } : { ok: false as const, problem: "This offer is no longer there. Reload the page." }));
+}
+
+/** An offer as the customer app shows it. */
+export type PortalOffer = {
+  id: string;
+  title: string;
+  details?: string;
+  kind: OfferKind;
+  text: string;
+  conditions: string[];
+  to: string;
+  productIds?: string[];
+  minQty?: number;
+  minValue?: number;
+  /** How many more orders this customer can use it on, when it is limited. */
+  usesLeft?: number;
+};
+
+/**
+ * The offers running today that the customer can still use. Without a customer (signed out), only the offers for
+ * everyone; with `all` (the owner's preview), every running offer.
+ */
+export async function getCustomerOffers(partyId?: string, { all = false }: { all?: boolean } = {}): Promise<PortalOffer[]> {
+  await live();
+  const day = todayISO();
+  const party = partyId ? base.parties.find((p) => p.id === partyId) : undefined;
+  return localOffers().flatMap((o) => {
+    const used = offerUses(o.id);
+    if (offerStatus(o, day, used) !== "running") return [];
+    if (!all) {
+      if (party ? !offerIsFor(o, party) : Boolean(o.partyIds?.length || o.kinds?.length)) return [];
+    }
+    const left = [o.maxUses ? o.maxUses - used : Infinity, o.perCustomer && party ? o.perCustomer - offerUses(o.id, party.id) : Infinity];
+    const usesLeft = Math.min(...left);
+    if (usesLeft <= 0) return [];
+    return [
+      {
+        id: o.id,
+        title: o.title,
+        details: o.details,
+        kind: o.kind,
+        text: offerText(o),
+        conditions: offerConditions(o, productNameOf),
+        to: o.to,
+        productIds: o.productIds,
+        minQty: o.minQty,
+        minValue: o.minValue,
+        usesLeft: Number.isFinite(usesLeft) ? usesLeft : undefined,
+      },
+    ];
+  });
+}
+
+/** Why the customer can't use this offer on these items (priced from the catalogue), or null when they can. */
+export async function checkOrderOffer(partyId: string, offerId: string, lines: { productId: string; qty: number }[]): Promise<string | null> {
+  await live();
+  const party = base.parties.find((p) => p.id === partyId);
+  const offer = localOffers().find((o) => o.id === offerId);
+  if (!party || !offer) return "This offer is no longer there.";
+  const priced = lines.map((l) => {
+    const rate = base.products.find((p) => p.id === l.productId)?.price;
+    return { ...l, amount: rate ? rate * l.qty : undefined };
+  });
+  return offerProblem(offer, party, priced);
 }
 
 export async function getOrder(id: string) {

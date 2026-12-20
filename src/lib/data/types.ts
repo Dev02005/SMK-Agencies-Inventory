@@ -631,6 +631,63 @@ export type Order = {
   paymentRef?: string;
   paymentUpdatedAt?: string;
   remarks?: string;
+  /** The customer app offer the customer chose for this order (Customer app › Offers), as it read when they ordered. */
+  offer?: { id: string; title: string; text: string };
+};
+
+/** What an offer gives: a percent or rupees off, an item free, extra loyalty points, or anything else in words. */
+export type OfferKind = "percent" | "amount" | "free_item" | "points" | "custom";
+
+/**
+ * An offer on the customer app (Customer app › Offers), made by the owner: what it gives, from which day to which
+ * day, on which products and how much in one order, for whom, and how many times it can be used.
+ */
+export type Offer = {
+  id: string;
+  title: string;
+  /** More words shown under the title (terms, how it is given). */
+  details?: string;
+  kind: OfferKind;
+  /** percent: % off; amount: ₹ off; points: extra points. */
+  value?: number;
+  /** free_item: what is given free, in words ("1 bag of OPC 53"). */
+  freeItem?: string;
+  /** In one order: at least this many units (bags, tonnes…) of the offer's products. */
+  minQty?: number;
+  /** In one order: at least this much in rupees. */
+  minValue?: number;
+  /** Only on these products; none means any product. */
+  productIds?: string[];
+  /** First and last day it runs (YYYY-MM-DD). */
+  from: string;
+  to: string;
+  /** Party types it is for (customer, sub_dealer, mason…); none means every customer. */
+  kinds?: string[];
+  /** Only these customers; when set, types are not looked at. */
+  partyIds?: string[];
+  /** How many orders in all can use it; none means no limit. */
+  maxUses?: number;
+  /** How many orders one customer can use it on; none means no limit. */
+  perCustomer?: number;
+  /** Shown on the customer app; a hidden offer can't be used. */
+  shown: boolean;
+  createdAt: string;
+};
+
+/** How customers earn loyalty points on the customer app, and what a point is worth (Customer app › Loyalty). */
+export type LoyaltySettings = {
+  /** Off: orders earn no points (points already earned stay). */
+  enabled: boolean;
+  /** Points for every order placed on the customer app. */
+  pointsPerOrder: number;
+  /** And `points` for every ₹`every` of the order's value. */
+  perAmount?: { points: number; every: number };
+  /** Rupees one point is worth when it is used. */
+  pointValue?: number;
+  /** The fewest points a customer can use at once. */
+  minRedeem?: number;
+  /** A line shown to customers beside their points. */
+  note?: string;
 };
 
 /** A prospective customer a staff member found in the field (Leads). The owner reviews it and converts it to a party. */

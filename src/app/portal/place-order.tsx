@@ -2,6 +2,7 @@
 
 import {
   ArrowLeft,
+  BadgePercent,
   CheckCircle2,
   LoaderCircle,
   LogIn,
@@ -20,8 +21,10 @@ import { useId, useState, useTransition } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Field, inputClass } from "@/components/ui/field";
 import { useToast } from "@/components/ui/toast";
+import type { PortalOffer } from "@/lib/data";
 import type { Product } from "@/lib/data/types";
 import { formatINR, todayISO } from "@/lib/format";
+import { offerShortBy } from "@/lib/offers";
 import { perUnitLabel } from "@/lib/product-options";
 import { unitLabel } from "@/lib/sales";
 import { placeOrder } from "./actions";
@@ -45,8 +48,11 @@ export function CartCheckoutView({
   onClearCart,
   onBackToShop,
   onViewMyOrders,
+  offers = [],
 }: {
   items: CartItem[];
+  /** Offers this customer can use; one can be chosen at checkout when the cart fits it. */
+  offers?: PortalOffer[];
   signedIn: boolean;
   preview?: boolean;
   customerDefaults?: { name: string; mobile?: string; place?: string };
@@ -68,12 +74,16 @@ export function CartCheckoutView({
   const [deliverBy, setDeliverBy] = useState("");
   const [remarks, setRemarks] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
-  const [placedOrder, setPlacedOrder] = useState<{ orderNo: number; orderId: string; totalAmount?: number } | null>(null);
+  const [placedOrder, setPlacedOrder] = useState<{ orderNo: number; orderId: string; totalAmount?: number; offer?: string } | null>(null);
+  const [offerId, setOfferId] = useState("");
   const [pending, startTransition] = useTransition();
 
   const subtotal = items.reduce((sum, item) => sum + (item.product.price ? item.product.price * item.qty : 0), 0);
   const hasUnpriced = items.some((item) => !item.product.price);
   const totalQtyCount = items.reduce((sum, item) => sum + item.qty, 0);
+  const offerLines = items.map((i) => ({ productId: i.product.id, qty: i.qty, amount: i.product.price ? i.product.price * i.qty : undefined }));
+  const offerChoices = offers.map((o) => ({ offer: o, shortBy: offerShortBy(o, offerLines) }));
+  const chosenOffer = offerChoices.find((c) => c.offer.id === offerId && !c.shortBy)?.offer;
 
   function goToCheckout() {
     if (items.length === 0) return;
@@ -116,12 +126,13 @@ export function CartCheckoutView({
         deliverBy: deliverBy || undefined,
         destination: fulfilment === "collection" ? "Self collection at godown" : destination.trim(),
         remarks: remarks.trim() || undefined,
+        offerId: chosenOffer?.id,
       });
       if (!res.ok) {
         setProblem(res.problem);
         return;
       }
-      setPlacedOrder({ orderNo: res.orderNo, orderId: res.orderId, totalAmount: res.totalAmount });
+      setPlacedOrder({ orderNo: res.orderNo, orderId: res.orderId, totalAmount: res.totalAmount, offer: res.offer });
       setStep("success");
       onClearCart();
       toast(`Order #${res.orderNo} placed successfully.`);
@@ -185,6 +196,12 @@ export function CartCheckoutView({
                   <span className="text-[#64748b]">Payment Status</span>
                   <span className="font-semibold text-[#a34f00]">Unpaid (Offline)</span>
                 </div>
+                {placedOrder.offer && (
+                  <div className="flex justify-between gap-3">
+                    <span className="text-[#64748b]">Offer</span>
+                    <span className="text-right font-semibold text-[#15803d]">{placedOrder.offer}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t border-[#e2e8f0] pt-1.5">
                   <span className="text-[#64748b]">Total Amount</span>
                   <span className="font-bold tabular-nums text-[#0f172a]">
@@ -408,6 +425,41 @@ export function CartCheckoutView({
                   />
                 </Field>
               </div>
+
+              {offerChoices.length > 0 && (
+                <fieldset className="space-y-2 rounded-2xl border border-[#bbf7d0] bg-[#f0fdf4]/70 p-3.5">
+                  <legend className="sr-only">Use an offer</legend>
+                  <p className="flex items-center gap-1.5 text-[13px] font-bold text-[#0f172a]">
+                    <BadgePercent size={15} className="text-[#15803d]" aria-hidden /> Use an offer
+                  </p>
+                  <label className="flex min-h-10 cursor-pointer items-center gap-2.5 rounded-xl bg-white px-3 py-2 text-[13.5px] text-[#334155]">
+                    <input type="radio" name={`${id}-offer`} checked={!chosenOffer} onChange={() => setOfferId("")} className="size-4 accent-[#f97316]" />
+                    No offer
+                  </label>
+                  {offerChoices.map(({ offer, shortBy }) => (
+                    <label
+                      key={offer.id}
+                      className={`flex min-h-10 items-start gap-2.5 rounded-xl bg-white px-3 py-2 text-[13.5px] ${shortBy ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-offer`}
+                        disabled={Boolean(shortBy)}
+                        checked={chosenOffer?.id === offer.id}
+                        onChange={() => setOfferId(offer.id)}
+                        className="mt-0.5 size-4 accent-[#f97316]"
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-[#0f172a]">
+                          {offer.title} <span className="font-semibold text-[#15803d]">· {offer.text}</span>
+                        </span>
+                        <span className="block text-[12.5px] text-[#64748b]">{shortBy ?? offer.conditions.join(" · ")}</span>
+                      </span>
+                    </label>
+                  ))}
+                  <p className="text-[12px] text-[#64748b]">The offer is applied by our team when your bill is made.</p>
+                </fieldset>
+              )}
 
               {/* Offline Payment Notice + Total */}
               <div className="rounded-2xl border border-[#fed7aa] bg-[#fff7ed]/60 p-3.5 text-[12.5px] text-[#9a3412]">

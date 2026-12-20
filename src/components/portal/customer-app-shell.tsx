@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BadgePercent,
   ChevronRight,
+  Gift,
   FileText,
   House,
   Layers,
@@ -21,7 +23,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
-import type { Banner, getCustomerOrders, getCustomerQuotations } from "@/lib/data";
+import type { Banner, getCustomerOrders, getCustomerQuotations, PortalOffer } from "@/lib/data";
 import type { LedgerEntry, OrderPaymentStatus, OrderStatus } from "@/lib/data/types";
 import type { AboutUsContent, FaqItem } from "@/lib/faq-about-types";
 
@@ -86,6 +88,17 @@ export type CustomerPortalData = {
   ledger: LedgerEntry[];
   orders: CustomerOrders;
   quotations: CustomerQuotations;
+  /** Their loyalty points, how points are earned, and the latest changes. */
+  loyalty?: {
+    points: number;
+    enabled: boolean;
+    pointsPerOrder: number;
+    perAmount?: { points: number; every: number };
+    pointValue?: number;
+    minRedeem?: number;
+    note?: string;
+    history: { id: string; points: number; reason: string; at: string }[];
+  };
 };
 
 /**
@@ -103,8 +116,11 @@ export function CustomerAppShell({
   customer,
   about,
   faqs,
+  offers = [],
 }: {
   mode: "live" | "preview";
+  /** Offers running today that this customer (or a visitor) can use. */
+  offers?: PortalOffer[];
   initialTab?: PortalTab;
   firm: { name: string; phone?: string; address?: string; gstin?: string };
   shortName: string;
@@ -319,6 +335,16 @@ export function CustomerAppShell({
               )
             )}
 
+            {offers.length > 0 ? (
+              <OffersStrip offers={offers} />
+            ) : (
+              isPreview && (
+                <p className="rounded-2xl border border-dashed border-[#cbd5e1] bg-white px-4 py-3 text-center text-[13px] text-[#64748b]">
+                  No offers running today. Add offers under Customer app › Offers.
+                </p>
+              )
+            )}
+
             {/* Category Icon Grid (container-responsive 4 -> 6 -> 8 columns) */}
             {catalogue.length > 0 && (
               <section aria-label="Categories" className="space-y-2.5">
@@ -470,6 +496,7 @@ export function CustomerAppShell({
                     </ul>
                   </Section>
                 )}
+                {customer.loyalty && <LoyaltyCard loyalty={customer.loyalty} />}
                 <StatementView entries={customer.ledger} title={`Statement ${customer.profile.name}`} />
               </>
             ) : (
@@ -511,6 +538,7 @@ export function CustomerAppShell({
             onClearCart={() => saveCart({})}
             onBackToShop={() => openTab("home")}
             onViewMyOrders={() => openTab("orders")}
+            offers={offers}
           />
         )}
         </div>
@@ -632,6 +660,72 @@ function GuestSignInPrompt({ title, text }: { title: string; text: string }) {
   );
 }
 
+/** Today's offers on the home page: a row of cards that scrolls sideways on phones. */
+function OffersStrip({ offers }: { offers: PortalOffer[] }) {
+  return (
+    <section aria-label="Offers" className="space-y-2">
+      <h2 className="flex items-center gap-1.5 text-[15px] font-bold text-[#0f172a]">
+        <BadgePercent size={17} className="text-[#ea580c]" aria-hidden /> Offers for you
+      </h2>
+      <ul className="-mx-3.5 flex snap-x gap-2.5 overflow-x-auto px-3.5 pb-1 @md:mx-0 @md:grid @md:grid-cols-2 @md:overflow-visible @md:px-0 @2xl:grid-cols-3">
+        {offers.map((o) => (
+          <li key={o.id} className="w-[78%] max-w-[320px] shrink-0 snap-start rounded-2xl border border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] to-white p-3.5 @md:w-auto @md:max-w-none">
+            <p className="text-[14.5px] font-bold text-[#0f172a]">{o.title}</p>
+            {o.kind !== "custom" && <p className="mt-0.5 text-[16px] font-extrabold text-[#ea580c]">{o.text}</p>}
+            {o.details && <p className="mt-1 text-[12.5px] text-[#334155]">{o.details}</p>}
+            <p className="mt-1.5 text-[12px] text-[#64748b]">{o.conditions.join(" · ")}</p>
+            {o.usesLeft !== undefined && o.usesLeft <= 10 && (
+              <p className="mt-1 text-[12px] font-semibold text-[#b45309]">{o.usesLeft === 1 ? "Only 1 left" : `Only ${o.usesLeft} left`}</p>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-[12px] text-[#64748b]">Choose an offer at checkout. It is applied by our team when your bill is made.</p>
+    </section>
+  );
+}
+
+/** The customer's loyalty points in the Wallet: how many, what they are worth, how to earn more, and the latest changes. */
+function LoyaltyCard({ loyalty }: { loyalty: NonNullable<CustomerPortalData["loyalty"]> }) {
+  const earn = [
+    loyalty.pointsPerOrder > 0 ? `${loyalty.pointsPerOrder} points for every order on this app` : "",
+    loyalty.perAmount ? `${loyalty.perAmount.points} ${loyalty.perAmount.points === 1 ? "point" : "points"} for every ${formatINR(loyalty.perAmount.every)} you order` : "",
+  ].filter(Boolean);
+  return (
+    <Section title="Loyalty points" hint={loyalty.note}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid size-11 place-items-center rounded-2xl bg-[#fff7ed] text-[#ea580c]">
+            <Gift size={22} aria-hidden />
+          </span>
+          <div>
+            <p className="text-[26px] font-extrabold leading-none tabular-nums text-[#0f172a]">{formatNumber(loyalty.points)}</p>
+            <p className="text-[12.5px] text-[#64748b]">points{loyalty.pointValue ? ` · worth ${formatINR(loyalty.points * loyalty.pointValue)}` : ""}</p>
+          </div>
+        </div>
+        {loyalty.minRedeem ? <p className="text-[12.5px] text-[#64748b]">Use from {formatNumber(loyalty.minRedeem)} points</p> : null}
+      </div>
+      {loyalty.enabled && earn.length > 0 && <p className="mt-3 text-[13px] text-[#334155]">Earn {earn.join(", and ")}.</p>}
+      {loyalty.history.length > 0 && (
+        <ul className="mt-3 divide-y divide-[#f1f5f9] border-t border-[#f1f5f9]">
+          {loyalty.history.map((h) => (
+            <li key={h.id} className="flex items-center justify-between gap-3 py-2 text-[13px]">
+              <span className="min-w-0">
+                <span className="block truncate text-[#0f172a]">{h.reason}</span>
+                <span className="text-[12px] text-[#94a3b8]">{formatDate(h.at.slice(0, 10))}</span>
+              </span>
+              <span className={`shrink-0 font-semibold tabular-nums ${h.points > 0 ? "text-[#15803d]" : "text-[#dc2626]"}`}>
+                {h.points > 0 ? "+" : "−"}
+                {formatNumber(Math.abs(h.points))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Section>
+  );
+}
+
 function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl border border-[#e5e7eb] bg-white p-4 md:p-6" data-export-skip>
@@ -681,6 +775,11 @@ function OrdersList({ title, hint = "Order details, fulfilment progress, and pay
                       {o.destination && <span>· {o.destination}</span>}
                       {o.deliverBy && <span>· by {formatDate(o.deliverBy)}</span>}
                     </p>
+                    {o.offer && (
+                      <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#dcfce7] px-2 py-0.5 text-[11.5px] font-semibold text-[#15803d]">
+                        <BadgePercent size={12} aria-hidden /> {o.offer.title}: {o.offer.text}
+                      </p>
+                    )}
                   </div>
 
                   {o.totalAmount !== undefined && (

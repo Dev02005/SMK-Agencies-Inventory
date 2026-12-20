@@ -12,8 +12,11 @@ import {
   getCustomerOrders,
   getCustomerQuotations,
   getFaqs,
+  getCustomerOffers,
   getFirm,
   getLoyaltyBalance,
+  getLoyaltyHistory,
+  getLoyaltySettings,
 } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
 import { customerSignOut } from "./actions";
@@ -89,11 +92,13 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
   let showPinDialog = false;
 
   if (session) {
-    const [account, quotations, orders, loyaltyPoints] = await Promise.all([
+    const [account, quotations, orders, loyaltyPoints, loyaltySettings, loyaltyHistory] = await Promise.all([
       getCustomerAccount(session.partyId),
       getCustomerQuotations(session.partyId),
       getCustomerOrders(session.partyId),
       getLoyaltyBalance(session.partyId),
+      getLoyaltySettings(),
+      getLoyaltyHistory(session.partyId, 8),
     ]);
 
     if (!account) {
@@ -145,8 +150,20 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
       ledger,
       orders,
       quotations,
+      loyalty: {
+        points: loyaltyPoints,
+        enabled: loyaltySettings.enabled,
+        pointsPerOrder: loyaltySettings.pointsPerOrder,
+        perAmount: loyaltySettings.perAmount,
+        pointValue: loyaltySettings.pointValue,
+        minRedeem: loyaltySettings.minRedeem,
+        note: loyaltySettings.note,
+        history: loyaltyHistory.map((h) => ({ id: h.id, points: h.points, reason: h.reason, at: h.at })),
+      },
     };
   }
+
+  const offers = await getCustomerOffers(session?.partyId);
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -176,6 +193,7 @@ async function PortalScreen({ searchParams }: { searchParams: PageProps<"/portal
         customer={customerData}
         about={about}
         faqs={allFaqs.filter((f) => f.shownInPortal)}
+        offers={offers}
       />
     </>
   );
