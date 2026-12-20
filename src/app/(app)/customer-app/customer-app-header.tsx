@@ -14,8 +14,7 @@ export function CustomerAppHeader({ actions }: { actions?: ReactNode }) {
           { href: "/customer-app/banners", label: "Banners", roles: ["owner"] },
           { href: "/customer-app/categories", label: "Categories" },
           { href: "/customer-app", label: "Products & prices" },
-          { href: "/customer-app/offers", label: "Offers", roles: ["owner"] },
-          { href: "/customer-app/loyalty", label: "Loyalty points", roles: ["owner"] },
+          { href: "/customer-app/offers", label: "Offers & points", roles: ["owner"] },
           { href: "/customer-app/preview", label: "Preview" },
         ]}
       />

@@ -8,15 +8,16 @@ import { RoleGuard } from "@/components/ui/sub-nav";
 import { getLoyaltyBalances, getLoyaltyEntries, getLoyaltySettings, getParties, type LoyaltyRow } from "@/lib/data";
 import { formatDate, formatINR, formatNumber } from "@/lib/format";
 import { isBuyer, partyKindLabel } from "@/lib/party-kinds";
-import { CustomerAppHeader } from "../customer-app-header";
+import { CustomerAppHeader } from "../../customer-app-header";
+import { OffersPointsSwitch } from "../offers-points-switch";
 import { deleteLoyaltyEntryAction } from "./actions";
 import { LoyaltySettingsForm } from "./loyalty-settings-form";
 import { PointsForm } from "./points-form";
 
-export const metadata: Metadata = { title: "Loyalty points · Customer app" };
+export const metadata: Metadata = { title: "Loyalty points · Offers & points" };
 
 /**
- * Customer app › Loyalty points (owner): how customers earn points and what a point is worth, giving or taking away
+ * Customer app › Offers & points › Loyalty points (owner): how customers earn points and what a point is worth, giving or taking away
  * points by hand, each customer's points, and every change, newest first.
  */
 export default function LoyaltyPage() {
@@ -24,6 +25,7 @@ export default function LoyaltyPage() {
     <div className="animate-fade-up mx-auto max-w-[1100px] space-y-4">
       <CustomerAppHeader />
       <RoleGuard roles={["owner"]}>
+        <OffersPointsSwitch value="points" />
         <Suspense fallback={<ListSkeleton rows={6} />}>
           <Loyalty />
         </Suspense>
@@ -51,16 +53,14 @@ async function Loyalty() {
         <StatCard label="Points held" value={formatNumber(totalPoints)} hint={worth !== undefined ? `worth ${formatINR(worth)}` : "set a point's worth to see ₹"} />
       </StatRow>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SectionCard title="How customers earn points">
-          <LoyaltySettingsForm settings={settings} />
-        </SectionCard>
+      <SectionCard title="Set up loyalty points">
+        <LoyaltySettingsForm settings={settings} />
+      </SectionCard>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <SectionCard title="Give or take away points">
           <PointsForm customers={customers} pointValue={settings.pointValue} />
         </SectionCard>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section className="surface overflow-hidden">
           <header className="border-b border-hairline px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-ink">Points by customer</h2>
@@ -86,7 +86,9 @@ async function Loyalty() {
             </ul>
           )}
         </section>
+      </div>
 
+      <div>
         <section className="surface overflow-hidden">
           <header className="border-b border-hairline px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-ink">Every change of points</h2>

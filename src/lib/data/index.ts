@@ -25,7 +25,7 @@ import { addExpenseHeadRecord, expenseHeadLabelMap, readExpenseHeadsFile, remove
 import { loadFirms } from "./firms";
 import { readPolicies, writePolicies } from "./policies";
 import { addLocalAreas, addLocalRegion, localRegions, removeLocalArea, removeLocalRegion, type Region, addLocalCustomer, addLocalDestination, addLocalPartyType, localPartyTypes, removeLocalPartyType, addLocalUser, addLocalNote, addLocalRentDriver, adminDesignations, loadLocal, localRentDrivers, removeLocalChit, removeLocalDestination, removeLocalGodown, removeLocalLorry, removeLocalParty, saveLocalPartyEdit, removeLocalProduct, removeLocalRentDriver, removeLocalRental, localChits, localDestinations, localRentals, saveLocalChit, saveLocalGodown, saveLocalRental, localLorries, isEditableUser, notesOf, ownerDesignation, profilePhoto, removeLocalNote, updateLocalNote, saveLocalDriverVehicle, saveLocalLorry, saveLocalProduct, saveLocalProfileEdit, saveLocalUserDetails, saveLocalVehicle, type VehicleChange, addLocalBusinessBank, addLocalPersonalBank, removeLocalBankAccount, updateLocalBankAccount, localPurchases, saveLocalPurchase, localSales, saveLocalSale, localStockMovements, saveLocalStockMovements, updateLocalStockMovements, localOrders, saveLocalOrder, removeLocalOrder, localBanners, saveLocalBanner, removeLocalBanner, type Banner, localQuotations, saveLocalQuotation, removeLocalQuotation, localExpenses, saveLocalExpense, removeLocalExpense, removeLocalReceipt, removeLocalPayment, localReceipts, saveLocalReceipt, localPayments, saveLocalPayment, deletedPurchases, removeLocalPurchase, deletedSales, removeLocalSale, localVehicleLoads, removeLocalVehicleLoad, saveLocalVehicleLoad, localTransfers, saveLocalTransfer, removeLocalTransfer, localStockOuts, saveLocalStockOut, removeLocalStockOut, localDebitNotes, saveLocalDebitNote, removeLocalDebitNote, localDocuments, saveLocalDocument, removeLocalDocument, localLeads, saveLocalLead, removeLocalLead, localTargets, saveLocalTarget, allAttendance, addLocalAttendance, verifyLocalAttendance, type StoredAttendance, dailyTasksOf, addLocalDailyTask, setLocalDailyTaskDone, removeLocalDailyTask, type StoredDailyTask, loyaltyEntriesOf, addLocalLoyaltyEntry, localLoyaltyEntries, removeLocalLoyaltyEntry, localLoyaltySettings, saveLocalLoyaltySettings, localOffers, saveLocalOffer, removeLocalOffer, type StoredLoyaltyEntry } from "./local-data";
-import { offerConditions, offerShortBy, offerStatus, offerText, type OfferLine, type OfferStatus } from "@/lib/offers";
+import { offerConditions, offerShortBy, offerStatus, offerText, productsSummary, type OfferLine, type OfferStatus } from "@/lib/offers";
 import type { LoyaltySettings, Offer, OfferKind } from "./types";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
@@ -3744,7 +3744,12 @@ const offerIsFor = (o: Offer, party: Pick<Party, "id" | "kind">) =>
 
 export type OfferRow = Offer & { used: number; status: OfferStatus; text: string; conditions: string[] };
 
-const productNameOf = (id: string) => base.products.find((p) => p.id === id)?.name;
+/** The chosen products in words ("all Cement", "Ramco, all types", "UltraTech PPC"), against the products in use. */
+const productNameOf = (ids: string[]) =>
+  productsSummary(
+    ids,
+    base.products.filter((p) => p.active || ids.includes(p.id)).map((p) => ({ ...p, categoryLabel: categoryLabel(p.category) })),
+  );
 
 /** Every offer for the owner's list: what it gives, its conditions, how many times it was used, and whether it is running. */
 export async function getOffers(): Promise<OfferRow[]> {

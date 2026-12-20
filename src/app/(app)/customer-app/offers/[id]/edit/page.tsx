@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Edit offer" };
 
 export default function EditOfferPage({ params }: PageProps<"/customer-app/offers/[id]/edit">) {
   return (
-    <div className="animate-fade-up mx-auto max-w-[760px]">
+    <div className="animate-fade-up mx-auto max-w-[1100px]">
       <RoleGuard roles={["owner"]}>
         <Suspense fallback={<ListSkeleton rows={6} />}>
           <Form params={params} />
@@ -28,7 +28,7 @@ async function Form({ params }: { params: PageProps<"/customer-app/offers/[id]/e
   if (!offer) notFound();
   return (
     <>
-      <PageHeader back={<BackLink href="/customer-app/offers">Offers</BackLink>} title={`Edit ${offer.title}`} />
+      <PageHeader back={<BackLink href="/customer-app/offers">Offers &amp; points</BackLink>} title={`Edit ${offer.title}`} />
       <OfferForm {...data} initial={offer} />
     </>
   );
