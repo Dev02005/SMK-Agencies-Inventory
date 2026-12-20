@@ -22,7 +22,7 @@ export function Dialog({ open, title, text, onClose, children }: { open: boolean
 
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/30 p-4 backdrop-blur-[2px] sm:items-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-ink/30 p-4 md:backdrop-blur-[2px] sm:items-center" onClick={onClose}>
       <div
         ref={cardRef}
         role="alertdialog"

@@ -57,7 +57,7 @@ export function ChecklistSide({ lists, tasks, today }: { lists: ChecklistView[];
   const [open, setOpen] = useState(false);
   const topFraction = parseTop(useSyncExternalStore(subscribeTop, readTop, () => DEFAULT_TOP));
   const [dragTop, setDragTop] = useState<number | null>(null);
-  const dragRef = useRef<{ pointerY: number; startTop: number; height: number; moved: boolean } | null>(null);
+  const dragRef = useRef<{ pointerY: number; startTop: number; height: number; moved: boolean; slop: number } | null>(null);
 
   const daily = lists.find((l) => l.cadence === "daily");
   const todays = taskCount(tasks, today);
@@ -75,14 +75,15 @@ export function ChecklistSide({ lists, tasks, today }: { lists: ChecklistView[];
     if (e.pointerType === "mouse" && e.button !== 0) return;
     const rect = e.currentTarget.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = { pointerY: e.clientY, startTop: rect.top, height: rect.height, moved: false };
+    // A finger wobbles more than a mouse: a touch only becomes a drag past 12px, so a tap always opens the list.
+    dragRef.current = { pointerY: e.clientY, startTop: rect.top, height: rect.height, moved: false, slop: e.pointerType === "mouse" ? 6 : 12 };
   }
 
   function onPointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
     const state = dragRef.current;
     if (!state) return;
     const dy = e.clientY - state.pointerY;
-    if (!state.moved && Math.abs(dy) < 6) return;
+    if (!state.moved && Math.abs(dy) < state.slop) return;
     state.moved = true;
     setDragTop(clampDragTop(state.startTop + dy, state.height));
   }
@@ -121,7 +122,7 @@ export function ChecklistSide({ lists, tasks, today }: { lists: ChecklistView[];
         aria-label={`My activities: ${done} of ${total} done today. Drag up or down along the right edge to reposition.`}
         title="My activities (drag up or down)"
         className={cn(
-          "fixed right-0 z-30 flex touch-none select-none flex-col items-center gap-1 rounded-l-2xl border border-r-0 border-hairline bg-card/95 px-2 py-2.5 shadow-md backdrop-blur transition-colors hover:bg-card-subtle print:hidden",
+          "fixed right-0 z-30 flex touch-none select-none flex-col items-center gap-1 rounded-l-2xl border border-r-0 border-hairline bg-card px-2 py-2.5 shadow-md transition-colors active:bg-card-subtle md:hover:bg-card-subtle print:hidden",
           dragTop !== null ? "cursor-grabbing scale-[1.03] shadow-lg" : "cursor-grab",
           open && "hidden",
           done === total && total > 0 ? "text-good" : "text-accent",
@@ -141,13 +142,13 @@ export function ChecklistSide({ lists, tasks, today }: { lists: ChecklistView[];
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-[60] flex justify-end bg-ink/25 backdrop-blur-[1px]" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-[60] flex justify-end bg-ink/25" onClick={() => setOpen(false)}>
           <aside
             role="dialog"
             aria-modal="true"
             aria-labelledby="checklist-title"
             onClick={(e) => e.stopPropagation()}
-            className="flex h-full w-full max-w-[420px] flex-col bg-page shadow-2xl animate-slide-in"
+            className="flex h-full w-full max-w-[420px] flex-col bg-page shadow-2xl animate-panel-in"
           >
             <header className="flex items-center justify-between gap-3 border-b border-hairline bg-card px-5 py-4">
               <div>

@@ -86,7 +86,7 @@ export function SendReceiptModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 md:backdrop-blur-xs">
       <div className="surface max-w-[500px] w-full p-6 space-y-4 rounded-3xl shadow-2xl border border-hairline animate-fade-in">
         <div className="flex items-center justify-between pb-3 border-b border-hairline">
           <div className="flex items-center gap-2.5">

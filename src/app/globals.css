@@ -319,6 +319,20 @@ textarea:focus-visible {
 @utility animate-slide-in {
   animation: slide-in 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* A side panel coming in from the right edge, quickly (phones feel a slow one as lag). */
+@keyframes panel-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@utility animate-panel-in {
+  animation: panel-in 180ms ease-out both;
+}
 @utility animate-glow {
   animation: glow 8s ease-in-out infinite alternate;
 }
