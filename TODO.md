@@ -3,7 +3,7 @@
 ## Next up
 - [x] Run supabase/migrations/20261220000000_files.sql in Supabase (done by the owner 2026-12-20).
 - [ ] Try a self transfer, a transfer to others and a debit note once on the live app when the owner agrees (they change real stock and balances; checked without saving).
-- [ ] Add the first customer app offer and set the loyalty points rules (Customer app › Offers, › Loyalty points); then place one test order with an offer from a customer's sign-in when the owner agrees.
+- [ ] Add the first customer app offer and set the loyalty points rules (Customer app › Offers & points); then place one test order with an offer from a customer's sign-in when the owner agrees.
 - [ ] Try a supplier credit note and deleting a lorry bill once on the live app when the owner agrees (they change real ledgers and lorry stock; checked without saving).
 - [x] Save godown sales for real (done 2026-11-06).
 - [x] Save godown purchases for real (done 2026-11-06).

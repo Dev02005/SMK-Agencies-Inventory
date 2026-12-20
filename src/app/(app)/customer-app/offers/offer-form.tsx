@@ -136,6 +136,7 @@ export function OfferForm({
   const chosenIds = allProducts ? [] : productIds;
   const productsLine = chosenIds.length ? productsSummary(chosenIds, products) : "";
   const gives = offerText({ kind, value: v, freeItem: freeItem.trim(), title: "" });
+  const missingValue = (needsValue && !v) || (kind === "free_item" && !freeItem.trim());
   const suggested =
     kind === "custom" || (needsValue && !v) || (kind === "free_item" && !freeItem.trim()) ? "" : `${gives} ${productsLine ? `on ${productsLine}` : "on every order"}`.slice(0, 80);
   const name = ownTitle ? title : suggested;
@@ -353,16 +354,18 @@ export function OfferForm({
                   {s.label}
                 </Pill>
               ))}
-              <DatePicker
-                id={`${id}-from`}
-                label="First day"
-                size="sm"
-                value={from}
-                onChange={(d) => {
-                  setTo(addDays(d, Math.max(1, days) - 1));
-                  setFrom(d);
-                }}
-              />
+              <div className="w-[190px]">
+                <DatePicker
+                  id={`${id}-from`}
+                  label="First day"
+                  size="sm"
+                  value={from}
+                  onChange={(d) => {
+                    setTo(addDays(d, Math.max(1, days) - 1));
+                    setFrom(d);
+                  }}
+                />
+              </div>
             </div>
           </div>
           <div className="space-y-2">
@@ -374,7 +377,9 @@ export function OfferForm({
                 </Pill>
               ))}
               <span className="text-[13px] text-ink-secondary">or last day</span>
-              <DatePicker id={`${id}-to`} label="Last day" size="sm" value={to} min={from} onChange={setTo} />
+              <div className="w-[190px]">
+                <DatePicker id={`${id}-to`} label="Last day" size="sm" value={to} min={from} onChange={setTo} />
+              </div>
             </div>
           </div>
           <p className="flex items-center gap-2 rounded-xl bg-accent-soft px-3 py-2.5 text-[14px] text-ink">
@@ -523,7 +528,12 @@ export function OfferForm({
         <p className="text-[12.5px] font-semibold uppercase tracking-[0.4px] text-ink-secondary">How customers see it</p>
         <div className="rounded-2xl border border-[#fed7aa] bg-gradient-to-br from-[#fff7ed] to-white p-4">
           <p className="text-[15px] font-bold text-[#0f172a]">{name.trim() || "Offer name"}</p>
-          {kind !== "custom" && <p className="mt-0.5 text-[18px] font-extrabold text-[#ea580c]">{gives}</p>}
+          {kind !== "custom" &&
+            (missingValue ? (
+              <p className="mt-0.5 text-[14px] text-[#94a3b8]">Enter what it gives in step 1</p>
+            ) : (
+              <p className="mt-0.5 text-[18px] font-extrabold text-[#ea580c]">{gives}</p>
+            ))}
           {details.trim() && <p className="mt-1 text-[13px] text-[#334155]">{details.trim()}</p>}
           <p className="mt-1.5 text-[12.5px] text-[#64748b]">{conditions.join(" · ")}</p>
         </div>
@@ -538,11 +548,11 @@ export function OfferForm({
             <span className="font-medium text-ink">Shown:</span> {shown ? "Yes" : "No, hidden"}
           </li>
         </ul>
+        {/* The save button under the preview on a computer; fixed at the bottom on a phone. */}
+        <div className="pt-1 [&>div:first-child]:flex-col-reverse [&>div:first-child]:items-stretch [&>div:first-child]:gap-2 [&>div:first-child_p]:text-center">
+          <SubmitBar label={initial ? "Save changes" : "Add offer"} disabled={Boolean(missing) || saving} hint={missing} summary={{ label: "Customers get", value: kind === "custom" ? name || "–" : missingValue ? "–" : gives }} onSubmit={save} />
+        </div>
       </aside>
-
-      <div className="lg:col-span-2">
-        <SubmitBar label={initial ? "Save changes" : "Add offer"} disabled={Boolean(missing) || saving} hint={missing} summary={{ label: "Customers get", value: kind === "custom" ? name || "–" : gives }} onSubmit={save} />
-      </div>
     </form>
   );
 }
