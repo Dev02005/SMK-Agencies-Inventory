@@ -171,7 +171,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-20] Follow-ups: "Transfers to others" is now Carry forward (stock carried from the selected godown to someone else, bag count only, no money). Personal › Notes & reminders shows two lists, Notes and Reminders (each with its own add box; reminders soonest first, red once due), and a Done list; the floating notes ball is back to its own panel. Insurance: no empty Policies box; the Personal / Business switch lines up with the Type box.
 
 ## In progress
-- Online file uploads wait for supabase/migrations/20261220000000_files.sql to be run once in Supabase (on a computer they work now). Nothing else open in code. To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).
+- Nothing open in code. ska_files is set up in Supabase (2026-12-20); try one upload on the live site (Personal › Documents). To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).
 
 ## Blockers / open questions
 - Godown sales and godown purchases are not saved for real yet, so godown bills don't take numbers in the shared bill series and cash customer details, vehicle costs and freight aren't stored.
