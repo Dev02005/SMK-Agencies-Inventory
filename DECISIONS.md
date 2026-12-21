@@ -267,3 +267,6 @@
 
 ## 2026-12-21: Records reads during an internet drop
 A read that can't reach Supabase tries once more, then uses the copy already loaded, but only if that copy is under a minute old. Sign-in codes and PINs are checked against the same copy, so a longer outage fails instead of checking them against old records. Saves never use the old copy.
+
+## 2026-12-22: Cash & expenses as one menu item with two tabs
+Staff cash (who holds the cash) and Expenses (what it was spent on) share one menu item and switch between /money/cash and /money/expenses; they are not merged into one list, because handovers would look like spending and both totals would go wrong. A section marked `inside` in lib/sections.ts gets no menu entry or More card of its own and lights its parent item.

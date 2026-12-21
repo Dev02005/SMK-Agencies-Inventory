@@ -188,6 +188,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-21] Loyalty points: "Give or take away points" removed at the owner's request; points now come only from orders and offers (entries can still be deleted from the history).
 - [2026-12-21] Credit notes toggle renamed: Customer charge (a charge we add to a customer's ledger) and Supplier credit (money a supplier credits to us); buttons Add customer charge / Add supplier credit.
 - [2026-12-21] Records database reads try once more after a dropped connection, and fall back to the records already loaded, so a short internet drop no longer shows a "fetch failed" error page. Saves still need the database.
+- [2026-12-22] Money menu: Staff cash and Expenses merged into one item, Cash & expenses, with a Staff cash / Expenses switch (field staff see Staff cash only). New expense on both tabs; each expense's Paid from opens that person's cash book.
 
 ## In progress
 - Nothing open in code. ska_files is set up in Supabase (2026-12-20); try one upload on the live site (Personal › Documents). To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).

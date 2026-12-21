@@ -8,6 +8,7 @@ import { Today } from "@/components/ui/today";
 import { getCashSummary } from "@/lib/data";
 import { formatINR } from "@/lib/format";
 import { roleLabels } from "@/lib/labels";
+import { CashExpensesSwitch, NewExpenseButton } from "../cash-expenses-switch";
 import { CountChip } from "./count-chip";
 
 export const metadata: Metadata = { title: "Staff cash" };
@@ -16,9 +17,11 @@ export default function StaffCashPage() {
   return (
     <div className="animate-fade-up">
       <PageHeader
-        title="Staff cash"
-        subtitle={<>Opening + cash in − cash out = closing · <Today fallback="today" /></>}
+        title="Cash & expenses"
+        subtitle={<>Cash with each person now: opening + cash in − cash out = closing · <Today fallback="today" /></>}
+        actions={<NewExpenseButton />}
       />
+      <CashExpensesSwitch show="cash" />
       <Suspense fallback={<ListSkeleton />}>
         <CashSummary />
       </Suspense>

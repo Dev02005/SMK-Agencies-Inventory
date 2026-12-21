@@ -43,6 +43,8 @@ export type Section = {
   /** Who sees this section in the navigation: the same roles that may open it (lib/access.ts). */
   roles: Role[];
   action?: { label: string; href: string };
+  /** A tab inside another menu item (Expenses sits in Cash & expenses): no menu entry or card of its own, and that item stays lit on it. */
+  inside?: string;
 };
 
 const everyone = allRoles;
@@ -122,8 +124,8 @@ const sections: Section[] = [
   },
   {
     href: "/money/cash",
-    title: "Staff cash",
-    description: "Daily cash book for each employee",
+    title: "Cash & expenses",
+    description: "Cash with each staff member, and money spent by head",
     icon: HandCoins,
     tone: "green",
     roles: rolesFor("/money/cash"),
@@ -136,6 +138,7 @@ const sections: Section[] = [
     tone: "green",
     roles: rolesFor("/money/expenses"),
     action: { label: "New expense", href: "/money/expenses/new" },
+    inside: "/money/cash",
   },
   {
     href: "/money/ageing",
@@ -229,7 +232,7 @@ export const sidebarGroups: { label?: string; icon?: LucideIcon; tone?: Tone; it
   { items: [home] },
   { label: "Sales", tone: "saffron", icon: Store, items: ["/sales", "/orders", "/quotations", "/leads"].map(byHref) },
   { label: "Inventory", tone: "teal", icon: Warehouse, items: ["/purchases", "/stock"].map(byHref) },
-  { label: "Money", tone: "green", icon: IndianRupee, items: ["/money", "/money/cash", "/money/expenses", "/money/ageing"].map(byHref) },
+  { label: "Money", tone: "green", icon: IndianRupee, items: ["/money", "/money/cash", "/money/ageing"].map(byHref) },
   { label: "Customers", tone: "amber", icon: Contact, items: ["/parties", "/customer-app"].map(byHref) },
   { label: "Team", tone: "purple", icon: BriefcaseBusiness, items: ["/attendance", "/fleet", "/people"].map(byHref) },
   { label: "Insights", tone: "sky", icon: ChartColumn, items: ["/analytics", "/reports"].map(byHref) },
@@ -305,6 +308,9 @@ export function tabsForUser(role: Role, accessPaths?: string[]): Tab[] {
 
 /** The most specific nav href that matches the current path ("/money/cash" beats "/money"). */
 export function activeHref(pathname: string, hrefs: string[]): string | undefined {
+  // A tab inside another item (/money/expenses inside /money/cash) lights that item.
+  const tab = sections.find((s) => s.inside && (pathname === s.href || pathname.startsWith(s.href + "/")) && !hrefs.includes(s.href));
+  if (tab?.inside) pathname = tab.inside;
   return hrefs
     .filter((href) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/")))
     .sort((a, b) => b.length - a.length)[0];

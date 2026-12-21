@@ -21,7 +21,7 @@ export const metadata: Metadata = { title: "Cash book" };
 export default function CashBookPage({ params, searchParams }: PageProps<"/money/cash/[holder]">) {
   return (
     <div className="animate-fade-up">
-      <BackLink href="/money/cash">Staff cash</BackLink>
+      <BackLink href="/money/cash">Cash & expenses</BackLink>
       <Suspense fallback={<ListSkeleton rows={8} />}>
         <CashBook params={params} searchParams={searchParams} />
       </Suspense>

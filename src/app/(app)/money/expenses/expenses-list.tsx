@@ -1,6 +1,7 @@
 "use client";
 
 import { Camera } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { StatCard, StatRow } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
@@ -47,6 +48,15 @@ export function ExpensesList({
         onDelete={canDelete ? () => deleteMoneyRecordAction("expense", e.id) : undefined}
       />
     ) : null;
+  // Cash expenses open the cash book of the person who paid (Staff cash tab); bank ones just name the bank.
+  const paidFrom = (e: Row) =>
+    e.paidFrom === "cash" ? (
+      <Link href={`/money/cash/${e.paidBy ?? "office"}`} className="hover:text-link hover:underline">
+        {e.paidFromLabel}
+      </Link>
+    ) : (
+      e.paidFromLabel
+    );
   const [head, setHead] = useState<ExpenseHead | "all">("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("oldest");
@@ -134,7 +144,7 @@ export function ExpensesList({
           value: formatINR(e.amount),
           meta: (
             <span className="flex items-center gap-1">
-              <span className="text-[12px] text-ink-secondary">{e.paidFromLabel}</span>
+              <span className="text-[12px] text-ink-secondary">{paidFrom(e)}</span>
               {actions(e)}
             </span>
           ),
@@ -144,7 +154,7 @@ export function ExpensesList({
           { key: "head", header: "Head", cell: (e) => <Chip>{labelOf(e)}</Chip> },
           { key: "what", header: "Description", cell: (e) => e.description },
           { key: "tag", header: "For", cell: (e) => e.tag?.label ?? "–", className: "hidden text-ink-secondary lg:table-cell" },
-          { key: "from", header: "Paid from", cell: (e) => e.paidFromLabel, className: "hidden text-ink-secondary xl:table-cell" },
+          { key: "from", header: "Paid from", cell: paidFrom, className: "hidden whitespace-nowrap text-ink-secondary md:table-cell" },
           {
             key: "photo",
             header: "",
