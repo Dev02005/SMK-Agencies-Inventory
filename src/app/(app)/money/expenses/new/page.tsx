@@ -38,6 +38,7 @@ async function FormForToday({ searchParams }: { searchParams: PageProps<"/money/
       startFrom={typeof from === "string" ? from : undefined}
       heads={heads}
       paidFrom={[
+        { value: "cash:office", label: "Cash · Admin" },
         ...holders.map((h) => ({ value: `cash:${h.holder}`, label: `Cash · ${h.name} (has ${formatINR(h.closing)})` })),
         ...banks.map((b) => ({
           value: b.id,

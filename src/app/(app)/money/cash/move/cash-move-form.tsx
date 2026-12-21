@@ -18,7 +18,7 @@ type Option = { value: string; label: string; has?: number };
 export type CashMoveOptions = {
   holders: Option[];
   banks: Option[];
-  /** The signed-in person's own cash (the office box for the admins). */
+  /** The signed-in person's own cash ("office", the admin, for the admins). */
   me: string;
   /** The admins and the office record any movement; other staff only give their own cash. */
   canRecordAny: boolean;
@@ -50,7 +50,7 @@ function Side({ label, who, now, change }: { label: string; who?: Option; now?: 
 }
 
 /**
- * Give cash to someone, take it back, submit it to the office or deposit it in a bank. Shows what each side holds
+ * Give cash to someone, take it back, submit it to the admin or deposit it in a bank. Shows what each side holds
  * before and after, so a wrong amount is seen before it is saved; the server checks it again against the dates.
  */
 export function CashMoveForm({
@@ -69,11 +69,9 @@ export function CashMoveForm({
   const id = useId();
   const toast = useToast();
   const router = useRouter();
-  const { holders, banks, me, canRecordAny, canAddNewCash, today } = options;
+  const { holders, banks, me, canRecordAny, today } = options;
 
-  const fromChoices: Option[] = canRecordAny
-    ? [...(canAddNewCash ? [{ value: ADMIN_CASH, label: "Admin: new cash (not from anyone's cash)" }] : []), ...holders, ...banks]
-    : holders.filter((h) => h.value === me);
+  const fromChoices: Option[] = canRecordAny ? [...holders, ...banks] : holders.filter((h) => h.value === me);
   const valid = (v: string | undefined, list: Option[]) => (v && list.some((o) => o.value === v) ? v : undefined);
 
   const [from, setFrom] = useState(() => valid(initial?.from, fromChoices) ?? valid(startFrom, fromChoices) ?? (canRecordAny ? OFFICE : me));
@@ -110,7 +108,7 @@ export function CashMoveForm({
               ? "The date can't be after today."
               : null;
 
-  const kind = !to ? "Cash" : to === OFFICE ? "Submit to the office" : to.startsWith("bank:") ? "Deposit in the bank" : from === OFFICE || from === ADMIN_CASH ? "Give cash" : "Hand over cash";
+  const kind = !to ? "Cash" : to === OFFICE ? "Submit to the admin" : to.startsWith("bank:") ? "Deposit in the bank" : from === OFFICE || from === ADMIN_CASH ? "Give cash" : "Hand over cash";
 
   async function save() {
     if (missing || saving) return;

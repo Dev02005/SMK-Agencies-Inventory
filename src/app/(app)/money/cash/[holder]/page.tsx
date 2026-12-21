@@ -33,8 +33,8 @@ export default function CashBookPage({ params, searchParams }: PageProps<"/money
 
 const signed = (n: number) => (n >= 0 ? `+ ${formatINR(n)}` : `− ${formatINR(-n)}`);
 
-/** Where a line's name points: a person's or the office's cash book. */
-const holderHref = (holder?: string) => (holder && !holder.startsWith("bank:") && holder !== "admin" ? `/money/cash/${holder}` : undefined);
+/** Where a line's name points: a staff member's cash book (the admin and banks have none). */
+const holderHref = (holder?: string) => (holder && !holder.startsWith("bank:") && holder !== "admin" && holder !== "office" ? `/money/cash/${holder}` : undefined);
 
 /** One line of the denomination: + or −, its total, and who or what it was with underneath. */
 function Line({ sign, label, line }: { sign: "+" | "−"; label: string; line: CashStatementLine }) {
@@ -76,7 +76,6 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
   const [book, me, choices] = await Promise.all([getCashBook(holder, { from: dates.from, to: dates.to }), getCurrentUser(), getExpenseCashChoices()]);
   if (!book) notFound();
   const s = book.statement;
-  const isOffice = book.holder === "office";
   const admin = me.role === "owner" || me.role === "office";
   const own = me.id === book.holder;
   const canSpend = choices.holders.some((h) => h.holder === book.holder);
@@ -100,18 +99,18 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
       />
     ) : null;
 
-  const withWord = isOffice ? "In the office box" : "With them";
-  const holding = isOffice ? "in the office box" : `with ${book.name}`;
+  const withWord = "With them";
+  const holding = `with ${book.name}`;
 
   return (
     <>
       <PageHeader
         title={book.name}
-        subtitle={isOffice ? "Office cash box" : `${roleLabels[book.role]} · holds ${formatINR(book.days[0]?.closing ?? 0)} now`}
+        subtitle={`${roleLabels[book.role]} · holds ${formatINR(book.days[0]?.closing ?? 0)} now`}
         actions={
           <div className="flex flex-wrap gap-2">
-            {admin && !isOffice && <ButtonLink href={`/money/cash/move?from=office&to=${book.holder}`}>Give cash</ButtonLink>}
-            {admin && !isOffice && (
+            {admin && <ButtonLink href={`/money/cash/move?from=office&to=${book.holder}`}>Give cash</ButtonLink>}
+            {admin && (
               <ButtonLink variant="secondary" href={`/money/cash/move?from=${book.holder}&to=office`}>
                 Take back
               </ButtonLink>
@@ -122,7 +121,7 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
               </ButtonLink>
             )}
             {(admin || canSpend) && (
-              <ButtonLink variant={admin && !isOffice ? "secondary" : "primary"} href={`${admin ? "/money/expenses/new" : "/money/cash/expense"}?from=cash:${book.holder}`}>
+              <ButtonLink variant={admin ? "secondary" : "primary"} href={`${admin ? "/money/expenses/new" : "/money/cash/expense"}?from=cash:${book.holder}`}>
                 Add expense
               </ButtonLink>
             )}
@@ -146,11 +145,11 @@ async function CashBook({ params, searchParams }: Pick<PageProps<"/money/cash/[h
             <span className="text-[16px] font-medium tabular-nums text-ink">{formatINR(s.opening)}</span>
           </li>
           <Line sign="+" label="Collected from customers" line={s.collected} />
-          <Line sign="+" label={isOffice ? "Received from staff and the admin" : "Received (given to them)"} line={s.received} />
+          <Line sign="+" label="Received (given to them)" line={s.received} />
           <Line sign="−" label="Spent on expenses" line={s.spent} />
           <Line sign="−" label="Paid to suppliers" line={s.paid} />
           <Line sign="−" label="Given to others" line={s.given} />
-          <Line sign="−" label="Submitted to the office" line={s.submitted} />
+          <Line sign="−" label="Submitted to the admin" line={s.submitted} />
           <Line sign="−" label="Deposited in banks" line={s.deposited} />
           <li className="flex items-baseline justify-between gap-3 pt-3">
             <span className="text-[16px] font-semibold text-ink">{s.to ? `${withWord} on ${formatDate(s.to)}` : `${withWord} now`}</span>

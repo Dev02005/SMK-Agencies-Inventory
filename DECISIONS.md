@@ -272,7 +272,7 @@ A read that can't reach Supabase tries once more, then uses the copy already loa
 Staff cash (who holds the cash) and Expenses (what it was spent on) share one menu item and switch between /money/cash and /money/expenses; they are not merged into one list, because handovers would look like spending and both totals would go wrong. A section marked `inside` in lib/sections.ts gets no menu entry or More card of its own and lights its parent item.
 
 ## 2026-12-22: Staff cash rules
-- Cash moved between people is its own record (cash-handovers.json: from, to, amount, date, who recorded it). "office" is the office box; the owner and admins' cash is the office box; "bank:<id>" is a deposit or a withdrawal; "admin" is new cash an admin puts in.
+- Cash moved between people is its own record (cash-handovers.json: from, to, amount, date, who recorded it). "office" is now the admin (no office cash box, not counted: cash leaves the staff books when submitted to the admin and enters them when the admin gives it); the owner and admins' cash is the admin's; "bank:<id>" is a deposit or a withdrawal; "admin" is new cash an admin puts in.
 - Sums are added in whole paise. A save that would leave anyone (not banks) below zero on any day from its date on is refused; a day already short only blocks a change that makes it shorter.
 - Staff without Banks access record cash receipts only, as collected by themselves. Expenses a manager records from their own cash or cash they gave someone are "pending" and count nowhere until the owner approves; pending ones still count as claims when checking for a shortfall.
 - Lorries in Sales go by receivedOn (falls back to invoiceDate).

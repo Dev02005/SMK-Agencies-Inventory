@@ -51,7 +51,8 @@ async function Form({ params }: { params: PageProps<"/money/expenses/[id]/edit">
         today={todayISO()}
         heads={heads}
         paidFrom={[
-          ...holders.map((h) => ({ value: `cash:${h.holder}`, label: `Cash · ${h.name} (has ${formatINR(h.closing)})` })),
+          { value: "cash:office", label: "Cash · Admin" },
+        ...holders.map((h) => ({ value: `cash:${h.holder}`, label: `Cash · ${h.name} (has ${formatINR(h.closing)})` })),
           ...banks.map((b) => ({
             value: b.id,
             label: [b.name, b.accountNo, b.ifsc && `IFSC ${b.ifsc}`, b.firmName].filter(Boolean).join(" · "),

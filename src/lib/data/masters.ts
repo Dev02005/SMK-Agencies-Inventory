@@ -70,7 +70,7 @@ loadFleet();
 
 // ── Cash and banks ───────────────────────────────────────────────────────────
 
-/** The office's cash box, as a cash holder. */
+/** The admin's cash as a cash holder id (there is no office cash box; the admin's cash isn't counted). */
 export const OFFICE = "office";
 
 /** Who is holding the cash from a receipt: the field staff member who collected it, otherwise the office. */

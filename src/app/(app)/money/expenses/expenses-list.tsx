@@ -50,8 +50,8 @@ export function ExpensesList({
     ) : null;
   // Cash expenses open the cash book of the person who paid (Staff cash tab); bank ones just name the bank.
   const paidFrom = (e: Row) =>
-    e.paidFrom === "cash" ? (
-      <Link href={`/money/cash/${e.paidBy ?? "office"}`} className="hover:text-link hover:underline">
+    e.paidFrom === "cash" && e.paidBy && e.paidBy !== "office" ? (
+      <Link href={`/money/cash/${e.paidBy}`} className="hover:text-link hover:underline">
         {e.paidFromLabel}
       </Link>
     ) : (

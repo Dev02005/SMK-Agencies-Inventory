@@ -266,7 +266,7 @@ export function PaymentForm({
                 label={isReceipt ? "Collected by" : "Paid by"}
                 value={collectedBy}
                 onChange={setCollectedBy}
-                options={[{ value: "", label: "At the office" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]}
+                options={[{ value: "", label: "Admin" }, ...staff.map((s) => ({ value: s.id, label: s.name }))]}
               />
             </Field>
           )}

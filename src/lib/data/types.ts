@@ -317,7 +317,7 @@ export type Ageing = { "0-7": number; "8-30": number; "31-60": number; "61-90": 
 
 // ── Phase 2: money ───────────────────────────────────────────────────────────
 
-/** "office" is the office cash box; anything else is a profile id. */
+/** "office" is the admin (not counted: there is no office cash box); "bank:<id>" a bank; anything else is a profile id. */
 export type CashHolder = string;
 
 /**

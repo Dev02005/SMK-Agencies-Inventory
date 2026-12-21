@@ -32,7 +32,7 @@ async function Form({ searchParams }: { searchParams: PageProps<"/money/cash/mov
       <PageHeader
         back={<BackLink href={backHref}>Cash & expenses</BackLink>}
         title={options.canRecordAny ? "Give or take back cash" : "Hand over cash"}
-        subtitle={options.canRecordAny ? "Every rupee moved between people is written down, so each person's cash tallies." : "Give the cash you hold to the office or to someone else."}
+        subtitle={options.canRecordAny ? "Every rupee moved between people is written down, so each person's cash tallies." : "Give the cash you hold to the admin or to someone else."}
       />
       <CashMoveForm options={options} startFrom={from} startTo={to} backHref={backHref} />
     </>

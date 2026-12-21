@@ -2316,8 +2316,10 @@ const toPaise = (rupees: number) => Math.round(rupees * 100);
 const fromPaise = (paise: number) => paise / 100;
 
 /**
- * Whose cash a person's money is. The owner and the admins keep the business's cash in the office box; every other
- * staff member holds their own, also one no longer on the staff list, so their cash never drops out of the count.
+ * Whose cash a person's money is. There is no office cash box: cash with the owner and the admins is "the admin"
+ * (kept as the holder id "office" in older records) and is not counted; it leaves the staff books when submitted and
+ * enters them when given. Every other staff member holds their own, also one no longer on the staff list, so their
+ * cash never drops out of the count.
  */
 function cashHolderFor(id: string | undefined): CashHolder {
   if (!id || id === base.OFFICE || id === "u-office" || id === "u-owner") return base.OFFICE;
@@ -2326,8 +2328,7 @@ function cashHolderFor(id: string | undefined): CashHolder {
 }
 
 function holderName(holder: CashHolder) {
-  if (holder === base.OFFICE) return "Office cash";
-  if (holder === ADMIN_CASH) return "Admin (new cash)";
+  if (holder === base.OFFICE || holder === ADMIN_CASH) return "Admin";
   if (holder.startsWith("bank:")) return base.bankAccounts.find((a) => `bank:${a.id}` === holder)?.name ?? "Bank";
   return base.profiles.find((p) => p.id === holder)?.fullName ?? "Former staff";
 }
@@ -2351,10 +2352,10 @@ function cashEntries(holder: CashHolder, withPending = false): CashEntry[] {
     const record = { type: "handover" as const, id: h.id };
     if (from === holder) {
       const toBank = to.startsWith("bank:");
-      const verb = toBank ? "Deposited in" : to === base.OFFICE ? "Submitted to" : "Given to";
-      entries.push({ date: h.date, kind: toBank ? "deposit" : "handover_out", description: `${verb} ${holderName(to)}${note}`, amount: -h.amount, with: holderName(to), withHolder: to, record });
+      const words = toBank ? `Deposited in ${holderName(to)}` : to === base.OFFICE ? "Submitted to the admin" : `Given to ${holderName(to)}`;
+      entries.push({ date: h.date, kind: toBank ? "deposit" : "handover_out", description: `${words}${note}`, amount: -h.amount, with: holderName(to), withHolder: to, record });
     } else {
-      const words = from === ADMIN_CASH ? "New cash from the admin" : from.startsWith("bank:") ? `Drawn from ${holderName(from)}` : `Received from ${holderName(from)}`;
+      const words = from === ADMIN_CASH || from === base.OFFICE ? "Given by the admin" : from.startsWith("bank:") ? `Drawn from ${holderName(from)}` : `Received from ${holderName(from)}`;
       entries.push({ date: h.date, kind: "handover_in", description: `${words}${note}`, amount: h.amount, with: holderName(from), withHolder: from, record });
     }
   }
@@ -2443,15 +2444,15 @@ function nextDay(iso: string) {
 }
 
 /**
- * Everyone who holds business cash: the office box, sales and collection staff, godown staff and drivers, and anyone
- * else who has ever had cash recorded against them (office staff who collected, someone no longer on the staff list).
+ * Everyone who holds business cash: sales and collection staff, godown staff and drivers, and anyone else who has ever
+ * had cash recorded against them (office staff who collected, someone no longer on the staff list). The admin is not
+ * one: there is no office cash box.
  */
 function cashHolders(): { holder: CashHolder; name: string; role: Role }[] {
   const list: { holder: CashHolder; name: string; role: Role }[] = [
-    { holder: base.OFFICE, name: "Office cash", role: "office" },
     ...base.profiles.filter((p) => p.role === "field" || p.role === "godown" || p.role === "driver").map((p) => ({ holder: p.id, name: p.fullName, role: p.role })),
   ];
-  const listed = new Set(list.map((h) => h.holder));
+  const listed = new Set<string>([base.OFFICE, ...list.map((h) => h.holder)]);
   const touched = [
     ...localReceipts().filter((r) => r.mode === "cash").map((r) => cashHolderFor(r.collectedBy)),
     ...localHandovers().flatMap((h) => [cashHolderFor(h.from), cashHolderFor(h.to)]),
@@ -2576,7 +2577,8 @@ function cashShortfall(drop: { type: NonNullable<CashEntry["record"]>["type"]; i
   const holders = new Set(add.map((a) => a.holder));
   if (drop) for (const h of cashHolders()) if (cashEntries(h.holder, true).some(isDropped)) holders.add(h.holder);
   for (const holder of holders) {
-    if (holder === ADMIN_CASH || holder.startsWith("bank:")) continue;
+    // The admin's cash and banks aren't counted here: only staff cash must never go below zero.
+    if (holder === ADMIN_CASH || holder === base.OFFICE || holder.startsWith("bank:")) continue;
     // Expenses waiting for approval count here as claims on the cash, so approving them can never leave anyone short.
     const before = cashEntries(holder, true);
     const changed = [...before.filter(isDropped), ...add.filter((a) => a.holder === holder)];
@@ -2618,7 +2620,7 @@ function cleanDate(date: unknown, allowFuture = false): string {
   return date;
 }
 
-/** A cash holder someone can be: the office, or a staff member on the list who isn't an admin. */
+/** A cash holder someone can be: the admin, or a staff member on the list who isn't an admin. */
 function isStaffHolder(id: string) {
   return id === base.OFFICE || base.profiles.some((p) => p.id === id && p.role !== "owner");
 }
@@ -2633,8 +2635,8 @@ function checkedHandover(me: Profile, input: { date: string; from: string; to: s
   const to = cashHolderFor(input.to);
   if (from === to) throw new Error("Choose two different people.");
   const bankOk = (h: string) => h.startsWith("bank:") && base.bankAccounts.some((a) => `bank:${a.id}` === h && a.scope === "business");
-  if (from === ADMIN_CASH) {
-    if (me.role !== "owner") throw new Error("Only the admin puts in new cash.");
+  if (from === ADMIN_CASH || from === base.OFFICE) {
+    if (!recordsAnyCash(me)) throw new Error("Only the admin gives cash.");
   } else if (from.startsWith("bank:")) {
     if (!handlesBanks(me) || !bankOk(from)) throw new Error("Only the admin draws cash from a bank.");
   } else if (!isStaffHolder(from)) throw new Error("Choose who the cash is from.");
@@ -2713,7 +2715,11 @@ export async function getMoneyAbilities() {
 export async function getCashMoveOptions() {
   await live();
   const me = await getCurrentUser();
-  const holders = (await getCashSummary()).map((h) => ({ value: h.holder, label: h.name, role: h.role, has: h.closing }));
+  // The admin first (no balance: the admin's cash isn't counted), then every staff member with what they hold now.
+  const holders = [
+    { value: base.OFFICE, label: "Admin", role: "owner" as Role, has: undefined as number | undefined },
+    ...(await getCashSummary()).map((h) => ({ value: h.holder, label: h.name, role: h.role, has: h.closing as number | undefined })),
+  ];
   const banks = handlesBanks(me)
     ? base.bankAccounts.filter((a) => a.scope === "business").map((a) => ({ value: `bank:${a.id}`, label: a.name, has: undefined as number | undefined }))
     : [];
@@ -2806,7 +2812,7 @@ function checkedExpense(me: Profile, input: Omit<Expense, "id" | "expenseNo">, o
   if (!input.description?.trim()) throw new Error("Say what it was for.");
   const fromCash = input.paidFrom === "cash";
   if (!fromCash && (!direct || !handlesBanks(me))) throw new Error("Expenses from a bank are recorded by the admin.");
-  // Paid from someone's cash: the office box, or a staff member (an admin's own cash is the office box).
+  // Paid from someone's cash: the admin's (not counted), or a staff member's.
   const paidBy = fromCash ? cashHolderFor(input.paidBy ?? (direct ? undefined : me.id)) : undefined;
   if (paidBy && paidBy !== base.OFFICE && !isStaffHolder(paidBy)) throw new Error("Choose whose cash paid it.");
   if (!direct && (!paidBy || !spendableBy(me).includes(paidBy))) throw new Error("You can record expenses only from your own cash, or from cash you gave someone.");
