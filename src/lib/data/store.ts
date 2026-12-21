@@ -116,6 +116,11 @@ async function call(fn: "ska_records_since" | "ska_save_records", args: Record<s
   return response.json();
 }
 
+/** A dropped or slow connection rather than an answer from the database: safe to read again. */
+function isNetworkError(e: unknown) {
+  return e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError" || e.message === "fetch failed");
+}
+
 /**
  * Online: fetches the records changed since this server last looked, then rebuilds the lists if any did.
  * Concurrent calls coalesce onto one network request, and read syncs within SYNC_TTL_MS reuse the fresh in-memory
@@ -130,7 +135,22 @@ export async function syncRecords(force = false) {
   }
   const run = (async () => {
     const first = since < 0;
-    const rows = (await call("ska_records_since", { p_since: Math.max(since, 0) })) as { name: string; data: unknown; version: number }[];
+    const readSince = async () => (await call("ska_records_since", { p_since: Math.max(since, 0) })) as { name: string; data: unknown; version: number }[];
+    let rows: Awaited<ReturnType<typeof readSince>>;
+    try {
+      rows = await readSince();
+    } catch (e) {
+      // A short internet drop: read once more. If it still fails and the lists are already loaded, a page shows that
+      // copy instead of an error (and the next view tries again); a save (force) never goes ahead on an old copy.
+      if (!isNetworkError(e)) throw e;
+      try {
+        rows = await readSince();
+      } catch (again) {
+        if (force || first || !isNetworkError(again)) throw again;
+        console.warn("The records database could not be reached; showing the records already loaded.", again);
+        return;
+      }
+    }
     let changed = first;
     for (const row of rows) {
       since = Math.max(since, row.version);
