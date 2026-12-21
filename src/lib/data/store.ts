@@ -32,6 +32,11 @@ const held = new Map<string, { data: unknown; version: number }>();
 // The newest version this server has fetched; -1 until the first fetch, and again after a save that didn't go through.
 let since = -1;
 const SYNC_TTL_MS = 3_000;
+/**
+ * How old the loaded copy may be and still stand in when the database can't be reached. Kept short: sign-in codes and
+ * PINs are read through the same copy, so a long outage must fail rather than check them against old records.
+ */
+const OFFLINE_GRACE_MS = 60_000;
 let lastSyncedAt = 0;
 let inFlightSync: Promise<void> | null = null;
 let pending: { name: string; data: unknown; base: number }[] = [];
@@ -140,13 +145,14 @@ export async function syncRecords(force = false) {
     try {
       rows = await readSince();
     } catch (e) {
-      // A short internet drop: read once more. If it still fails and the lists are already loaded, a page shows that
-      // copy instead of an error (and the next view tries again); a save (force) never goes ahead on an old copy.
+      // A short internet drop: read once more. If it still fails and the lists were loaded within the last minute, a
+      // page shows that copy instead of an error (and the next view tries again); a save (force) never goes ahead on an
+      // old copy, and an older copy is never used.
       if (!isNetworkError(e)) throw e;
       try {
         rows = await readSince();
       } catch (again) {
-        if (force || first || !isNetworkError(again)) throw again;
+        if (force || first || !isNetworkError(again) || Date.now() - lastSyncedAt > OFFLINE_GRACE_MS) throw again;
         console.warn("The records database could not be reached; showing the records already loaded.", again);
         return;
       }

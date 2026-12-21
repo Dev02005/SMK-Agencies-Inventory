@@ -264,3 +264,6 @@
 - Why: bills are made by staff from orders with rates that change, so a discount is safest applied by them on the bill; points at ordering is how it already worked.
 - [2026-12-21] Offers and loyalty points share one Customer app tab (Offers & points); offer products are picked category > brand > type and stored as product ids (a whole brand is all its ids at the time of saving, so a type added later is not in an older offer).
 - [2026-12-21] No giving or taking away points by hand (owner removed it): points come only from orders and offer points, tied to their order.
+
+## 2026-12-21: Records reads during an internet drop
+A read that can't reach Supabase tries once more, then uses the copy already loaded, but only if that copy is under a minute old. Sign-in codes and PINs are checked against the same copy, so a longer outage fails instead of checking them against old records. Saves never use the old copy.
