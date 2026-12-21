@@ -2104,7 +2104,9 @@ export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Prom
   if (input.mode !== "cash" && !handlesBanks(me)) throw new Error("Bank payments are made by the admin.");
   const amount = cleanAmount(input.amount);
   const date = cleanDate(input.date, true);
-  const paidBy = input.mode === "cash" && input.paidBy && base.profiles.some((p) => p.id === input.paidBy) ? input.paidBy : undefined;
+  const named = input.mode === "cash" && input.paidBy && base.profiles.some((p) => p.id === input.paidBy) ? input.paidBy : undefined;
+  // Only the admins and the office pay out of someone else's cash; anyone else given Payments pays from their own.
+  const paidBy = input.mode !== "cash" ? undefined : recordsAnyCash(me) ? named : me.id;
   const firms = await loadFirms();
   return saving(() => {
     if (input.mode === "cash") {
@@ -2655,6 +2657,7 @@ export async function getCashHandover(id: string): Promise<CashHandoverView | un
 export async function addCashHandover(input: { date: string; from: string; to: string; amount: number; note?: string }): Promise<CashHandover> {
   await live();
   const me = await getCurrentUser();
+  if (!canUserOpen(me.role, "/money/cash", me.accessPaths)) throw new Error("You can't record cash moves.");
   return saving(() => {
     const h = checkedHandover(me, input);
     const problem = cashShortfall(null, [
