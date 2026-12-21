@@ -3,25 +3,17 @@
 import { Plus, UserPlus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { UserAccessFields } from "@/components/people/user-access-fields";
+import { RolePicker, Step, UserAccessFields } from "@/components/people/user-access-fields";
 import { Button } from "@/components/ui/button";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
-import { FilterChips } from "@/components/ui/filters";
 import { useToast } from "@/components/ui/toast";
 import type { Role } from "@/lib/data/types";
 import { roleLabels } from "@/lib/labels";
 import { typedMobile } from "@/lib/mobile";
 import { createUserAction } from "./actions";
 
-const roleChoices: { value: Role; label: string; defaultDesignation: string }[] = [
-  { value: "office", label: roleLabels.office, defaultDesignation: "Office staff" },
-  { value: "field", label: roleLabels.field, defaultDesignation: "Sales & collection" },
-  { value: "godown", label: roleLabels.godown, defaultDesignation: "Godown in-charge" },
-  { value: "driver", label: roleLabels.driver, defaultDesignation: "Driver" },
-  { value: "owner", label: "Admin (full access)", defaultDesignation: "Admin" },
-];
-
-const defaultDesignationFor = (role: Role) => roleChoices.find((r) => r.value === role)?.defaultDesignation ?? "Staff";
+/** A title to suggest (only shown as a hint): what they're called if the owner leaves it empty. */
+const titleHint = (role: Role | null) => (role === "owner" ? "Admin" : role ? roleLabels[role] : "e.g. Account manager");
 
 /** Shared Add user / Add person button + modal dialog for Settings › Users & roles and Records › People. */
 export function AddUserButton({
@@ -37,9 +29,9 @@ export function AddUserButton({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
-  const [role, setRole] = useState<Role>("office");
-  const [designation, setDesignation] = useState(defaultDesignationFor("office"));
-  const [customDesignation, setCustomDesignation] = useState(false);
+  // Nothing is chosen at first: the details for a main work show once it is picked.
+  const [role, setRole] = useState<Role | null>(null);
+  const [designation, setDesignation] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [godownIds, setGodownIds] = useState<string[]>([]);
@@ -56,9 +48,8 @@ export function AddUserButton({
 
   function reset() {
     setName("");
-    setRole("office");
-    setDesignation(defaultDesignationFor("office"));
-    setCustomDesignation(false);
+    setRole(null);
+    setDesignation("");
     setMobile("");
     setEmail("");
     setGodownIds([]);
@@ -72,18 +63,23 @@ export function AddUserButton({
   }
 
   function pickRole(next: Role) {
+    if (next === role) return;
     setRole(next);
-    if (!customDesignation) {
-      setDesignation(defaultDesignationFor(next));
-    }
-    if (next !== "godown") setGodownIds([]);
+    // A new main work starts from its usual screens.
+    setAccessPaths(null);
+    if (next === "owner" || next === "driver") setGodownIds([]);
   }
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (pending) return;
+    if (!role) {
+      setProblem("Pick their main work.");
+      return;
+    }
     setProblem(null);
     startTransition(async () => {
+      // An empty title becomes the main work's name on the server.
       const res = await createUserAction({ name, role, designation, mobile, email, godownIds, accessPaths });
       if (!res.ok) {
         setProblem(res.problem);
@@ -111,9 +107,9 @@ export function AddUserButton({
           if (e.target === dialogRef.current) close();
         }}
         aria-labelledby={`${id}-title`}
-        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-[580px] overflow-y-auto rounded-2xl border border-hairline bg-card p-0 text-ink shadow-xl backdrop:bg-black/40"
+        className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-[640px] overflow-y-auto rounded-2xl border border-hairline bg-card p-0 text-ink shadow-xl backdrop:bg-black/40"
       >
-        <form onSubmit={submit} className="space-y-4 p-5 md:p-6">
+        <form onSubmit={submit} className="space-y-6 p-5 md:p-6">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent-soft text-accent">
@@ -136,6 +132,8 @@ export function AddUserButton({
             </button>
           </div>
 
+          <Step n={1} title="About them">
+          <div className="space-y-4">
           <Field label="Full name" htmlFor={`${id}-name`}>
             <input
               id={`${id}-name`}
@@ -149,24 +147,14 @@ export function AddUserButton({
             />
           </Field>
 
-          <FilterChips<Role>
-            label="Role"
-            value={role}
-            onChange={pickRole}
-            options={roleChoices.map((r) => ({ value: r.value, label: r.label }))}
-          />
-
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Designation" htmlFor={`${id}-desig`}>
+            <Field label="Title (optional)" htmlFor={`${id}-desig`} hint="Only how you address them.">
               <input
                 id={`${id}-desig`}
                 className={inputClass}
                 value={designation}
-                onChange={(e) => {
-                  setDesignation(e.target.value);
-                  setCustomDesignation(true);
-                }}
-                placeholder="e.g. Retail manager"
+                onChange={(e) => setDesignation(e.target.value)}
+                placeholder={titleHint(role)}
                 maxLength={40}
                 autoCapitalize="words"
               />
@@ -196,14 +184,23 @@ export function AddUserButton({
             />
           </Field>
 
-          <UserAccessFields
-            role={role}
-            accessPaths={accessPaths}
-            onChangeAccess={setAccessPaths}
-            godowns={godowns}
-            assignedGodownIds={godownIds}
-            onChangeGodowns={setGodownIds}
-          />
+          </div>
+          </Step>
+
+          <Step n={2} title="Main work" hint="This decides what they can open.">
+            <RolePicker role={role} onChange={pickRole} />
+          </Step>
+
+          {role && (
+            <UserAccessFields
+              role={role}
+              accessPaths={accessPaths}
+              onChangeAccess={setAccessPaths}
+              godowns={godowns}
+              assignedGodownIds={godownIds}
+              onChangeGodowns={setGodownIds}
+            />
+          )}
 
           {problem && (
             <p role="alert" className="rounded-xl bg-danger/10 px-3.5 py-2.5 text-[13px] font-medium text-danger">
@@ -215,7 +212,7 @@ export function AddUserButton({
             <Button type="button" variant="plain" onClick={close} disabled={pending}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || name.trim().length < 2 || mobile.length !== 10}>
+            <Button type="submit" disabled={pending || !role || name.trim().length < 2 || mobile.length !== 10}>
               {pending ? "Adding…" : label}
             </Button>
           </div>

@@ -3,12 +3,11 @@
 import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useState, useTransition } from "react";
-import { UserAccessFields } from "@/components/people/user-access-fields";
+import { RolePicker, Step, UserAccessFields } from "@/components/people/user-access-fields";
 import { SectionCard } from "@/components/ui/blocks";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { AffixInput, Field, inputClass } from "@/components/ui/field";
-import { FilterChips } from "@/components/ui/filters";
 import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import { defaultPathsForRole, hasMappingPermission } from "@/lib/access";
@@ -19,14 +18,6 @@ import { updateStaff } from "./actions";
 
 export type VehicleOption = { id: string; label: string; hint?: string };
 export type GodownOption = { id: string; name: string };
-
-const roleOptions: { value: Role; label: string }[] = [
-  { value: "office", label: roleLabels.office },
-  { value: "field", label: roleLabels.field },
-  { value: "godown", label: roleLabels.godown },
-  { value: "driver", label: roleLabels.driver },
-  { value: "owner", label: "Admin (full access)" },
-];
 
 /**
  * The owner's card on a person's profile: view & edit name, role, mobile, email, designation,
@@ -75,7 +66,7 @@ export function StaffEditor({
       : mobile.length !== 10
         ? "Enter the 10-digit mobile number."
         : designation.trim().length < 2
-          ? "Enter the designation."
+          ? "Enter their title, like Account manager."
           : undefined;
 
   function reset() {
@@ -140,7 +131,7 @@ export function StaffEditor({
           <Row label="Role" value={roleLabels[person.role]} />
           <Row label="Mobile" value={person.mobile ? `+91 ${person.mobile}` : "Not set"} warn={person.mobile.length !== 10} />
           <Row label="Email" value={person.email || "Not set"} />
-          <Row label="Designation" value={person.designation} />
+          <Row label="Title" value={person.designation} />
           <div className="flex items-center justify-between gap-4">
             <dt className="text-ink-secondary">Screen access</dt>
             <dd>
@@ -167,12 +158,13 @@ export function StaffEditor({
   return (
     <SectionCard title="Edit details, role & access">
       <form
-        className="space-y-4"
+        className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault();
           save();
         }}
       >
+        <Step n={1} title="About them">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" htmlFor={`${id}-name`}>
             <input id={`${id}-name`} className={inputClass} maxLength={60} value={name} onChange={(e) => (setName(e.target.value), setProblem(undefined))} autoFocus />
@@ -187,39 +179,47 @@ export function StaffEditor({
               onChange={(e) => (setMobile(typedMobile(e.target.value)), setProblem(undefined))}
             />
           </Field>
-          <Field label="Designation" htmlFor={`${id}-designation`}>
-            <input id={`${id}-designation`} className={inputClass} maxLength={40} value={designation} onChange={(e) => (setDesignation(e.target.value), setProblem(undefined))} />
+          <Field label="Title" htmlFor={`${id}-designation`} hint="Only how you address them. It doesn't change what they can open.">
+            <input id={`${id}-designation`} className={inputClass} maxLength={40} placeholder="e.g. Account manager" value={designation} onChange={(e) => (setDesignation(e.target.value), setProblem(undefined))} />
           </Field>
           <Field label="Email (optional)" htmlFor={`${id}-email`}>
             <input id={`${id}-email`} type="email" className={inputClass} maxLength={100} value={email} onChange={(e) => (setEmail(e.target.value), setProblem(undefined))} />
           </Field>
         </div>
+        </Step>
 
-        <FilterChips<Role>
-          label="Role"
-          value={role}
-          onChange={(next) => {
-            setRole(next);
-            setProblem(undefined);
-          }}
-          options={roleOptions}
-        />
-
-        {role === "driver" && (
-          <Field label="Vehicle" htmlFor={`${id}-vehicle`} hint="Sales fill in this driver when this vehicle is chosen">
-            <Select
-              id={`${id}-vehicle`}
-              label="Vehicle"
-              placeholder="Not assigned"
-              value={vehicleId}
-              onChange={(next) => (setVehicleId(next), setProblem(undefined))}
-              options={[{ value: "", label: "Not assigned" }, ...vehicles.map((v) => ({ value: v.id, label: v.label, hint: v.hint }))]}
-            />
-          </Field>
-        )}
+        <Step n={2} title="Main work" hint="This decides what they can open.">
+          <RolePicker
+            role={role}
+            onChange={(next) => {
+              if (next !== role) {
+                setRole(next);
+                // A new main work starts from its usual screens; details that no longer apply are cleared.
+                setAccessPaths(null);
+                if (next !== "driver") setVehicleId("");
+                if (next === "owner" || next === "driver") setGodownIds([]);
+              }
+              setProblem(undefined);
+            }}
+          />
+        </Step>
 
         <UserAccessFields
           role={role}
+          vehicle={
+            role === "driver" ? (
+              <Field label="Which vehicle?" htmlFor={`${id}-vehicle`} hint="Sales fill in this driver when this vehicle is chosen">
+                <Select
+                  id={`${id}-vehicle`}
+                  label="Vehicle"
+                  placeholder="Not assigned"
+                  value={vehicleId}
+                  onChange={(next) => (setVehicleId(next), setProblem(undefined))}
+                  options={[{ value: "", label: "Not assigned" }, ...vehicles.map((v) => ({ value: v.id, label: v.label, hint: v.hint }))]}
+                />
+              </Field>
+            ) : undefined
+          }
           accessPaths={accessPaths}
           onChangeAccess={(next) => {
             setAccessPaths(next);
