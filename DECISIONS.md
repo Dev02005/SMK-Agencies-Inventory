@@ -276,3 +276,10 @@ Staff cash (who holds the cash) and Expenses (what it was spent on) share one me
 - Sums are added in whole paise. A save that would leave anyone (not banks) below zero on any day from its date on is refused; a day already short only blocks a change that makes it shorter.
 - Staff without Banks access record cash receipts only, as collected by themselves. Expenses a manager records from their own cash or cash they gave someone are "pending" and count nowhere until the owner approves; pending ones still count as claims when checking for a shortfall.
 - Lorries in Sales go by receivedOn (falls back to invoiceDate).
+
+## 2026-12-22: Admin's assistant
+- Chat UI in components/assistant/, shown to the owner only (it will read business figures). The question goes to the server action askAssistantAction; the key (ANTHROPIC_API_KEY) is read only on the server.
+- Not connected yet: connecting means adding the official @anthropic-ai/sdk (asked first, per the dependency rule) and calling client.messages.create with model claude-opus-5-5 inside askAssistantAction.
+
+## 2026-12-22: People access form
+- A person's title (designation) is only how they're addressed; their main work (role) sets their usual screens. Details (godowns, vehicle, Handles banks = /money/banks, Manages sub-dealers = /people/mapping) show only when they apply.

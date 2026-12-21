@@ -6,6 +6,8 @@ import { AppShell } from "@/components/shell/app-shell";
 import { MidnightSignOut, SignedInSync } from "@/components/shell/midnight-sign-out";
 import { UnsavedGuard } from "@/components/shell/unsaved-guard";
 import { PartyTypesProvider } from "@/components/party-types";
+import { AssistantBot } from "@/components/assistant/assistant-bot";
+import { isAssistantConnected } from "@/lib/assistant-config";
 import { canUserOpen } from "@/lib/access";
 import { requireSession } from "@/lib/auth";
 import { getAppName, getCurrentUser, getPartyTypes, getShellProfiles } from "@/lib/data";
@@ -35,12 +37,22 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Suspense>
         <SessionCheck />
       </Suspense>
+      <Suspense>
+        <Assistant />
+      </Suspense>
     </>
   );
 }
 
 async function WithPartyTypes({ children }: { children: ReactNode }) {
   return <PartyTypesProvider types={await getPartyTypes()}>{children}</PartyTypesProvider>;
+}
+
+/** The admin's own assistant (bottom-left); nobody else sees it. */
+async function Assistant() {
+  const user = await getCurrentUser();
+  if (user.role !== "owner") return null;
+  return <AssistantBot connected={isAssistantConnected()} firstName={user.fullName.split(" ")[0] || "there"} />;
 }
 
 async function SessionCheck() {
