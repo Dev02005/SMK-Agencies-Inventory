@@ -158,8 +158,11 @@ export function LoyaltySettingsForm({ settings }: { settings: LoyaltySettings })
             <>
               An order of
               <AffixInput id={`${id}-try`} aria-label="Try an order of" className="w-[130px] shrink-0" prefix="₹" inputMode="decimal" value={tryOrder} onChange={(e) => setTryOrder(e.target.value)} />
-              earns <span className="font-bold text-accent">{formatNumber(earned)} points</span>
-              {worth !== undefined && <span>, worth {formatINR(worth)}</span>}.
+              {/* One piece, so the full stop sits right after the points in the wrapping row. */}
+              <span>
+                earns <span className="font-bold text-accent">{formatNumber(earned)} points</span>
+                {worth !== undefined && <>, worth {formatINR(worth)}</>}.
+              </span>
             </>
           ) : (
             "Points are off: orders earn nothing."

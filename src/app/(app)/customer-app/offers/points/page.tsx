@@ -81,7 +81,7 @@ async function Loyalty() {
         <section className="surface overflow-hidden">
           <header className="border-b border-hairline px-5 py-3.5">
             <h2 className="text-[15px] font-semibold text-ink">Every change of points</h2>
-            <p className="text-[13px] text-ink-secondary">Earned on orders, offers, and what you gave or took away. The latest 100.</p>
+            <p className="text-[13px] text-ink-secondary">Earned on orders and offers, and taken back when an order is cancelled. The latest 100.</p>
           </header>
           {days.length === 0 ? (
             <p className="px-5 py-8 text-center text-[14px] text-ink-secondary">Nothing yet.</p>

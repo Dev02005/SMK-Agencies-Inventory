@@ -204,11 +204,15 @@ export function OfferForm({
 
   const whoLine =
     who === "parties"
-      ? partyIds.length === 1
+      ? partyIds.length === 0
+        ? "No customer added yet"
+        : partyIds.length === 1
         ? `Only ${parties.find((p) => p.id === partyIds[0])?.name ?? "1 customer"}`
         : `Only ${partyIds.length} chosen customers`
       : who === "kinds"
-        ? `Only ${kinds.map((k) => partyTypes.find((t) => t.value === k)?.label ?? k).join(", ") || "…"}`
+        ? kinds.length
+          ? `Only ${kinds.map((k) => partyTypes.find((t) => t.value === k)?.label ?? k).join(", ")}`
+          : "No party type ticked yet"
         : "Every customer";
   const conditions = offerConditions({ productIds: chosenIds, minQty: parse(minQty), minValue: parse(minValue), to: to >= from ? to : from }, () => productsLine);
   const lengths = [

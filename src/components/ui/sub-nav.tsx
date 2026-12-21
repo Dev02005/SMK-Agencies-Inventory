@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, useRef, type ReactNode } from "react";
 import { canUserOpen } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
@@ -35,9 +35,21 @@ function SubNavTabs({ items, label, trailing, pathname }: SubNavProps & { pathna
     .filter((i) => pathname === i.href || pathname.startsWith(i.href + "/"))
     .sort((a, b) => b.href.length - a.href.length)[0]?.href;
 
+  // On a phone the tabs scroll sideways: bring the open one into view (only the strip moves, never the page).
+  const strip = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const nav = strip.current;
+    const tab = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !tab || nav.scrollWidth <= nav.clientWidth) return;
+    const n = nav.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    if (t.left >= n.left && t.right <= n.right) return;
+    nav.scrollLeft += t.left - n.left - (n.width - t.width) / 2;
+  }, [active]);
+
   return (
     <div className="mb-5 flex items-center gap-2 print:hidden">
-      <nav aria-label={label} className="no-scrollbar -mx-4 flex flex-1 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
+      <nav ref={strip} aria-label={label} className="no-scrollbar -mx-4 flex flex-1 gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
         {visible.map((t) => (
           <Link
             key={t.href}
