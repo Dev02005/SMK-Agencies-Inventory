@@ -13,19 +13,20 @@ const item = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left 
  * One + button in place of separate New payment / New receipt buttons; opens a small menu with both, of the kind the
  * list shows: cash receipts and payments on the Cash list, bank ones on the Bank list.
  */
-export function NewMoneyMenu() {
+export function NewMoneyMenu({ cashOnly = false, payments = true }: { cashOnly?: boolean; payments?: boolean }) {
   return (
-    <Suspense fallback={<Menu mode="cash" />}>
-      <MenuForList />
+    <Suspense fallback={<Menu mode="cash" payments={payments} />}>
+      <MenuForList cashOnly={cashOnly} payments={payments} />
     </Suspense>
   );
 }
 
-function MenuForList() {
-  return <Menu mode={useSearchParams().get("view") === "bank" ? "bank" : "cash"} />;
+function MenuForList({ cashOnly, payments }: { cashOnly: boolean; payments: boolean }) {
+  const bank = useSearchParams().get("view") === "bank" && !cashOnly;
+  return <Menu mode={bank ? "bank" : "cash"} payments={payments} />;
 }
 
-function Menu({ mode }: { mode: "cash" | "bank" }) {
+function Menu({ mode, payments }: { mode: "cash" | "bank"; payments: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [alignRight, setAlignRight] = useState(false);
@@ -70,10 +71,12 @@ function Menu({ mode }: { mode: "cash" | "bank" }) {
             <ArrowDownCircle size={17} strokeWidth={1.9} className="text-good" aria-hidden />
             New {mode} receipt
           </Link>
-          <Link href={`/money/payments/new?mode=${mode}`} role="menuitem" className={item} onClick={() => setOpen(false)}>
-            <ArrowUpCircle size={17} strokeWidth={1.9} className="text-warning" aria-hidden />
-            New {mode} payment
-          </Link>
+          {payments && (
+            <Link href={`/money/payments/new?mode=${mode}`} role="menuitem" className={item} onClick={() => setOpen(false)}>
+              <ArrowUpCircle size={17} strokeWidth={1.9} className="text-warning" aria-hidden />
+              New {mode} payment
+            </Link>
+          )}
         </div>
       )}
     </div>

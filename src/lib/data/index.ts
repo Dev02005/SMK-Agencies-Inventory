@@ -8,7 +8,8 @@ import { cache } from "react";
 import { isEmployeeSignInAllowed } from "@/lib/app-name-defaults";
 import { requireSession, requireSysAdmin } from "@/lib/auth";
 import { customPinPartyIds } from "@/lib/customer-pins";
-import { todayISO } from "@/lib/format";
+import { formatDate, formatINR, todayISO } from "@/lib/format";
+import { canUserOpen } from "@/lib/access";
 import { billName, expenseHeadLabel, paymentModeLabels } from "@/lib/labels";
 import { customCodeUserIds } from "@/lib/passwords";
 import { checkCredit, cleanCharges, toMT } from "@/lib/sales";
@@ -30,7 +31,7 @@ import type { LoyaltySettings, Offer, OfferKind } from "./types";
 import { readReminderSetupFile, resetReminderSetupFile, writeReminderSetupFile } from "./reminders";
 import { readProductCategories, writeProductCategories } from "./product-categories";
 import { cadences, periodOf, readChecklist, writeChecklist, type Cadence, type ChecklistItem } from "./checklist";
-import { removeLocalAttendance, saveLocalAttendance, type AttendanceStatus } from "./local-data";
+import { localHandovers, removeLocalAttendance, removeLocalHandover, saveLocalAttendance, saveLocalHandover, type AttendanceStatus } from "./local-data";
 import type { Firm, ProductStock } from "./types";
 import { categoryLabel } from "@/lib/product-options";
 import { dataVersion, readRecord, saving, syncRecords, whenRecordsChange } from "./store";
@@ -48,7 +49,6 @@ export * from "./types";
  */
 const notStoredYet = {
   cashCounts: [] as CashCount[],
-  handovers: [] as CashHandover[],
   reminders: [] as Reminder[],
   bankExtras: [] as BankEntry[],
   visits: [] as TourVisit[],
@@ -2003,7 +2003,16 @@ function bankMetaOf(mode: string, bankAccountId: string | undefined, firms: { id
 }
 
 export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Promise<Receipt> {
+  await live();
+  const me = await getCurrentUser();
+  if (!canUserOpen(me.role, "/money", me.accessPaths)) throw new Error("You can't record receipts.");
   const firms = await loadFirms();
+  // Staff bring cash only, and it stays with them until they give or submit it; banks are the admin's.
+  const banks = handlesBanks(me);
+  if (!banks && input.mode !== "cash") throw new Error("Bank receipts are recorded by the admin. Record the cash you collected.");
+  const amount = cleanAmount(input.amount);
+  const date = cleanDate(input.date, true);
+  const collectedBy = banks ? (input.collectedBy && base.profiles.some((p) => p.id === input.collectedBy) ? input.collectedBy : undefined) : me.id;
   return saving(() => {
     const existing = localReceipts();
     const receiptNo = existing.reduce((max, r) => Math.max(max, r.receiptNo), 0) + 1;
@@ -2011,6 +2020,9 @@ export async function addReceipt(input: Omit<Receipt, "id" | "receiptNo">): Prom
     const meta = bankMetaOf(input.mode, input.bankAccountId, firms);
     const receipt: Receipt = {
       ...input,
+      amount,
+      date,
+      collectedBy,
       ...(meta.bankAccountId || input.mode === "cash" ? meta : {}),
       id,
       receiptNo,
@@ -2026,7 +2038,12 @@ export async function updateReceipt(id: string, input: Omit<Receipt, "id" | "rec
   return saving(() => {
     const old = localReceipts().find((r) => r.id === id);
     if (!old) throw new Error("This receipt is no longer there. Reload the page.");
-    const { partyId, date, amount, mode, reference, collectedBy, remarks, bankAccountId } = input;
+    const { partyId, reference, collectedBy, remarks, bankAccountId, mode } = input;
+    const amount = cleanAmount(input.amount);
+    const date = cleanDate(input.date, true);
+    // Taking cash off a collector (less, moved to bank, someone else) mustn't leave them with less than nothing.
+    const problem = cashShortfall({ type: "receipt", id }, mode === "cash" ? [{ holder: cashHolderFor(collectedBy), date, amount }] : []);
+    if (problem) throw new Error(problem);
     const meta = bankMetaOf(mode, bankAccountId, firms);
     return saveLocalReceipt({
       id,
@@ -2049,7 +2066,12 @@ export async function updatePayment(id: string, input: Omit<Payment, "id" | "pay
   return saving(() => {
     const old = localPayments().find((p) => p.id === id);
     if (!old) throw new Error("This payment is no longer there. Reload the page.");
-    const { partyId, date, amount, mode, reference, remarks, bankAccountId, paidBy } = input;
+    const { partyId, mode, reference, remarks, bankAccountId, paidBy } = input;
+    const amount = cleanAmount(input.amount);
+    const date = cleanDate(input.date, true);
+    const by = mode === "cash" && paidBy && base.profiles.some((p) => p.id === paidBy) ? paidBy : undefined;
+    const problem = cashShortfall({ type: "payment", id }, mode === "cash" ? [{ holder: cashHolderFor(by), date, amount: -amount }] : []);
+    if (problem) throw new Error(problem);
     const meta = bankMetaOf(mode, bankAccountId, firms);
     return saveLocalPayment({
       id,
@@ -2061,7 +2083,7 @@ export async function updatePayment(id: string, input: Omit<Payment, "id" | "pay
       reference,
       remarks,
       // Who paid out the cash; a bank payment has nobody.
-      paidBy: mode === "cash" && paidBy && base.profiles.some((p) => p.id === paidBy) ? paidBy : undefined,
+      paidBy: by,
       ...meta,
     });
   });
@@ -2076,15 +2098,28 @@ export async function getPayments(): Promise<(Payment & { partyName: string })[]
 }
 
 export async function addPayment(input: Omit<Payment, "id" | "paymentNo">): Promise<Payment> {
+  await live();
+  const me = await getCurrentUser();
+  if (!canUserOpen(me.role, "/money/payments", me.accessPaths)) throw new Error("You can't record payments.");
+  if (input.mode !== "cash" && !handlesBanks(me)) throw new Error("Bank payments are made by the admin.");
+  const amount = cleanAmount(input.amount);
+  const date = cleanDate(input.date, true);
+  const paidBy = input.mode === "cash" && input.paidBy && base.profiles.some((p) => p.id === input.paidBy) ? input.paidBy : undefined;
   const firms = await loadFirms();
   return saving(() => {
+    if (input.mode === "cash") {
+      const problem = cashShortfall(null, [{ holder: cashHolderFor(paidBy), date, amount: -amount }]);
+      if (problem) throw new Error(problem);
+    }
     const existing = localPayments();
     const paymentNo = existing.reduce((max, p) => Math.max(max, p.paymentNo), 0) + 1;
     const id = `pay-${Date.now()}`;
     const meta = bankMetaOf(input.mode, input.bankAccountId, firms);
     const payment: Payment = {
       ...input,
-      paidBy: input.mode === "cash" && input.paidBy && base.profiles.some((p) => p.id === input.paidBy) ? input.paidBy : undefined,
+      amount,
+      date,
+      paidBy,
       ...(meta.bankAccountId || input.mode === "cash" ? meta : {}),
       id,
       paymentNo,
@@ -2243,15 +2278,22 @@ export async function getActivity(): Promise<Activity[]> {
 
 // ── Staff cash ───────────────────────────────────────────────────────────────
 
+/** New cash an admin puts in from outside the books (their own money): only ever the `from` of a handover, never a holder. */
+export const ADMIN_CASH = "admin";
+
 export type CashEntry = {
   date: string;
-  kind: "collection" | "handover_in" | "handover_out" | "expense" | "payment" | "deposit";
+  kind: "collection" | "handover_in" | "handover_out" | "expense" | "payment" | "deposit" | "pending";
   description: string;
   /** Positive = cash came in, negative = cash went out. */
   amount: number;
+  /** The other side: the customer it was collected from, the person it was given to, the expense head… */
+  with: string;
+  /** When the other side is a person, the office or a bank: its holder id. */
+  withHolder?: CashHolder;
   href?: string;
-  /** The receipt, payment or expense behind it, for Edit and Delete (handovers have none). */
-  record?: { type: "receipt" | "payment" | "expense"; id: string };
+  /** The receipt, payment, expense or cash handover behind it, for Edit and Delete. */
+  record?: { type: "receipt" | "payment" | "expense" | "handover"; id: string };
 };
 
 export type CashDay = {
@@ -2263,68 +2305,128 @@ export type CashDay = {
   counted?: number;
 };
 
-function holderName(holder: CashHolder) {
-  if (holder === base.OFFICE) return "Office cash";
-  if (holder.startsWith("bank:")) return base.bankAccounts.find((a) => `bank:${a.id}` === holder)?.name ?? "Bank";
-  return base.profiles.find((p) => p.id === holder)?.fullName ?? holder;
+/** Expenses that count: approved ones (or from before approvals). One waiting for the admin, or rejected, doesn't. */
+const isCounted = (e: Expense) => !e.status || e.status === "approved";
+const countedExpenses = () => localExpenses().filter(isCounted);
+
+/** Rupees to whole paise and back: every cash sum is added in paise, so no rounding error can creep in. */
+const toPaise = (rupees: number) => Math.round(rupees * 100);
+const fromPaise = (paise: number) => paise / 100;
+
+/**
+ * Whose cash a person's money is. The owner and the admins keep the business's cash in the office box; every other
+ * staff member holds their own, also one no longer on the staff list, so their cash never drops out of the count.
+ */
+function cashHolderFor(id: string | undefined): CashHolder {
+  if (!id || id === base.OFFICE || id === "u-office" || id === "u-owner") return base.OFFICE;
+  if (id === ADMIN_CASH || id.startsWith("bank:")) return id;
+  return base.profiles.find((p) => p.id === id)?.role === "owner" ? base.OFFICE : id;
 }
 
-function cashEntries(holder: CashHolder): CashEntry[] {
+function holderName(holder: CashHolder) {
+  if (holder === base.OFFICE) return "Office cash";
+  if (holder === ADMIN_CASH) return "Admin (new cash)";
+  if (holder.startsWith("bank:")) return base.bankAccounts.find((a) => `bank:${a.id}` === holder)?.name ?? "Bank";
+  return base.profiles.find((p) => p.id === holder)?.fullName ?? "Former staff";
+}
+
+/**
+ * Every cash movement of one holder, oldest first: what they collected, were given, spent, paid, gave and submitted.
+ * `withPending` adds the expenses still waiting for the admin (kind "pending"), as claims on the cash.
+ */
+function cashEntries(holder: CashHolder, withPending = false): CashEntry[] {
   const entries: CashEntry[] = [];
-  localReceipts()
-    .filter((r) => r.mode === "cash" && base.cashHolderOf(r) === holder)
-    .forEach((r) =>
-      entries.push({
-        date: r.date,
-        kind: "collection",
-        description: `Receipt ${r.receiptNo} · ${partyName(r.partyId)}`,
-        amount: r.amount,
-        href: `/parties/${r.partyId}`,
-        record: { type: "receipt", id: r.id },
-      }),
-    );
-  notStoredYet.handovers
-    .filter((h) => h.from === holder || h.to === holder)
-    .forEach((h) => {
-      const outgoing = h.from === holder;
-      entries.push({
-        date: h.date,
-        kind: outgoing ? (h.to.startsWith("bank:") ? "deposit" : "handover_out") : "handover_in",
-        description: outgoing ? `${h.to.startsWith("bank:") ? "Deposited to" : "Handed to"} ${holderName(h.to)}` : `Received from ${holderName(h.from)}`,
-        amount: outgoing ? -h.amount : h.amount,
-      });
-    });
-  localExpenses()
-    .filter((e) => e.paidFrom === "cash" && e.paidBy === holder)
-    .forEach((e) => entries.push({ date: e.date, kind: "expense", description: `${e.description}`, amount: -e.amount, href: "/money/expenses", record: { type: "expense", id: e.id } }));
-  if (holder === base.OFFICE) {
-    localPayments()
-      .filter((p) => p.mode === "cash")
-      .forEach((p) => entries.push({ date: p.date, kind: "payment", description: `Payment ${p.paymentNo} · ${partyName(p.partyId)}`, amount: -p.amount, record: { type: "payment", id: p.id } }));
+  for (const r of localReceipts()) {
+    if (r.mode !== "cash" || cashHolderFor(r.collectedBy) !== holder) continue;
+    const name = partyName(r.partyId);
+    entries.push({ date: r.date, kind: "collection", description: `Receipt ${r.receiptNo} · ${name}`, amount: r.amount, with: name, href: `/parties/${r.partyId}`, record: { type: "receipt", id: r.id } });
   }
+  for (const h of localHandovers()) {
+    const from = cashHolderFor(h.from);
+    const to = cashHolderFor(h.to);
+    if (from === to || (from !== holder && to !== holder)) continue;
+    const note = h.note ? ` · ${h.note}` : "";
+    const record = { type: "handover" as const, id: h.id };
+    if (from === holder) {
+      const toBank = to.startsWith("bank:");
+      const verb = toBank ? "Deposited in" : to === base.OFFICE ? "Submitted to" : "Given to";
+      entries.push({ date: h.date, kind: toBank ? "deposit" : "handover_out", description: `${verb} ${holderName(to)}${note}`, amount: -h.amount, with: holderName(to), withHolder: to, record });
+    } else {
+      const words = from === ADMIN_CASH ? "New cash from the admin" : from.startsWith("bank:") ? `Drawn from ${holderName(from)}` : `Received from ${holderName(from)}`;
+      entries.push({ date: h.date, kind: "handover_in", description: `${words}${note}`, amount: h.amount, with: holderName(from), withHolder: from, record });
+    }
+  }
+  const headLabels = expenseHeadLabelMap();
+  for (const e of localExpenses()) {
+    if (e.paidFrom !== "cash" || cashHolderFor(e.paidBy) !== holder) continue;
+    const pending = e.status === "pending";
+    if (!isCounted(e) && !(pending && withPending)) continue;
+    entries.push({
+      date: e.date,
+      kind: pending ? "pending" : "expense",
+      description: `${pending ? "Waiting for approval · " : "Expense · "}${e.description}`,
+      amount: -e.amount,
+      with: expenseHeadLabel(e.head, headLabels),
+      href: "/money/expenses",
+      record: { type: "expense", id: e.id },
+    });
+  }
+  for (const p of localPayments()) {
+    // A cash payment comes out of the cash of whoever paid it out; none named means the office paid it.
+    if (p.mode !== "cash" || cashHolderFor(p.paidBy) !== holder) continue;
+    const name = partyName(p.partyId);
+    entries.push({ date: p.date, kind: "payment", description: `Payment ${p.paymentNo} · ${name}`, amount: -p.amount, with: name, href: `/parties/${p.partyId}`, record: { type: "payment", id: p.id } });
+  }
+  // Stable: entries of one day keep the order above.
   return entries.sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Day by day: opening + cash in − cash out = closing (the owner's own formula from the notebook). */
+/** Each day's closing, in paise, after the day's entries: [day, closing] oldest first. */
+function closingsByDay(entries: CashEntry[]): [string, number][] {
+  const byDay = new Map<string, number>();
+  for (const e of entries) byDay.set(e.date, (byDay.get(e.date) ?? 0) + toPaise(e.amount));
+  let balance = 0;
+  return [...byDay.keys()].sort().map((day) => [day, (balance += byDay.get(day)!)]);
+}
+
+/** The closing (paise) at the end of a day: the last closing on or before it, nothing before the first entry. */
+function closingOn(closings: [string, number][], day: string) {
+  let found = 0;
+  for (const [d, c] of closings) {
+    if (d > day) break;
+    found = c;
+  }
+  return found;
+}
+
+/** Day by day: opening + cash in − cash out = closing (the owner's own formula from the notebook), up to today. */
 function cashDays(holder: CashHolder): CashDay[] {
   const entries = cashEntries(holder);
+  const inByDay = new Map<string, number>();
+  const outByDay = new Map<string, number>();
+  for (const e of entries) {
+    const p = toPaise(e.amount);
+    if (p > 0) inByDay.set(e.date, (inByDay.get(e.date) ?? 0) + p);
+    else outByDay.set(e.date, (outByDay.get(e.date) ?? 0) - p);
+  }
   const days: CashDay[] = [];
-  // From the first day this holder had cash moving (or today), starting from nothing in hand.
   let balance = 0;
   const first = entries[0]?.date;
-  for (let day = first && first < today ? first : today; day <= today; day = nextDay(day)) {
-    const todays = entries.filter((e) => e.date === day);
-    const cashIn = todays.filter((e) => e.amount > 0).reduce((s, e) => s + e.amount, 0);
-    const cashOut = Math.abs(todays.filter((e) => e.amount < 0).reduce((s, e) => s + e.amount, 0));
+  const last = entries.at(-1)?.date;
+  // Through today, or through the last entry when one is dated later, so nothing recorded is ever left out.
+  const end = last && last > today ? last : today;
+  for (let day = first && first < today ? first : today; day <= end; day = nextDay(day)) {
+    const cashIn = inByDay.get(day) ?? 0;
+    const cashOut = outByDay.get(day) ?? 0;
     const opening = balance;
     balance = opening + cashIn - cashOut;
     if (cashIn || cashOut || day === today) {
       days.push({
         date: day,
-        opening,
-        cashIn,
-        cashOut,
-        closing: balance,
+        opening: fromPaise(opening),
+        cashIn: fromPaise(cashIn),
+        cashOut: fromPaise(cashOut),
+        closing: fromPaise(balance),
         counted: notStoredYet.cashCounts.find((c) => c.holder === holder && c.date === day)?.counted,
       });
     }
@@ -2338,36 +2440,288 @@ function nextDay(iso: string) {
   return d.toISOString().slice(0, 10);
 }
 
-/** People who hold business cash: the office box, sales & collection staff and drivers. */
-async function getCashHolders() {
-  return [
-    { holder: base.OFFICE, name: "Office cash", role: "office" as const },
-    ...base.profiles.filter((p) => p.role === "field" || p.role === "driver").map((p) => ({ holder: p.id, name: p.fullName, role: p.role })),
+/**
+ * Everyone who holds business cash: the office box, sales and collection staff, godown staff and drivers, and anyone
+ * else who has ever had cash recorded against them (office staff who collected, someone no longer on the staff list).
+ */
+function cashHolders(): { holder: CashHolder; name: string; role: Role }[] {
+  const list: { holder: CashHolder; name: string; role: Role }[] = [
+    { holder: base.OFFICE, name: "Office cash", role: "office" },
+    ...base.profiles.filter((p) => p.role === "field" || p.role === "godown" || p.role === "driver").map((p) => ({ holder: p.id, name: p.fullName, role: p.role })),
   ];
+  const listed = new Set(list.map((h) => h.holder));
+  const touched = [
+    ...localReceipts().filter((r) => r.mode === "cash").map((r) => cashHolderFor(r.collectedBy)),
+    ...localHandovers().flatMap((h) => [cashHolderFor(h.from), cashHolderFor(h.to)]),
+    ...localExpenses().filter((e) => e.paidFrom === "cash").map((e) => cashHolderFor(e.paidBy)),
+    ...localPayments().filter((p) => p.mode === "cash").map((p) => cashHolderFor(p.paidBy)),
+  ];
+  for (const id of touched) {
+    if (listed.has(id) || id === ADMIN_CASH || id.startsWith("bank:")) continue;
+    listed.add(id);
+    list.push({ holder: id, name: holderName(id), role: base.profiles.find((p) => p.id === id)?.role ?? "field" });
+  }
+  return list;
 }
 
 export async function getCashSummary() {
   await live();
-  const holders = await getCashHolders();
-  return holders.map((h) => {
-    const today = cashDays(h.holder).at(-1)!;
-    const todaysEntries = cashEntries(h.holder).filter((e) => e.date === today.date);
+  return cashHolders().map((h) => {
+    const days = cashDays(h.holder);
+    const now = days.find((d) => d.date === today) ?? days.at(-1)!;
+    const latest = days.at(-1)!;
+    const todaysEntries = cashEntries(h.holder).filter((e) => e.date === now.date);
     return {
       ...h,
-      ...today,
-      collections: todaysEntries.filter((e) => e.kind === "collection").reduce((s, e) => s + e.amount, 0),
-      difference: today.counted === undefined ? undefined : today.counted - today.closing,
+      ...now,
+      // What they hold after every entry recorded (the same as today's closing unless something is dated later).
+      closing: latest.closing,
+      collections: fromPaise(todaysEntries.filter((e) => e.kind === "collection").reduce((s, e) => s + toPaise(e.amount), 0)),
+      difference: now.counted === undefined ? undefined : now.counted - now.closing,
     };
   });
 }
 
-export async function getCashBook(holder: CashHolder) {
+/** One line of a cash statement: a total, and who or what it was with. */
+export type CashStatementLine = { total: number; parts: { name: string; holder?: CashHolder; amount: number }[] };
+
+/**
+ * A holder's cash for some dates, as the owner reads it: with them before, + collected from customers, + received from
+ * others, − spent on expenses, − paid to suppliers, − given to others, − submitted to the office, − deposited in banks,
+ * = with them at the end. `tallies` checks the sum against the day-by-day book, so a wrong figure can never show quietly.
+ */
+export type CashStatement = {
+  from: string;
+  to: string;
+  opening: number;
+  collected: CashStatementLine;
+  received: CashStatementLine;
+  spent: CashStatementLine;
+  paid: CashStatementLine;
+  given: CashStatementLine;
+  submitted: CashStatementLine;
+  deposited: CashStatementLine;
+  closing: number;
+  tallies: boolean;
+  /** Expenses recorded by a manager and waiting for the admin (any date): not in the figures above until approved. */
+  pending: CashStatementLine;
+};
+
+function cashStatement(holder: CashHolder, entries: CashEntry[], from: string, to: string): CashStatement {
+  const closings = closingsByDay(entries);
+  const opening = from ? closingOn(closings, prevDay(from)) : 0;
+  const inRange = entries.filter((e) => (!from || e.date >= from) && (!to || e.date <= to));
+  const line = (pick: (e: CashEntry) => boolean, source = inRange): CashStatementLine => {
+    const parts = new Map<string, { name: string; holder?: CashHolder; paise: number }>();
+    for (const e of source.filter(pick)) {
+      const key = e.withHolder ?? e.with;
+      const part = parts.get(key) ?? { name: e.with, holder: e.withHolder, paise: 0 };
+      part.paise += Math.abs(toPaise(e.amount));
+      parts.set(key, part);
+    }
+    const list = [...parts.values()].sort((a, b) => b.paise - a.paise);
+    return { total: fromPaise(list.reduce((s, p) => s + p.paise, 0)), parts: list.map((p) => ({ name: p.name, holder: p.holder, amount: fromPaise(p.paise) })) };
+  };
+  const collected = line((e) => e.kind === "collection");
+  const received = line((e) => e.kind === "handover_in");
+  const spent = line((e) => e.kind === "expense");
+  const paid = line((e) => e.kind === "payment");
+  const given = line((e) => e.kind === "handover_out" && e.withHolder !== base.OFFICE);
+  const submitted = line((e) => e.kind === "handover_out" && e.withHolder === base.OFFICE);
+  const deposited = line((e) => e.kind === "deposit");
+  const closing = to ? closingOn(closings, to) : (closings.at(-1)?.[1] ?? 0);
+  const sum =
+    opening +
+    toPaise(collected.total) +
+    toPaise(received.total) -
+    toPaise(spent.total) -
+    toPaise(paid.total) -
+    toPaise(given.total) -
+    toPaise(submitted.total) -
+    toPaise(deposited.total);
+  const pending = line((e) => e.kind === "pending", cashEntries(holder, true));
+  return { from, to, opening: fromPaise(opening), collected, received, spent, paid, given, submitted, deposited, closing: fromPaise(closing), tallies: sum === closing, pending };
+}
+
+function prevDay(iso: string) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export async function getCashBook(holder: CashHolder, dates?: { from: string; to: string }) {
   await live();
-  const holders = await getCashHolders();
-  const info = holders.find((h) => h.holder === holder);
+  const info = cashHolders().find((h) => h.holder === holder);
   if (!info) return undefined;
   const days = cashDays(holder);
-  return { ...info, days: [...days].reverse(), entries: cashEntries(holder).reverse(), today: days.at(-1)! };
+  const entries = cashEntries(holder);
+  return {
+    ...info,
+    days: [...days].reverse(),
+    entries: [...entries].reverse(),
+    today: days.find((d) => d.date === today) ?? days.at(-1)!,
+    statement: cashStatement(holder, entries, dates?.from ?? "", dates?.to ?? ""),
+  };
+}
+
+/**
+ * Would a change leave anyone with less than nothing? `drop` is the record being changed or deleted (its old entries
+ * go), `add` the new entries per holder. Every day from the change on is checked; a day that was already short only
+ * blocks the change if the change makes it shorter. Banks and the admin's new cash are not counted here.
+ */
+function cashShortfall(drop: { type: NonNullable<CashEntry["record"]>["type"]; id: string } | null, add: { holder: CashHolder; date: string; amount: number }[]): string | null {
+  const isDropped = (e: CashEntry) => !!drop && e.record?.type === drop.type && e.record.id === drop.id;
+  const holders = new Set(add.map((a) => a.holder));
+  if (drop) for (const h of cashHolders()) if (cashEntries(h.holder, true).some(isDropped)) holders.add(h.holder);
+  for (const holder of holders) {
+    if (holder === ADMIN_CASH || holder.startsWith("bank:")) continue;
+    // Expenses waiting for approval count here as claims on the cash, so approving them can never leave anyone short.
+    const before = cashEntries(holder, true);
+    const changed = [...before.filter(isDropped), ...add.filter((a) => a.holder === holder)];
+    if (changed.length === 0) continue;
+    const since = changed.map((c) => c.date).sort()[0];
+    const after = [
+      ...before.filter((e) => !isDropped(e)),
+      ...add.filter((a) => a.holder === holder).map((a) => ({ date: a.date, kind: "expense" as const, description: "", amount: a.amount, with: "" })),
+    ];
+    const was = closingsByDay(before);
+    for (const [day, closing] of closingsByDay(after)) {
+      if (day < since || closing >= 0) continue;
+      if (closing >= closingOn(was, day)) continue;
+      return `${holderName(holder)} would be short by ${formatINR(fromPaise(-closing))} on ${formatDate(day)}. That much cash isn't with them: check the amount, or record the cash given to them first.`;
+    }
+  }
+  return null;
+}
+
+/** Whether this person handles banks: the owner, and anyone the admin gave Money › Banks. */
+function handlesBanks(user: Profile) {
+  return canUserOpen(user.role, "/money/banks", user.accessPaths);
+}
+
+/** The owner (the admins) and the office (the account manager) record any cash movement; other staff only their own. */
+const recordsAnyCash = (user: Profile) => user.role === "owner" || user.role === "office";
+
+/** A valid amount of money, rounded to the paisa, or an error. */
+function cleanAmount(amount: unknown): number {
+  if (typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) throw new Error("Enter the amount.");
+  const exact = fromPaise(toPaise(amount));
+  if (exact <= 0) throw new Error("Enter the amount.");
+  return exact;
+}
+
+function cleanDate(date: unknown, allowFuture = false): string {
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Choose the date.");
+  if (!allowFuture && date > today) throw new Error("The date can't be after today.");
+  return date;
+}
+
+/** A cash holder someone can be: the office, or a staff member on the list who isn't an admin. */
+function isStaffHolder(id: string) {
+  return id === base.OFFICE || base.profiles.some((p) => p.id === id && p.role !== "owner");
+}
+
+export type CashHandoverView = CashHandover & { fromName: string; toName: string };
+
+/** Checks a cash handover against who is recording it; returns it cleaned, or throws why not. */
+function checkedHandover(me: Profile, input: { date: string; from: string; to: string; amount: number; note?: string }) {
+  const amount = cleanAmount(input.amount);
+  const date = cleanDate(input.date);
+  const from = cashHolderFor(input.from);
+  const to = cashHolderFor(input.to);
+  if (from === to) throw new Error("Choose two different people.");
+  const bankOk = (h: string) => h.startsWith("bank:") && base.bankAccounts.some((a) => `bank:${a.id}` === h && a.scope === "business");
+  if (from === ADMIN_CASH) {
+    if (me.role !== "owner") throw new Error("Only the admin puts in new cash.");
+  } else if (from.startsWith("bank:")) {
+    if (!handlesBanks(me) || !bankOk(from)) throw new Error("Only the admin draws cash from a bank.");
+  } else if (!isStaffHolder(from)) throw new Error("Choose who the cash is from.");
+  if (to === ADMIN_CASH) throw new Error("Choose who gets the cash.");
+  if (to.startsWith("bank:")) {
+    if (!handlesBanks(me) || !bankOk(to)) throw new Error("Only the admin deposits cash in a bank.");
+  } else if (!isStaffHolder(to)) throw new Error("Choose who gets the cash.");
+  if (!recordsAnyCash(me) && from !== cashHolderFor(me.id)) throw new Error("You can give only the cash you are holding.");
+  const note = typeof input.note === "string" && input.note.trim() ? input.note.trim().slice(0, 200) : undefined;
+  return { date, from, to, amount, note };
+}
+
+export async function getCashHandover(id: string): Promise<CashHandoverView | undefined> {
+  await live();
+  const h = localHandovers().find((x) => x.id === id);
+  return h && { ...h, fromName: holderName(cashHolderFor(h.from)), toName: holderName(cashHolderFor(h.to)) };
+}
+
+/** Records cash given, taken back, submitted or deposited. Refused when it would leave the giver short. */
+export async function addCashHandover(input: { date: string; from: string; to: string; amount: number; note?: string }): Promise<CashHandover> {
+  await live();
+  const me = await getCurrentUser();
+  return saving(() => {
+    const h = checkedHandover(me, input);
+    const problem = cashShortfall(null, [
+      { holder: h.from, date: h.date, amount: -h.amount },
+      { holder: h.to, date: h.date, amount: h.amount },
+    ]);
+    if (problem) throw new Error(problem);
+    const handoverNo = localHandovers().reduce((max, x) => Math.max(max, x.handoverNo ?? 0), 0) + 1;
+    return saveLocalHandover({ id: `cash-${Date.now()}`, handoverNo, ...h, by: me.id, at: new Date().toISOString() });
+  });
+}
+
+/** Changes one (the owner and the office); the same checks as a new one, against the books without the old one. */
+export async function updateCashHandover(id: string, input: { date: string; from: string; to: string; amount: number; note?: string }): Promise<CashHandover> {
+  await live();
+  const me = await getCurrentUser();
+  if (!recordsAnyCash(me)) throw new Error("Only the owner and the office can change it.");
+  return saving(() => {
+    const old = localHandovers().find((x) => x.id === id);
+    if (!old) throw new Error("This entry is no longer there. Reload the page.");
+    const h = checkedHandover(me, input);
+    const problem = cashShortfall({ type: "handover", id }, [
+      { holder: h.from, date: h.date, amount: -h.amount },
+      { holder: h.to, date: h.date, amount: h.amount },
+    ]);
+    if (problem) throw new Error(problem);
+    return saveLocalHandover({ ...old, ...h, note: h.note, by: me.id, at: new Date().toISOString() });
+  });
+}
+
+/** Deletes one (owner only). Refused when the person who got it has already spent or passed it on. */
+export async function deleteCashHandover(id: string): Promise<boolean> {
+  await live();
+  if ((await getCurrentUser()).role !== "owner") throw new Error("Only the owner can delete it.");
+  return saving(() => {
+    if (!localHandovers().some((x) => x.id === id)) return false;
+    const problem = cashShortfall({ type: "handover", id }, []);
+    if (problem) throw new Error(`It can't be deleted: ${problem}`);
+    return removeLocalHandover(id);
+  });
+}
+
+/**
+ * What the signed-in person may do with money: `banks` (the admin, or whoever the admin gave Banks) and `payments`.
+ * Everyone else records cash receipts only, collected by themselves.
+ */
+export async function getMoneyAbilities() {
+  const me = await getCurrentUser();
+  return { banks: handlesBanks(me), payments: canUserOpen(me.role, "/money/payments", me.accessPaths), me: me.id };
+}
+
+/** For the Give / take back form: every holder with the cash they hold now, and the banks for those who handle them. */
+export async function getCashMoveOptions() {
+  await live();
+  const me = await getCurrentUser();
+  const holders = (await getCashSummary()).map((h) => ({ value: h.holder, label: h.name, role: h.role, has: h.closing }));
+  const banks = handlesBanks(me)
+    ? base.bankAccounts.filter((a) => a.scope === "business").map((a) => ({ value: `bank:${a.id}`, label: a.name, has: undefined as number | undefined }))
+    : [];
+  return {
+    holders,
+    banks,
+    me: cashHolderFor(me.id),
+    canRecordAny: recordsAnyCash(me),
+    canAddNewCash: me.role === "owner",
+    today,
+  };
 }
 
 /** Whether a bank statement line (Money › From the bank) was made into, or matched to, this receipt or payment. */
@@ -2381,6 +2735,8 @@ export async function deleteReceipt(id: string): Promise<boolean> {
   if ((await getCurrentUser()).role !== "owner") throw new Error("Only the owner can delete a receipt.");
   return saving(() => {
     if (bankLinked(id)) throw new Error("This receipt is matched to a bank statement line, so it can't be deleted here.");
+    const problem = cashShortfall({ type: "receipt", id }, []);
+    if (problem) throw new Error(`It can't be deleted: ${problem}`);
     return removeLocalReceipt(id);
   });
 }
@@ -2411,7 +2767,7 @@ export async function getVehicleNames() {
 export async function getExpenses(): Promise<(Expense & { paidFromLabel: string; headLabel: string })[]> {
   await live();
   const labels = expenseHeadLabelMap();
-  const all = localExpenses();
+  const all = countedExpenses();
   return all
     .map((e) => ({
       ...e,
@@ -2421,12 +2777,62 @@ export async function getExpenses(): Promise<(Expense & { paidFromLabel: string;
     .sort((a, b) => a.date.localeCompare(b.date) || a.expenseNo - b.expenseNo);
 }
 
+/** Whether this person records expenses straight into the books: the admin and the account manager (Expenses). */
+const recordsExpenses = (me: Profile) => canUserOpen(me.role, "/money/expenses", me.accessPaths);
+
+/** Whose cash a manager may record an expense from: their own, and that of anyone they have given cash to (a driver). */
+function spendableBy(me: Profile): CashHolder[] {
+  const mine = cashHolderFor(me.id);
+  const gaveTo = localHandovers()
+    .filter((h) => cashHolderFor(h.from) === mine)
+    .map((h) => cashHolderFor(h.to))
+    .filter((h) => h !== base.OFFICE && !h.startsWith("bank:"));
+  return [...new Set([mine, ...gaveTo])].filter((h) => h !== base.OFFICE);
+}
+
+/**
+ * An expense checked against who records it and whose cash pays it; throws why not. The admin and the account
+ * manager record any; a manager holding staff cash records one from their own cash or from cash they gave someone,
+ * and it waits for the admin's approval before it counts.
+ */
+function checkedExpense(me: Profile, input: Omit<Expense, "id" | "expenseNo">, old: Expense | null) {
+  const direct = recordsExpenses(me);
+  if (!direct && !canUserOpen(me.role, "/money/cash", me.accessPaths)) throw new Error("Expenses are recorded by the account manager and the admin.");
+  const amount = cleanAmount(input.amount);
+  const date = cleanDate(input.date, true);
+  if (!input.description?.trim()) throw new Error("Say what it was for.");
+  const fromCash = input.paidFrom === "cash";
+  if (!fromCash && (!direct || !handlesBanks(me))) throw new Error("Expenses from a bank are recorded by the admin.");
+  // Paid from someone's cash: the office box, or a staff member (an admin's own cash is the office box).
+  const paidBy = fromCash ? cashHolderFor(input.paidBy ?? (direct ? undefined : me.id)) : undefined;
+  if (paidBy && paidBy !== base.OFFICE && !isStaffHolder(paidBy)) throw new Error("Choose whose cash paid it.");
+  if (!direct && (!paidBy || !spendableBy(me).includes(paidBy))) throw new Error("You can record expenses only from your own cash, or from cash you gave someone.");
+  const problem = cashShortfall(old ? { type: "expense", id: old.id } : null, paidBy ? [{ holder: paidBy, date, amount: -amount }] : []);
+  if (problem) throw new Error(problem);
+  return {
+    ...input,
+    amount,
+    date,
+    paidBy: paidBy === base.OFFICE ? undefined : paidBy,
+    description: input.description.trim(),
+    // A manager's waits for the admin; a change by the admin or the office keeps where it stood.
+    status: direct ? old?.status : ("pending" as const),
+    by: old?.by ?? me.id,
+    decidedBy: old?.decidedBy,
+    decidedAt: old?.decidedAt,
+    rejectReason: old?.rejectReason,
+  };
+}
+
 export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Promise<Expense> {
+  await live();
+  const me = await getCurrentUser();
   return saving(() => {
+    const checked = checkedExpense(me, input, null);
     const existing = localExpenses();
     const expenseNo = existing.reduce((max, e) => Math.max(max, e.expenseNo), 0) + 1;
     const id = `exp-${Date.now()}`;
-    const expense: Expense = { ...input, id, expenseNo };
+    const expense: Expense = { ...checked, id, expenseNo };
     saveLocalExpense(expense);
     return expense;
   });
@@ -2434,12 +2840,69 @@ export async function addExpense(input: Omit<Expense, "id" | "expenseNo">): Prom
 
 /** Changes an expense; it keeps its id and number. */
 export async function updateExpense(id: string, input: Omit<Expense, "id" | "expenseNo">): Promise<Expense> {
+  await live();
+  const me = await getCurrentUser();
   return saving(() => {
     const old = localExpenses().find((e) => e.id === id);
     if (!old) throw new Error("This expense is no longer there. Reload the page.");
-    const { date, head, amount, paidFrom, paidBy, tag, description, hasPhoto } = input;
-    return saveLocalExpense({ id, expenseNo: old.expenseNo, date, head, amount, paidFrom, paidBy, tag, description, hasPhoto });
+    const { date, head, amount, paidFrom, paidBy, tag, description, hasPhoto, status, by, decidedBy, decidedAt, rejectReason } = checkedExpense(me, input, old);
+    return saveLocalExpense({ id, expenseNo: old.expenseNo, date, head, amount, paidFrom, paidBy, tag, description, hasPhoto, status, by, decidedBy, decidedAt, rejectReason });
   });
+}
+
+export type PendingExpense = Expense & { paidFromLabel: string; headLabel: string; byName: string };
+
+/**
+ * Expenses managers recorded from staff cash, waiting for the admin, oldest first. The admin and the account manager
+ * see all of them; a manager sees the ones they recorded or that come out of cash they can spend from.
+ */
+export async function getPendingExpenses(): Promise<PendingExpense[]> {
+  await live();
+  const me = await getCurrentUser();
+  const labels = expenseHeadLabelMap();
+  const mine = recordsExpenses(me) ? null : new Set(spendableBy(me));
+  return localExpenses()
+    .filter((e) => e.status === "pending" && (!mine || e.by === me.id || mine.has(cashHolderFor(e.paidBy))))
+    .map((e) => ({
+      ...e,
+      headLabel: expenseHeadLabel(e.head, labels),
+      paidFromLabel: `Cash · ${holderName(cashHolderFor(e.paidBy))}`,
+      byName: e.by ? (base.profiles.find((p) => p.id === e.by)?.fullName ?? "Former staff") : "–",
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.expenseNo - b.expenseNo);
+}
+
+/** The admin approves an expense a manager recorded (it then counts everywhere) or rejects it (it never does). */
+export async function decideExpense(id: string, decision: "approved" | "rejected", reason?: string): Promise<Expense> {
+  await live();
+  const me = await getCurrentUser();
+  if (me.role !== "owner") throw new Error("Only the admin approves expenses.");
+  return saving(() => {
+    const e = localExpenses().find((x) => x.id === id);
+    if (!e) throw new Error("This expense is no longer there. Reload the page.");
+    if (e.status !== "pending") throw new Error(e.status === "rejected" ? "It was already rejected." : "It was already approved.");
+    // Waiting expenses already count as claims on the cash, so approving one can't leave anyone short; checked again anyway.
+    if (decision === "approved") {
+      const problem = cashShortfall({ type: "expense", id }, e.paidFrom === "cash" ? [{ holder: cashHolderFor(e.paidBy), date: e.date, amount: -e.amount }] : []);
+      if (problem) throw new Error(problem);
+    }
+    return saveLocalExpense({
+      ...e,
+      status: decision,
+      decidedBy: me.id,
+      decidedAt: new Date().toISOString(),
+      rejectReason: decision === "rejected" ? reason?.trim().slice(0, 200) || undefined : undefined,
+    });
+  });
+}
+
+/** For a manager's New expense: whose cash they may record from, with what each holds now. */
+export async function getExpenseCashChoices() {
+  await live();
+  const me = await getCurrentUser();
+  const allowed = recordsExpenses(me) ? null : new Set(spendableBy(me));
+  const summary = await getCashSummary();
+  return { direct: !allowed, holders: summary.filter((h) => !allowed || allowed.has(h.holder)).map((h) => ({ holder: h.holder, name: h.name, closing: h.closing })) };
 }
 
 // ── Ageing and reminders ─────────────────────────────────────────
@@ -2507,12 +2970,19 @@ function bankEntries(accountId: string): (BankEntry & { balance: number })[] {
         href: `/money/payments/${p.id}/edit`,
       }),
     );
-  localExpenses()
+  countedExpenses()
     .filter((e) => e.paidFrom === accountId)
     .forEach((e) => entries.push({ id: e.id, accountId, date: e.date, amount: -e.amount, description: e.description, href: "/money/expenses" }));
-  notStoredYet.handovers
-    .filter((h) => h.to === `bank:${accountId}`)
-    .forEach((h) => entries.push({ id: h.id, accountId, date: h.date, amount: h.amount, description: `Cash deposited from ${holderName(h.from)}` }));
+  // Cash deposited in this bank, or drawn from it, through Money › Cash & expenses.
+  localHandovers()
+    .filter((h) => h.to === `bank:${accountId}` || h.from === `bank:${accountId}`)
+    .forEach((h) =>
+      entries.push(
+        h.to === `bank:${accountId}`
+          ? { id: h.id, accountId, date: h.date, amount: h.amount, description: `Cash deposited by ${holderName(cashHolderFor(h.from))}` }
+          : { id: h.id, accountId, date: h.date, amount: -h.amount, description: `Cash drawn for ${holderName(cashHolderFor(h.to))}` },
+      ),
+    );
   notStoredYet.bankExtras.filter((e) => e.accountId === accountId).forEach((e) => entries.push(e));
 
   entries.sort((a, b) => a.date.localeCompare(b.date));
@@ -4329,7 +4799,7 @@ function vehicleSummary(v: (typeof base.vehicles)[number]) {
     .map(([doc, due]) => ({ doc, label: docLabels[doc], due, daysLeft: daysBetween(today, due) }))
     .sort((a, b) => a.daysLeft - b.daysLeft);
   const month = today.slice(0, 7);
-  const expenses = localExpenses().filter((e) => e.tag?.kind === "vehicle" && e.tag.label === label);
+  const expenses = countedExpenses().filter((e) => e.tag?.kind === "vehicle" && e.tag.label === label);
   return {
     ...v,
     label,
@@ -4448,7 +4918,7 @@ export async function getTrips() {
       stops: stops.map((s) => ({ saleId: s.id, billNo: s.billNo, partyName: partyName(s.partyId), destination: s.destination, lines: s.lines, freight: tripFreight(s) })),
       km: t.endKm !== undefined ? t.endKm - t.startKm : undefined,
       freightCharged: stops.reduce((s, x) => s + tripFreight(x), 0),
-      fuel: localExpenses().filter((e) => e.date === t.date && e.head === "fuel" && e.tag?.label === label).reduce((s, e) => s + e.amount, 0),
+      fuel: countedExpenses().filter((e) => e.date === t.date && e.head === "fuel" && e.tag?.label === label).reduce((s, e) => s + e.amount, 0),
     };
   });
 }

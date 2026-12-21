@@ -13,7 +13,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatINR, formatNumber } from "@/lib/format";
-import { lorryPapersMissing } from "@/lib/lorries";
+import { lorryPapersMissing, receivedDate } from "@/lib/lorries";
 import type { SaleParty } from "@/app/(app)/sales/new/new-sale-form";
 import { chargesTotal, OtherCharges, toChargeRows, unnamedCharge, type OtherCharge } from "@/components/forms/other-charges";
 import { billUsed, emptyBill, num, SoldInBills, type BillRow } from "./sold-in-bills";
@@ -110,8 +110,8 @@ export function LorrySaleForm({
       ? "Enter a name for each other charge."
       : status === "sold" && !(total > 0)
         ? "Enter what was sold before marking it sold out."
-        : status === "sold" && soldOn < lorry.invoiceDate
-          ? "It can't sell out before the invoice date."
+        : status === "sold" && soldOn < receivedDate(lorry)
+          ? "It can't sell out before the truck was received."
           : status === "sold" && papers.length
             ? `Add the ${papers.join(" and ")} to the lorry purchase first.`
             : null;

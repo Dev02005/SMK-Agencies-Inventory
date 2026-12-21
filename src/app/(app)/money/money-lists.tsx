@@ -58,6 +58,7 @@ export function MoneyLists({
   linePeople = { customers: [], suppliers: [], staff: [] },
   isOwner = false,
   initialKind = "cash",
+  cashOnly = false,
 }: {
   receipts: Named<Receipt>[];
   payments: Named<Payment>[];
@@ -73,10 +74,12 @@ export function MoneyLists({
   isOwner?: boolean;
   /** Opens on the bank side (the old Banks page sends people here). */
   initialKind?: "cash" | "bank";
+  /** Staff who don't handle banks see cash only: banks are the admin's. */
+  cashOnly?: boolean;
 }) {
   const [tab, setTab] = useState<"receipts" | "payments">("receipts");
   // Cash and bank are never shown merged: two lists, Cash and Bank (older UPI, cheque and NEFT entries are Bank).
-  const [kind, setKind] = useState<"cash" | "bank">(initialKind);
+  const [kind, setKind] = useState<"cash" | "bank">(cashOnly ? "cash" : initialKind);
   const [bankId, setBankId] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [order, setOrder] = useState<Order>("oldest");
@@ -234,6 +237,7 @@ export function MoneyLists({
           ]}
         />
         {/* Cash and bank never show merged: two separate lists, not one filtered by mode. */}
+        {!cashOnly && (
         <Segmented
           label="Cash or bank"
           className="md:w-56"
@@ -252,6 +256,7 @@ export function MoneyLists({
             { value: "bank", label: "Bank" },
           ]}
         />
+        )}
       </div>
       {/* One Filter & sort button: dates, order and (for bank) which account; then search and Download. */}
       <DataTools

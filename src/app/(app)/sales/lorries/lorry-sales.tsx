@@ -1,6 +1,6 @@
 import { LorryMeta, LorryStateChip, LorryTitle } from "@/components/lorries/lorry-bits";
 import { LorryProgress } from "@/components/lorries/lorry-progress";
-import { lorryMissing, soldBills } from "@/lib/lorries";
+import { lorryMissing, receivedDate, soldBills } from "@/lib/lorries";
 import { SectionCard } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { DataTools } from "@/components/ui/data-tools";
@@ -58,7 +58,8 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
   const show: LorryState = params.show === "sold" ? "sold" : "selling";
   // The sale bills dated in the period; a lorry shows when it was bought then or sold any of these.
   const billsIn = (l: (typeof all)[number]) => soldBills(l).filter((b) => inDateFilter(b.date, dates));
-  const dated = all.filter((l) => dates.kind === "all" || inDateFilter(l.invoiceDate, dates) || billsIn(l).length > 0);
+  // Lorries count from the day the truck was received, not the invoice date.
+  const dated = all.filter((l) => dates.kind === "all" || inDateFilter(receivedDate(l), dates) || billsIn(l).length > 0);
   const count = (state: LorryState) => dated.filter((l) => lorryState(l) === state).length;
   const newestFirst = params.sort === "newest";
   // Search: truck, company, invoice, driver's phone, and each bill's number, buyer and place.
@@ -72,7 +73,7 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
       .includes(q);
   const lorries = dated
     .filter((l) => lorryState(l) === show && matches(l))
-    .sort((a, b) => (newestFirst ? -1 : 1) * ((a.invoiceDate ?? "").localeCompare(b.invoiceDate ?? "") || a.id.localeCompare(b.id)));
+    .sort((a, b) => (newestFirst ? -1 : 1) * (receivedDate(a).localeCompare(receivedDate(b)) || a.id.localeCompare(b.id)));
   const firmName = (id?: string) => firms.find((f) => f.id === id)?.name;
 
   // Each sale bill's WhatsApp message (English, then Telugu): items, amount, lorry number and, for a saved
@@ -96,7 +97,7 @@ export async function Lorries({ searchParams, recent = false }: { searchParams: 
               }),
               total: b.amount,
               vehicleNo: l.lorryNo,
-              date: formatDate(b.date ?? l.sale?.updatedOn ?? l.invoiceDate),
+              date: formatDate(b.date ?? l.sale?.updatedOn ?? receivedDate(l)),
               balanceAfter: credit?.balance,
             },
             firms.find((f) => f.id === l.firmId) ?? firms[0],

@@ -3,7 +3,7 @@ import { cleanAccessPaths } from "@/lib/access";
 import { mobileOf } from "@/lib/mobile";
 import { defaultPartyTypes } from "@/lib/party-kinds";
 import { readRecord, writeRecord } from "./store";
-import type { BankAccount, Chit, EmployeeDetails, Expense, Godown, Lead, LoyaltySettings, Lorry, Offer, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, StockOut, DebitNote, VaultDocument, StockTransfer, VehicleKind, VehicleLoad } from "./types";
+import type { BankAccount, CashHandover, Chit, EmployeeDetails, Expense, Godown, Lead, LoyaltySettings, Lorry, Offer, Order, Party, Payment, Product, Profile, Purchase, Quotation, Receipt, Rental, Role, Sale, StaffTarget, StockMovement, StockOut, DebitNote, VaultDocument, StockTransfer, VehicleKind, VehicleLoad } from "./types";
 
 /**
  * The firm's own records (staff, godowns, suppliers, products, banks and vehicles, and the parties, lorries, chits,
@@ -731,6 +731,26 @@ export function removeLocalPayment(id: string): boolean {
 export function removeLocalExpense(id: string): boolean {
   if (!removeFrom(expenses, (e) => e.id === id)) return false;
   writeExpenses();
+  return true;
+}
+
+// ── Cash given between people (Money › Cash & expenses): cash-handovers.json ──
+let handovers: CashHandover[] = [];
+export const localHandovers = () => handovers;
+function writeHandovers() {
+  writeRecord("cash-handovers.json", { about: "Cash given, taken back, submitted or deposited between staff, the office and banks (Money › Cash & expenses).", handovers });
+}
+/** Adds or replaces one; call it only inside saving(). */
+export function saveLocalHandover(handover: CashHandover): CashHandover {
+  const at = handovers.findIndex((h) => h.id === handover.id);
+  if (at >= 0) handovers[at] = handover;
+  else handovers.unshift(handover);
+  writeHandovers();
+  return handover;
+}
+export function removeLocalHandover(id: string): boolean {
+  if (!removeFrom(handovers, (h) => h.id === id)) return false;
+  writeHandovers();
   return true;
 }
 
@@ -1744,6 +1764,9 @@ export function loadLocal() {
   receipts = (listIn("receipts.json", "receipts") as Receipt[]).filter((r) => r && isText(r.id));
   payments = (listIn("payments.json", "payments") as Payment[]).filter((p) => p && isText(p.id));
   expenses = (listIn("expenses.json", "expenses") as Expense[]).filter((e) => e && isText(e.id));
+  handovers = (listIn("cash-handovers.json", "handovers") as CashHandover[]).filter(
+    (h) => h && isText(h.id) && isISODate(h.date) && isText(h.from) && isText(h.to) && typeof h.amount === "number" && Number.isFinite(h.amount) && h.amount > 0,
+  );
   quotations = (listIn("quotations.json", "quotations") as Quotation[]).filter((q) => q && isText(q.id));
   orders = (listIn("orders.json", "orders") as Order[]).filter((o) => o && isText(o.id));
   banners = (listIn("banners.json", "banners") as Banner[]).filter((b) => b && isText(b.id) && isText(b.image));

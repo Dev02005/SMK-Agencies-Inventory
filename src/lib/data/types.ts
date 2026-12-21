@@ -320,7 +320,23 @@ export type Ageing = { "0-7": number; "8-30": number; "31-60": number; "61-90": 
 /** "office" is the office cash box; anything else is a profile id. */
 export type CashHolder = string;
 
-export type CashHandover = { id: string; date: string; from: CashHolder; to: CashHolder; amount: number; note?: string };
+/**
+ * Cash moved from one holder to another (Money › Cash & expenses): given to a driver, taken back, submitted to the office
+ * or deposited in a bank ("bank:<id>"). `from` "admin" is new cash an admin put in from outside the books.
+ */
+export type CashHandover = {
+  id: string;
+  /** Running number, shown as "Cash #12". */
+  handoverNo?: number;
+  date: string;
+  from: CashHolder;
+  to: CashHolder;
+  amount: number;
+  note?: string;
+  /** Who recorded it (profile id) and when, for the trail. */
+  by?: string;
+  at?: string;
+};
 
 /** What a staff member physically counted at day end, compared with the expected closing. */
 export type CashCount = { holder: CashHolder; date: string; counted: number };
@@ -350,6 +366,16 @@ export type Expense = {
   tag?: { kind: "vehicle" | "employee" | "godown"; label: string };
   description: string;
   hasPhoto: boolean;
+  /**
+   * An expense a manager records from staff cash waits for the admin: "pending" doesn't count anywhere yet,
+   * "rejected" never does. None (or "approved") counts: the admin's and the office's own are approved as they're saved.
+   */
+  status?: "pending" | "approved" | "rejected";
+  /** Who recorded it, and who approved or rejected it and when (with the reason for a rejection). */
+  by?: string;
+  decidedBy?: string;
+  decidedAt?: string;
+  rejectReason?: string;
 };
 
 

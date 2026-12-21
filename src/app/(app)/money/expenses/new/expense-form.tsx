@@ -26,8 +26,17 @@ export function ExpenseForm({
   tags,
   heads = defaultHeads,
   initial,
+  startFrom,
+  backHref = "/money/expenses",
+  waitsForApproval = false,
 }: {
   today: string;
+  /** A paid-from choice to start on ("cash:<holder>"), e.g. from a person's cash book. */
+  startFrom?: string;
+  /** Where to go once saved. */
+  backHref?: string;
+  /** A manager's: it waits for the admin's approval before it counts. */
+  waitsForApproval?: boolean;
   paidFrom: { value: string; label: string }[];
   tags: Record<Exclude<TagKind, "none">, string[]>;
   heads?: { value: string; label: string }[];
@@ -45,7 +54,7 @@ export function ExpenseForm({
   const [date, setDate] = useState(initial?.date ?? today);
   // "cash:<holder>" for someone's cash in hand, else the bank account's id.
   const [from, setFrom] = useState(() => {
-    const saved = initial ? (initial.paidFrom === "cash" ? `cash:${initial.paidBy ?? ""}` : initial.paidFrom) : "";
+    const saved = initial ? (initial.paidFrom === "cash" ? `cash:${initial.paidBy ?? "office"}` : initial.paidFrom) : (startFrom ?? "");
     return paidFrom.some((o) => o.value === saved) ? saved : (paidFrom[0]?.value ?? "");
   });
   const [tagKind, setTagKind] = useState<TagKind>(initial?.tag?.kind ?? "none");
@@ -79,8 +88,8 @@ export function ExpenseForm({
       toast(result.error ?? "Failed to save expense", "error");
       return;
     }
-    toast(initial ? "Expense updated" : "Expense recorded successfully");
-    router.push("/money/expenses");
+    toast(initial ? "Expense updated" : waitsForApproval ? "Sent to the admin for approval" : "Expense recorded successfully");
+    router.push(backHref);
     router.refresh();
   }
 
@@ -167,7 +176,13 @@ export function ExpenseForm({
         </label>
       </section>
 
-      <SubmitBar label={initial ? "Save changes" : "Save expense"} disabled={Boolean(missing)} hint={missing} summary={{ label: "Amount", value: formatINR(value) }} onSubmit={save} />
+      {waitsForApproval && (
+        <p className="rounded-2xl bg-warning-soft px-4 py-3 text-[14px] text-ink">
+          The admin approves it before it counts. Until then it shows as waiting, and the cash stays with the person.
+        </p>
+      )}
+
+      <SubmitBar label={initial ? "Save changes" : waitsForApproval ? "Send for approval" : "Save expense"} disabled={Boolean(missing)} hint={missing} summary={{ label: "Amount", value: formatINR(value) }} onSubmit={save} />
     </form>
   );
 }

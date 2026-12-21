@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ButtonLink } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import { canUserOpen } from "@/lib/access";
 import { useUserAccess } from "@/lib/roles";
@@ -32,11 +31,4 @@ export function CashExpensesSwitch({ show }: { show: "cash" | "expenses" }) {
       ]}
     />
   );
-}
-
-/** "New expense", for those who may record one. */
-export function NewExpenseButton() {
-  const canOpen = useCanOpenExpenses();
-  if (!canOpen) return null;
-  return <ButtonLink href="/money/expenses/new">New expense</ButtonLink>;
 }

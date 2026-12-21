@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { addExpense, addPayment, addReceipt, deleteExpense, deletePayment, deleteReceipt, getCurrentUser, updateExpense, updatePayment, updateReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
+import { addExpense, addPayment, addReceipt, decideExpense, deleteExpense, deletePayment, deleteReceipt, getCurrentUser, updateExpense, updatePayment, updateReceipt, type Expense, type Payment, type Receipt } from "@/lib/data";
 
 export async function createExpenseAction(input: Omit<Expense, "id" | "expenseNo">) {
   try {
@@ -38,6 +38,20 @@ export async function createPaymentAction(input: Omit<Payment, "id" | "paymentNo
     return { ok: true as const, payment };
   } catch (err) {
     return { ok: false as const, error: err instanceof Error ? err.message : "Failed to record payment" };
+  }
+}
+
+/** The admin approves or rejects an expense a manager recorded from staff cash (checked in the data layer). */
+export async function decideExpenseAction(id: string, decision: "approved" | "rejected", reason?: string) {
+  try {
+    await decideExpense(id, decision, reason);
+    revalidatePath("/money", "layout");
+    revalidatePath("/fleet", "layout");
+    revalidatePath("/people", "layout");
+    revalidatePath("/dashboard");
+    return { ok: true as const };
+  } catch (err) {
+    return { ok: false as const, error: err instanceof Error ? err.message : "Couldn't save it." };
   }
 }
 

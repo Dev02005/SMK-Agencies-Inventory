@@ -4,7 +4,7 @@ import { Landmark } from "lucide-react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { IconButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { getBusinessBankOptions, getCurrentUser, getParties, getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
+import { getBusinessBankOptions, getCurrentUser, getMoneyAbilities, getParties, getPayments, getProfiles, getReceipts, getToday } from "@/lib/data";
 import { getBankLines } from "@/lib/data/bank-lines";
 import { MoneyLists } from "./money-lists";
 import { NewMoneyMenu } from "./new-money-menu";
@@ -23,7 +23,9 @@ export default function MoneyPage({ searchParams }: PageProps<"/money">) {
             <Suspense fallback={null}>
               <Banks />
             </Suspense>
-            <NewMoneyMenu />
+            <Suspense fallback={null}>
+              <NewMoney />
+            </Suspense>
           </>
         }
       />
@@ -35,7 +37,7 @@ export default function MoneyPage({ searchParams }: PageProps<"/money">) {
 }
 
 async function MoneyData({ searchParams }: { searchParams: PageProps<"/money">["searchParams"] }) {
-  const [{ view }, receipts, payments, profiles, bankOptions, user] = await Promise.all([searchParams, getReceipts(), getPayments(), getProfiles(), getBusinessBankOptions(), getCurrentUser()]);
+  const [{ view }, receipts, payments, profiles, bankOptions, user, can] = await Promise.all([searchParams, getReceipts(), getPayments(), getProfiles(), getBusinessBankOptions(), getCurrentUser(), getMoneyAbilities()]);
   const staff = Object.fromEntries(profiles.map((p) => [p.id, p.fullName]));
   const fieldStaff = profiles.filter((p) => p.role === "field").map((p) => p.id);
   // Bank statement entries waiting to be assigned and authorised (owner and office): shown inside each bank's group.
@@ -58,8 +60,15 @@ async function MoneyData({ searchParams }: { searchParams: PageProps<"/money">["
       }}
       isOwner={user.role === "owner"}
       initialKind={view === "bank" ? "bank" : "cash"}
+      cashOnly={!can.banks}
     />
   );
+}
+
+/** The + menu: staff who don't handle banks get a cash receipt only. */
+async function NewMoney() {
+  const can = await getMoneyAbilities();
+  return <NewMoneyMenu cashOnly={!can.banks} payments={can.payments} />;
 }
 
 async function Banks() {

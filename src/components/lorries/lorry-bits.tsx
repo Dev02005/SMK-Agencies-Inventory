@@ -3,7 +3,7 @@ import { describeDamaged } from "@/lib/damaged-bags";
 import { Chip } from "@/components/ui/chip";
 import type { Lorry, Product } from "@/lib/data/types";
 import { formatDate, formatINR } from "@/lib/format";
-import { lorryState, lorryStateChip } from "@/lib/lorries";
+import { lorryState, lorryStateChip, receivedDate } from "@/lib/lorries";
 import { lineQty } from "@/lib/quantities";
 
 /** "AP 39 T 1234" with the lorry icon. */
@@ -24,13 +24,22 @@ export function LorryStateChip({ lorry }: { lorry: Lorry }) {
   return <Chip tone={state.tone}>{state.label}</Chip>;
 }
 
-/** Company · driver's number · our sale invoice (or the company's, on an older lorry) · date, and which firm bought it. */
+/**
+ * Company · driver's number · our sale invoice (or the company's, on an older lorry) · the day the truck was received
+ * (what Sales goes by), with the invoice date beside it when different, and which firm bought it.
+ */
 export function LorryMeta({ lorry, firmName }: { lorry: Lorry; firmName?: string }) {
   const invoiceNo = lorry.invoiceNo ?? lorry.sale?.invoiceNo;
   return (
     <>
       <p className="-mt-2 text-[13px] text-ink-secondary">
-        {[lorry.companyName, lorry.driverMobile && `driver +91 ${lorry.driverMobile}`, invoiceNo && `invoice ${invoiceNo}`, formatDate(lorry.invoiceDate), lorry.receivedOn && lorry.receivedOn !== lorry.invoiceDate && `received ${formatDate(lorry.receivedOn)}`]
+        {[
+          lorry.companyName,
+          lorry.driverMobile && `driver +91 ${lorry.driverMobile}`,
+          invoiceNo && `invoice ${invoiceNo}`,
+          `received ${formatDate(receivedDate(lorry))}`,
+          lorry.receivedOn && lorry.receivedOn !== lorry.invoiceDate && `invoice date ${formatDate(lorry.invoiceDate)}`,
+        ]
           .filter(Boolean)
           .join(" · ")}
       </p>

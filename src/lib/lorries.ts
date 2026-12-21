@@ -53,6 +53,14 @@ export function lorryLeft(l: Pick<Lorry, "lines" | "sale">) {
 export const lorryCost = (l: Lorry) => l.invoiceValue || undefined;
 
 /**
+ * The day a lorry counts from in Sales: the day the truck was received, not the company's invoice date (a truck often
+ * arrives days after it is billed). An older lorry without a received date falls back to its invoice date.
+ */
+export function receivedDate(lorry: { receivedOn?: string; invoiceDate: string }): string {
+  return lorry.receivedOn || lorry.invoiceDate;
+}
+
+/**
  * A lorry as an older version of the app kept it in one browser only (localStorage "ska-lorry-book"), before lorry
  * purchases were saved in the app's data. Read once to move them across.
  */
