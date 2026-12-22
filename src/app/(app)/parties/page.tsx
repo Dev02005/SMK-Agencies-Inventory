@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { getParties, getProfiles } from "@/lib/data";
 import { PartiesList } from "./parties-list";
 import { PartiesTabs } from "./parties-tabs";
@@ -14,6 +15,7 @@ export default function PartiesPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Parties"
+        settings={<PageSettings keys={["lists", "reminders"]} from="/parties" />}
         subtitle="Buyers, supplier companies, and lorry owners"
         actions={
           <ButtonLink href="/parties/new">New party</ButtonLink>

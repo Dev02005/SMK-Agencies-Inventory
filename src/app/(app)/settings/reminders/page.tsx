@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getReminderSetup } from "@/lib/data";
@@ -13,7 +14,7 @@ export default function ReminderMessagesPage() {
     <RoleGuard roles={["owner", "office"]}>
       <div className="animate-fade-up mx-auto max-w-[960px]">
         <PageHeader
-          back={<BackLink href="/settings">Settings</BackLink>}
+          back={<SettingsBack href="/money/ageing" label="Ageing & reminders" />}
           title="Reminder messages"
           subtitle="What parties receive when a payment is due, and when it goes"
         />

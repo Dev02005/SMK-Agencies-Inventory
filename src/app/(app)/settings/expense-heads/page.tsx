@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { RoleGuard } from "@/components/ui/sub-nav";
 import { getExpenseHeads } from "@/lib/data";
@@ -13,7 +14,7 @@ export default function ExpenseHeadsSettingsPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px] space-y-4">
       <PageHeader
-        back={<BackLink href="/settings">Settings</BackLink>}
+        back={<SettingsBack href="/money/expenses" label="Cash & expenses" />}
         title="Expense heads"
         subtitle="Categories shown when recording an expense or filtering the expense report"
       />

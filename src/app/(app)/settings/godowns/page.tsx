@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDesignations, getMyGodowns, getProducts, getProfiles, getStockBalances } from "@/lib/data";
@@ -12,7 +13,7 @@ export default function GodownSettingsPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px] space-y-4">
       <PageHeader
-        back={<BackLink href="/settings">Settings</BackLink>}
+        back={<SettingsBack href="/stock" label="Godown stock" />}
         title="Godowns"
         subtitle="Our godowns and the cement companies' godowns where our stock is kept, with multiple in-charges and linked products"
         actions={<ExportMenu title={"Godowns"} />}

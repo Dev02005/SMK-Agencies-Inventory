@@ -195,6 +195,10 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-22] No office cash box: cash with the admins (collected by them, submitted or taken back) is 'Admin' and isn't counted; only staff cash is. Staff cash shows With staff now, Collected today and Waiting for approval.
 - [2026-12-22] People: Add person and Edit role & access in steps (About them, Main work, What they look after, Screens they open). Title is only a label; godowns, vehicle, banks and sub-dealer mapping show only when they apply; the screen list stays folded.
 - [2026-12-22] Admin's assistant: a chat bottom-left in the staff app (admin only), with suggestions and voice; says 'Not connected yet' until ANTHROPIC_API_KEY is set and the Claude connection is added.
+- [2026-12-23] Page settings: a ... button at the top right of each page opens that page's own settings (Godown stock/Purchases: Godowns; Cash & expenses: Expense heads; Ageing & reminders: Reminder messages, WhatsApp; Parties: Lists, Reminders; Sales: Lists, Firm; Quotations: Firm; People: Users & roles; Drivers: Lists). Settings keeps only the general ones; each moved setting's Back returns to the page it was opened from.
+- [2026-12-23] Downloads (PDF and picture) brighter: blue heading row, darker text, tinted rows and totals, sharper JPEG.
+- [2026-12-23] Installed app (from the home screen) doesn't pinch-zoom; browser tabs still can.
+- [2026-12-23] Sign-in pages: Download app button top-right (staff page installs the staff app, customer page the customer app); help bot and the forgot-PIN call line removed from the customer sign-in.
 
 ## In progress
 - Nothing open in code. ska_files is set up in Supabase (2026-12-20); try one upload on the live site (Personal › Documents). To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).

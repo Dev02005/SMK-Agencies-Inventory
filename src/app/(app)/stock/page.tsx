@@ -6,6 +6,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { ChevronRight } from "lucide-react";
 import { MovementsTable, newestFirst } from "./movements-table";
 import { cn } from "@/lib/cn";
@@ -26,6 +27,7 @@ export default function StockPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Godown stock"
+        settings={<PageSettings keys={["godowns"]} from="/stock" />}
         subtitle="What is in each godown right now"
         actions={
           <>

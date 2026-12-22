@@ -7,6 +7,7 @@ import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { hasMappingPermission } from "@/lib/access";
 import { getDesignations, getDrivers, getEmployees, getGodowns, getProfiles } from "@/lib/data";
 import { roleLabels } from "@/lib/labels";
@@ -20,6 +21,7 @@ async function PeopleHeader() {
   return (
     <PageHeader
       title="People"
+      settings={<PageSettings keys={["users"]} from="/people" />}
       subtitle="Admins, staff, drivers, access rules, and live activity"
       actions={<AddUserButton label="Add person" godowns={godowns.map((g) => ({ id: g.id, name: g.name }))} />}
     />

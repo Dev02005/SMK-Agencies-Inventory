@@ -7,12 +7,15 @@ import { PRIMARY_LOGO } from "@/lib/firm-logo";
  * the PDF with the column headings repeated on every page.
  */
 const FONT = '"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif';
-const INK = "#1d1d1f";
-const GREY = "#6e6e73";
-const LINE = "#e5e5ea";
-const HEAD_BG = "#f5f5f7";
-const SHADE = "#fafafa";
-const BLUE = "#0071e3";
+// Bright and clear on paper and phones: the app's own blue for the headings, near-black text, visible lines.
+const INK = "#111827";
+const GREY = "#4b5563";
+const LINE = "#d6dbe6";
+const HEAD_BG = "#2747b5";
+const HEAD_INK = "#ffffff";
+const SHADE = "#f3f6fd";
+const TOTAL_BG = "#e3eafb";
+const BLUE = "#2747b5";
 const PAD = 28;
 const CELL = 10;
 const MARK = 48;
@@ -137,10 +140,12 @@ function drawBlock(ctx: CanvasRenderingContext2D, doc: ExportDoc, layout: Layout
     ctx.fillStyle = GREY;
     ctx.font = font(13);
     ctx.fillText(doc.subtitle, tx, y + 64);
+    ctx.fillStyle = BLUE;
+    ctx.fillRect(PAD, y + heights.doc - 4, layout.width - PAD * 2, 2);
     return;
   }
   if (block.type === "caption") {
-    ctx.fillStyle = INK;
+    ctx.fillStyle = BLUE;
     ctx.font = font(14, true);
     ctx.fillText(block.text, PAD, y + h / 2 + 2);
     return;
@@ -160,15 +165,15 @@ function drawBlock(ctx: CanvasRenderingContext2D, doc: ExportDoc, layout: Layout
   if (block.type === "head") {
     ctx.fillStyle = HEAD_BG;
     ctx.fillRect(PAD, y, tableWidth, h);
-    ctx.font = font(12, true);
+    ctx.font = font(12.5, true);
   } else {
-    if (block.shade) {
-      ctx.fillStyle = SHADE;
+    if (block.bold || block.shade) {
+      ctx.fillStyle = block.bold ? TOTAL_BG : SHADE;
       ctx.fillRect(PAD, y, tableWidth, h);
     }
     ctx.font = font(13, block.bold);
   }
-  ctx.fillStyle = block.type === "head" ? GREY : INK;
+  ctx.fillStyle = block.type === "head" ? HEAD_INK : INK;
   let x = PAD;
   cells.forEach((text, i) => {
     const w = widths[i] ?? 0;
@@ -182,7 +187,7 @@ function drawBlock(ctx: CanvasRenderingContext2D, doc: ExportDoc, layout: Layout
     }
     x += w;
   });
-  ctx.fillStyle = block.type === "row" && block.bold ? GREY : LINE;
+  ctx.fillStyle = block.type === "row" && block.bold ? BLUE : LINE;
   ctx.fillRect(PAD, block.type === "row" && block.bold ? y : y + h - 1, tableWidth, 1);
 }
 
@@ -228,7 +233,7 @@ export async function pictureFile(doc: ExportDoc): Promise<Blob> {
     drawBlock(ctx, doc, layout, b, y, logo);
     y += heights[b.type];
   }
-  return toBlob(canvas, "image/jpeg", 0.92);
+  return toBlob(canvas, "image/jpeg", 0.95);
 }
 
 /** A4 pages (landscape for wide tables), headings repeated on each page and "Page 2 of 5" at the foot. */
@@ -286,7 +291,7 @@ export async function pdfFile(doc: ExportDoc): Promise<Blob> {
     ctx.fillText(fit(ctx, `${doc.firmName} · ${doc.title} · ${doc.subtitle}`, pageW - PAD * 2 - 120), PAD, pageH - PAD);
     ctx.textAlign = "right";
     ctx.fillText(`Page ${i + 1} of ${pages.length}`, pageW - PAD, pageH - PAD);
-    const blob = await toBlob(canvas, "image/jpeg", 0.9);
+    const blob = await toBlob(canvas, "image/jpeg", 0.95);
     jpegs.push({ jpeg: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
   }
   return pdfFromJpegs(jpegs, pagePt);

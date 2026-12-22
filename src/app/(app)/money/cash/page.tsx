@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ListSkeleton, StatCard, StatRow } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { Today } from "@/components/ui/today";
 import { cn } from "@/lib/cn";
 import { getCashSummary, getCurrentUser, getEmployees, getExpenseCashChoices, getPendingExpenses } from "@/lib/data";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Staff cash" };
 export default function StaffCashPage() {
   return (
     <div className="animate-fade-up">
-      <PageHeader title="Cash & expenses" subtitle={<>Cash with each person now. Pick someone to give them cash or add their expense · <Today fallback="today" /></>} />
+      <PageHeader title="Cash & expenses" settings={<PageSettings keys={["expenseHeads"]} from="/money/cash" />} subtitle={<>Cash with each person now. Pick someone to give them cash or add their expense · <Today fallback="today" /></>} />
       <CashExpensesSwitch show="cash" />
       <Suspense fallback={<ListSkeleton />}>
         <CashSummary />

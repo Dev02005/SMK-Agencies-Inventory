@@ -167,15 +167,6 @@ export function CustomerSignIn({
         </button>
       </form>
 
-      {firmPhone && (
-        <p className="mt-5 text-center text-[12.5px] text-[#64748b]">
-          Forgot your PIN or no account yet? Call us on{" "}
-          <a href={`tel:+91${firmPhone}`} className="font-semibold text-[#0068d1] hover:underline">
-            {firmPhone}
-          </a>
-          .
-        </p>
-      )}
       <CustomerInfoLinks />
     </div>
   );

@@ -8,6 +8,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTools } from "@/components/ui/data-tools";
 import { ExportTable } from "@/components/ui/export-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { RowActions } from "@/components/ui/row-actions";
 import { getCurrentUser, getMyGodowns, getProducts, getStockOuts, getToday, getTransfers, type StockOutView, type TransferView } from "@/lib/data";
 import type { Product } from "@/lib/data/types";
@@ -42,6 +43,7 @@ async function TransfersContent({ searchParams }: { searchParams: PageProps<"/st
     <div className="animate-fade-up">
       <PageHeader
         title="Transfers"
+        settings={<PageSettings keys={["godowns"]} from="/stock/transfers" />}
         subtitle={
           kind === "self"
             ? "Self transfers: our stock moved between our own godowns. It leaves one godown at once and joins the other when received."

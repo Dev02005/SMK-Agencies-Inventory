@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ListSkeleton } from "@/components/ui/blocks";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { getCurrentUser, getExpenseHeads, getExpenses, getPendingExpenses, getToday } from "@/lib/data";
 import { PendingExpenses } from "./pending-expenses";
 import { CashExpensesSwitch } from "../cash-expenses-switch";
@@ -15,6 +16,7 @@ export default function ExpensesPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Cash & expenses"
+        settings={<PageSettings keys={["expenseHeads"]} from="/money/expenses" />}
         subtitle="Every rupee spent, by head, with the bill photo and who paid it"
         actions={
           <>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton } from "@/components/ui/blocks";
+import { ListSkeleton } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getDestinations, getPartyTypes, getRegions, getRentDrivers } from "@/lib/data";
 import { createArea, createPartyType, createRegion, removeArea, removePartyType, removeRegion } from "../../parties/actions";
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Lists" };
 export default function ListsPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px] space-y-4">
-      <PageHeader back={<BackLink href="/settings">Settings</BackLink>} title="Lists" subtitle="Party types, regions and their areas, destinations and rent drivers: add or delete" />
+      <PageHeader back={<SettingsBack href="/parties" label="Parties" />} title="Lists" subtitle="Party types, regions and their areas, destinations and rent drivers: add or delete" />
       <Suspense fallback={<ListSkeleton rows={6} />}>
         <Lists />
       </Suspense>

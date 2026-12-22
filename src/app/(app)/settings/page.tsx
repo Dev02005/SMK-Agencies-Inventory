@@ -1,4 +1,4 @@
-import { AppWindow, BellRing, ChevronRight, CircleUserRound, DatabaseBackup, HelpCircle, Info, Landmark, MapPin, MessageSquare, ReceiptText, UserCog, Warehouse } from "lucide-react";
+import { AppWindow, ChevronRight, CircleUserRound, DatabaseBackup, HelpCircle, Info, Landmark, MessageSquare, MoreHorizontal } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,15 +11,15 @@ export const metadata: Metadata = { title: "Settings" };
 
 type Item = { href: string; title: string; description: string; icon: typeof Landmark; live: boolean; tone: Tone; ownerOnly?: boolean };
 
+/**
+ * Only settings for the whole app stay here. The ones that belong to one page open from the ⋯ at the top right of
+ * that page: Godowns (Godown stock, Purchases), Lists (Parties, Sales, Drivers), Expense heads (Cash & expenses), Reminder
+ * messages (Ageing & reminders, Parties) and Users & roles (People).
+ */
 const masters: Item[] = [
   { href: "/settings/app", title: "App & sign-in pages", description: "Employee & Customer sign-in views, app name and common branding", icon: AppWindow, live: true, tone: "blue" },
   { href: "/settings/firm", title: "Firm details", description: "Both firms: name, GSTIN, address and phone on bills", icon: Landmark, live: true, tone: "purple" },
-  { href: "/settings/godowns", title: "Godowns", description: "Locations where stock is kept", icon: Warehouse, live: true, tone: "amber" },
-  { href: "/settings/lists", title: "Lists", description: "Party types, destinations and rent drivers: add or delete", icon: MapPin, live: true, tone: "green" },
-  { href: "/settings/users", title: "Users & roles", description: "Who can log in and what they see", icon: UserCog, live: true, tone: "blue", ownerOnly: true },
-  { href: "/settings/expense-heads", title: "Expense heads", description: "Rent, driver payments, salaries…: add, rename or remove", icon: ReceiptText, live: true, tone: "purple" },
   { href: "/settings/whatsapp", title: "WhatsApp Bot & Reminders", description: "Automated payment receipts, balance reminders & 2-way Telugu bot", icon: MessageSquare, live: true, tone: "green" },
-  { href: "/settings/reminders", title: "Reminder messages", description: "WhatsApp and SMS message rules and schedules", icon: BellRing, live: true, tone: "teal" },
   { href: "/settings/backups", title: "Backups", description: "Back up the database or download an existing backup", icon: DatabaseBackup, live: true, tone: "blue", ownerOnly: true },
 ];
 
@@ -75,6 +75,13 @@ export default function SettingsPage() {
             ),
           )}
         </ul>
+        <p className="mt-3 flex items-start gap-2 px-1 text-[13px] text-ink-secondary">
+          <MoreHorizontal size={16} className="mt-0.5 shrink-0" aria-hidden />
+          <span>
+            Godowns, lists, expense heads, reminder messages and users &amp; roles now open from the ⋯ at the top right of each page (Godown stock, Parties,
+            Cash &amp; expenses, Ageing &amp; reminders, People).
+          </span>
+        </p>
       </RoleGuard>
     </div>
   );

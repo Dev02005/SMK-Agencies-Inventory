@@ -5,6 +5,7 @@ import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
 import { PageHeader } from "@/components/ui/page-header";
+import { PageSettings } from "@/components/ui/page-settings";
 import { getAgeingReport, getReminders } from "@/lib/data";
 import { formatDate, formatINR, formatShortDate } from "@/lib/format";
 import { AgeingTable } from "./ageing-table";
@@ -16,6 +17,7 @@ export default function AgeingPage() {
     <div className="animate-fade-up">
       <PageHeader
         title="Ageing & reminders"
+        settings={<PageSettings keys={["reminders", "whatsapp"]} from="/money/ageing" />}
         subtitle="Unpaid amounts by age. A reminder goes once a bill passes 7 days, then weekly."
         actions={<ExportMenu title="Ageing" />}
       />

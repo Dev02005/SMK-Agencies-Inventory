@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { OwnerPage } from "@/components/auth/owner-only";
-import { BackLink } from "@/components/ui/blocks";
 import { Chip } from "@/components/ui/chip";
 import { DataTable } from "@/components/ui/data-table";
 import { ExportMenu } from "@/components/ui/export-menu";
@@ -24,7 +24,7 @@ async function UserSettings() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px] space-y-4">
       <PageHeader
-        back={<BackLink href="/settings">Settings</BackLink>}
+        back={<SettingsBack href="/people" label="People" />}
         title="Users & roles"
         subtitle="Each person signs in with their mobile number or email; click any user to edit their role, screen access, and activity"
         actions={

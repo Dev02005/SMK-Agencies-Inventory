@@ -273,6 +273,13 @@ textarea:focus-visible {
   }
 }
 
+/* The installed app (from the home screen) scrolls but doesn't pinch-zoom, like a phone app; see NoPinchZoom. */
+@media (display-mode: standalone) {
+  html {
+    touch-action: pan-x pan-y;
+  }
+}
+
 @utility animate-fade-up {
   /* backwards, not both: a transform left on after the animation would pin every
      position: fixed child (the save bar on phones) to this box instead of the screen. */

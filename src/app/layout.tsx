@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { NoPinchZoom } from "@/components/shell/no-pinch-zoom";
 import { ServiceWorker } from "@/components/shell/service-worker";
 import { ToastProvider } from "@/components/ui/toast";
 import { getAppName, getFirm } from "@/lib/data";
@@ -62,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full" suppressHydrationWarning>
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
+        <NoPinchZoom />
       </body>
     </html>
   );

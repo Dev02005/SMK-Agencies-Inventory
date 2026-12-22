@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { HelpBot } from "@/components/portal/help-bot";
+import { HideOnSignIn } from "@/components/portal/hide-on-sign-in";
 import { getOptionalCustomerSession } from "@/lib/auth";
 import { getAppName, getCustomerCatalogue, getFirm } from "@/lib/data";
 import { getWhatsAppConfig } from "@/lib/whatsapp/service";
@@ -23,7 +24,9 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
       {children}
       {/* The help bot on every customer page; it loads on its own so the page never waits for it. */}
       <Suspense fallback={null}>
-        <Bot />
+        <HideOnSignIn>
+          <Bot />
+        </HideOnSignIn>
       </Suspense>
     </>
   );

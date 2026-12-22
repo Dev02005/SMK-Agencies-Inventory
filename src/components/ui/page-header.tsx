@@ -5,11 +5,14 @@ export function PageHeader({
   subtitle,
   back,
   actions,
+  settings,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   back?: ReactNode;
   actions?: ReactNode;
+  /** The ⋯ with this page's own settings (PageSettings), at the top right after the page's own buttons. */
+  settings?: ReactNode;
 }) {
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 md:mb-7">
@@ -18,7 +21,12 @@ export function PageHeader({
         <h1 className="text-[28px] font-semibold leading-[34px] tracking-[-0.6px] text-ink md:text-[32px] md:leading-[38px]">{title}</h1>
         {subtitle && <div className="mt-1.5 text-[15px] text-ink-secondary">{subtitle}</div>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {(actions || settings) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {actions}
+          {settings}
+        </div>
+      )}
     </header>
   );
 }

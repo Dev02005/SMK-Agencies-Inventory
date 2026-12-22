@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { InstallAppButton } from "./install-app-button";
 import type { ReactNode } from "react";
 import { FileDown, Receipt, Truck, Wallet, Warehouse } from "lucide-react";
 import { getAppName, getFirm, getGodowns, getOwnerName, getProducts } from "@/lib/data";
@@ -115,6 +116,8 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
 
   return (
     <main className="min-h-dvh w-full flex flex-col bg-[#fafafc] lg:grid lg:h-dvh lg:max-h-dvh lg:grid-cols-12 lg:overflow-hidden lg:bg-white selection:bg-[#0068d1] selection:text-white">
+      {/* Top-right: install this sign-in's own app (staff or customer), a separate icon for each. */}
+      <InstallAppButton variant={variant} />
       {variant === "staff" && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(business).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026") }}
@@ -217,7 +220,7 @@ export async function SignInShell({ variant, children }: { variant: "staff" | "c
       </section>
 
       {/* RIGHT COLUMN: Clean White Sign-in Form */}
-      <section className="flex flex-1 flex-col items-center px-5 pt-12 pb-6 sm:px-7 sm:pt-16 lg:col-span-5 xl:col-span-5 lg:justify-center lg:p-7 xl:p-9 bg-[#fafafc] lg:bg-white lg:h-full lg:max-h-dvh lg:overflow-hidden">
+      <section className="flex flex-1 flex-col items-center px-5 pt-16 pb-6 sm:px-7 sm:pt-20 lg:col-span-5 xl:col-span-5 lg:justify-center lg:p-7 xl:p-9 bg-[#fafafc] lg:bg-white lg:h-full lg:max-h-dvh lg:overflow-hidden">
         <div className="w-full max-w-[400px] animate-rise [animation-delay:120ms]">
           {/* Phone and tablet brand header (the dark showcase panel is desktop only) */}
           <div className="mb-8 flex items-center gap-3 lg:hidden">

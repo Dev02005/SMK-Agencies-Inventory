@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { SettingsBack } from "@/components/ui/page-settings";
 import { Suspense } from "react";
-import { BackLink, ListSkeleton, SectionCard } from "@/components/ui/blocks";
+import { ListSkeleton, SectionCard } from "@/components/ui/blocks";
 import { PageHeader } from "@/components/ui/page-header";
 import { getBankAccounts, getFirms } from "@/lib/data";
 import { ConfirmDelete } from "@/components/ui/confirm-delete";
@@ -18,7 +19,7 @@ export default function FirmSettingsPage() {
   return (
     <div className="animate-fade-up mx-auto max-w-[760px]">
       <PageHeader
-        back={<BackLink href="/settings">Settings</BackLink>}
+        back={<SettingsBack href="/settings" label="Settings" />}
         title="Firm details"
         subtitle="Printed on bills, quotations and statements. Sales are billed from the primary firm; purchases can be in any firm."
       />
