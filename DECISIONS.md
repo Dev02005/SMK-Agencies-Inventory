@@ -283,3 +283,6 @@ Staff cash (who holds the cash) and Expenses (what it was spent on) share one me
 
 ## 2026-12-22: People access form
 - A person's title (designation) is only how they're addressed; their main work (role) sets their usual screens. Details (godowns, vehicle, Handles banks = /money/banks, Manages sub-dealers = /people/mapping) show only when they apply.
+
+## 2026-12-25: Staff and customer apps on one site
+The staff app's install scope is '/', which takes in the customer pages (/portal), and a manifest can't leave a path out. Until the customer app gets its own subdomain, AppWindowGuard (root layout) keeps them apart: an installed window remembers the side of its first page (sessionStorage) and covers pages of the other side with a hand-off screen.

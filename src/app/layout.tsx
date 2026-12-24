@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { Suspense } from "react";
+import { AppWindowGuard } from "@/components/shell/app-window-guard";
 import { NoPinchZoom } from "@/components/shell/no-pinch-zoom";
 import { ServiceWorker } from "@/components/shell/service-worker";
 import { ToastProvider } from "@/components/ui/toast";
@@ -64,6 +66,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ToastProvider>{children}</ToastProvider>
         <ServiceWorker />
         <NoPinchZoom />
+        {/* Reads the address, so it streams in apart from the page (Cache Components). */}
+        <Suspense fallback={null}>
+          <AppWindowGuard />
+        </Suspense>
       </body>
     </html>
   );
