@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, RotateCcw, SendHorizontal, Sparkles, X } from "lucide-react";
+import { Mic, RotateCcw, SendHorizontal, X } from "lucide-react";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { speechRecognitionCtor, type SpeechRecognitionLike } from "@/components/ui/voice-search";
 import { cn } from "@/lib/cn";
@@ -9,6 +9,22 @@ import { askAssistantAction, type AssistantTurn } from "./actions";
 type Line = AssistantTurn & { id: number; failed?: boolean };
 
 const STORE = "ska-assistant-chat";
+
+/** The admin side's own mascot: the SKA cement bag in a hard hat, a short silent loop (public/assistant/ska-mascot.mp4). */
+function Mascot({ className }: { className?: string }) {
+  return (
+    <video
+      src="/assistant/ska-mascot.mp4"
+      autoPlay
+      loop
+      muted
+      playsInline
+      preload="auto"
+      aria-hidden
+      className={cn("shrink-0 rounded-full bg-[#9fd8d0] object-cover", className)}
+    />
+  );
+}
 
 /** Questions to start from: the business at a glance. */
 const SUGGESTIONS = ["How were today's sales?", "Who owes us the most?", "How much cash is with the staff?", "Which stock is running low?", "Summarise this month's expenses"];
@@ -104,9 +120,9 @@ export function AssistantBot({ connected, firstName }: { connected: boolean; fir
           type="button"
           onClick={() => setOpen(true)}
           aria-label="Open your assistant"
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-2 rounded-full bg-accent px-4 py-3 text-[14px] font-medium text-white shadow-raised transition-transform hover:scale-[1.03] md:bottom-6 md:left-[96px] lg:left-[280px]"
+          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-2 rounded-full bg-accent p-1.5 text-[14px] font-medium text-white shadow-raised transition-transform hover:scale-[1.03] sm:pr-4 md:bottom-6 md:left-[96px] lg:left-[280px]"
         >
-          <Sparkles size={18} aria-hidden />
+          <Mascot className="size-11 ring-2 ring-white" />
           <span className="hidden sm:inline">Assistant</span>
         </button>
       )}
@@ -118,9 +134,7 @@ export function AssistantBot({ connected, firstName }: { connected: boolean; fir
           className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 z-50 flex h-[min(560px,calc(100dvh-140px))] w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-hairline bg-card shadow-raised md:bottom-6 md:left-[96px] lg:left-[280px] md:h-[min(640px,calc(100dvh-48px))] md:w-[390px]"
         >
           <header className="flex items-center gap-3 border-b border-hairline bg-accent px-4 py-3 text-white">
-            <span className="grid size-9 place-items-center rounded-full bg-white/20">
-              <Sparkles size={18} aria-hidden />
-            </span>
+            <Mascot className="size-10 ring-2 ring-white/70" />
             <div className="min-w-0 flex-1">
               <p className="text-[15px] font-semibold">Your assistant</p>
               <p className="flex items-center gap-1.5 text-[12px] text-white/85">
