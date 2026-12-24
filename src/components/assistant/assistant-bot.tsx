@@ -1,7 +1,7 @@
 "use client";
 
 import { Mic, RotateCcw, SendHorizontal, X } from "lucide-react";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type PointerEvent as ReactPointerEvent } from "react";
 import { speechRecognitionCtor, type SpeechRecognitionLike } from "@/components/ui/voice-search";
 import { cn } from "@/lib/cn";
 import { askAssistantAction, type AssistantTurn } from "./actions";
@@ -26,12 +26,44 @@ function Mascot({ className }: { className?: string }) {
   );
 }
 
+// ── Where the mascot sits: always on the right edge, below the notes button; the admin can drag it up or down and
+// this device remembers how far down. ──
+const SIZE = 60;
+const SPOT_KEY = "ska-admin-assistant";
+const DEFAULT_SPOT = "right:0.85";
+type Spot = { side: "left" | "right"; top: number };
+const spotListeners = new Set<() => void>();
+const readSpot = () => {
+  try {
+    return window.localStorage.getItem(SPOT_KEY) ?? DEFAULT_SPOT;
+  } catch {
+    return DEFAULT_SPOT;
+  }
+};
+const subscribeSpot = (callback: () => void) => {
+  spotListeners.add(callback);
+  return () => spotListeners.delete(callback);
+};
+function saveSpot(value: string) {
+  try {
+    window.localStorage.setItem(SPOT_KEY, value);
+  } catch {
+    // Not remembered this time; it still works.
+  }
+  spotListeners.forEach((l) => l());
+}
+function parseSpot(raw: string): Spot {
+  const top = raw.split(":")[1];
+  const fraction = parseFloat(top);
+  return { side: "right", top: Number.isFinite(fraction) ? Math.min(0.95, Math.max(0.1, fraction)) : 0.85 };
+}
+
 /** Questions to start from: the business at a glance. */
 const SUGGESTIONS = ["How were today's sales?", "Who owes us the most?", "How much cash is with the staff?", "Which stock is running low?", "Summarise this month's expenses"];
 
 /**
- * The admin's own assistant: a chat in a corner box, bottom-left (the notes button sits on the right), taller than it
- * is wide. It answers once the API key is connected on the server; until then it says so. The conversation is kept for
+ * The admin's own assistant: the SKA mascot floating at the right edge of the screen (drag it up or down, tap to open),
+ * and a chat in a corner box at the bottom right, taller than it is wide. It answers once the API key is connected on the server; until then it says so. The conversation is kept for
  * this browser tab only.
  */
 export function AssistantBot({ connected, firstName }: { connected: boolean; firstName: string }) {
@@ -54,6 +86,34 @@ export function AssistantBot({ connected, firstName }: { connected: boolean; fir
   const lastId = useRef(0);
   const nextId = () => (lastId.current = Math.max(lastId.current, ...lines.map((l) => l.id)) + 1);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const spot = parseSpot(useSyncExternalStore(subscribeSpot, readSpot, () => DEFAULT_SPOT));
+  const [drag, setDrag] = useState<{ x: number; y: number } | null>(null);
+  const start = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+
+  // A tap opens it; a drag (past a few pixels) moves it, and letting go settles it on the nearer side.
+  function onPointerDown(e: ReactPointerEvent<HTMLButtonElement>) {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    start.current = { x: e.clientX, y: e.clientY, moved: false };
+  }
+  function onPointerMove(e: ReactPointerEvent<HTMLButtonElement>) {
+    const s = start.current;
+    if (!s) return;
+    if (!s.moved && Math.hypot(e.clientX - s.x, e.clientY - s.y) < 6) return;
+    s.moved = true;
+    // Up and down only: it stays on the right edge.
+    setDrag({ x: window.innerWidth - SIZE - 12, y: e.clientY - SIZE / 2 });
+  }
+  function onPointerUp(e: ReactPointerEvent<HTMLButtonElement>) {
+    const s = start.current;
+    start.current = null;
+    if (!s) return;
+    if (!s.moved) {
+      setOpen(true);
+      return;
+    }
+    saveSpot(`right:${Math.min(0.95, Math.max(0.1, e.clientY / window.innerHeight)).toFixed(3)}`);
+    setDrag(null);
+  }
 
   useEffect(() => {
     try {
@@ -118,12 +178,31 @@ export function AssistantBot({ connected, firstName }: { connected: boolean; fir
       {!open && (
         <button
           type="button"
-          onClick={() => setOpen(true)}
-          aria-label="Open your assistant"
-          className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] left-4 z-40 flex items-center gap-2 rounded-full bg-accent p-1.5 text-[14px] font-medium text-white shadow-raised transition-transform hover:scale-[1.03] sm:pr-4 md:bottom-6 md:left-[96px] lg:left-[280px]"
+          aria-label="Open your assistant (drag to move)"
+          title="Your assistant (drag to move)"
+          data-export-skip
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={() => {
+            start.current = null;
+            setDrag(null);
+          }}
+          // Pointer taps open it above; this is for the keyboard (Enter or Space).
+          onClick={(e) => {
+            if (e.detail === 0) setOpen(true);
+          }}
+          className={cn(
+            "fixed z-40 grid cursor-grab touch-none select-none place-items-center overflow-hidden rounded-full border-2 border-white bg-[#9fd8d0] shadow-[0_8px_24px_rgba(15,23,42,0.22)] transition-transform",
+            drag ? "scale-110 cursor-grabbing" : "hover:scale-105",
+          )}
+          style={
+            drag
+              ? { left: drag.x, top: drag.y, width: SIZE, height: SIZE }
+              : { [spot.side]: 12, top: `clamp(76px, calc(${spot.top * 100}dvh - ${SIZE / 2}px), calc(100dvh - 140px))`, width: SIZE, height: SIZE }
+          }
         >
-          <Mascot className="size-11 ring-2 ring-white" />
-          <span className="hidden sm:inline">Assistant</span>
+          <Mascot className="pointer-events-none size-full" />
         </button>
       )}
 
@@ -131,7 +210,10 @@ export function AssistantBot({ connected, firstName }: { connected: boolean; fir
         <section
           role="dialog"
           aria-label="Your assistant"
-          className="fixed bottom-[calc(76px+env(safe-area-inset-bottom))] left-3 z-50 flex h-[min(560px,calc(100dvh-140px))] w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-hairline bg-card shadow-raised md:bottom-6 md:left-[96px] lg:left-[280px] md:h-[min(640px,calc(100dvh-48px))] md:w-[390px]"
+          className={cn(
+            "fixed bottom-[calc(76px+env(safe-area-inset-bottom))] z-50 flex h-[min(560px,calc(100dvh-140px))] w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-3xl border border-hairline bg-card shadow-raised md:bottom-6 md:h-[min(640px,calc(100dvh-48px))] md:w-[390px]",
+            "right-3 md:right-6",
+          )}
         >
           <header className="flex items-center gap-3 border-b border-hairline bg-accent px-4 py-3 text-white">
             <Mascot className="size-10 ring-2 ring-white/70" />

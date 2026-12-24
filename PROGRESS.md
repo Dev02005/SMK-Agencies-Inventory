@@ -200,6 +200,7 @@ The app runs in daily use with the firm's real lists (staff, suppliers, godowns,
 - [2026-12-23] Installed app (from the home screen) doesn't pinch-zoom; browser tabs still can.
 - [2026-12-23] Sign-in pages: Download app button top-right (staff page installs the staff app, customer page the customer app); help bot and the forgot-PIN call line removed from the customer sign-in.
 - [2026-12-24] Admin assistant's logo: the SKA cement-bag mascot (public/assistant/ska-mascot.mp4, a short silent loop) on its button and chat header. Still admin only (layout shows it to the owner role; the server refuses anyone else).
+- [2026-12-25] Admin assistant button is now just the round SKA mascot, floating like the customer bot: always on the right edge below the notes button (drag it up or down, remembered), tap to open; the chat opens bottom right.
 
 ## In progress
 - Nothing open in code. ska_files is set up in Supabase (2026-12-20); try one upload on the live site (Personal › Documents). To check by the owner: the customer page (needs a customer's sign-in), and the activities checklist wording read from the notebook (C&F bills, Paper memos, sub-dealers Sagar / Maha / UltraTech).
