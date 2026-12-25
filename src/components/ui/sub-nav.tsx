@@ -7,6 +7,7 @@ import { canUserOpen } from "@/lib/access";
 import { cn } from "@/lib/cn";
 import type { Role } from "@/lib/data/types";
 import { useUserAccess } from "@/lib/roles";
+import { SettingsSlot } from "./page-settings";
 
 export type SubNavItem = { href: string; label: string; roles?: Role[] };
 
@@ -65,6 +66,8 @@ function SubNavTabs({ items, label, trailing, pathname }: SubNavProps & { pathna
         ))}
       </nav>
       {trailing}
+      {/* On a phone the tabs scroll under the ⋯: its page-coloured backing keeps a clean gap. */}
+      <SettingsSlot className="relative -ml-2 bg-page pb-1 pl-2" />
     </div>
   );
 }

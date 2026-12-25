@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { SettingsSlot } from "@/components/ui/page-settings";
 import { Segmented } from "@/components/ui/segmented";
 import { canUserOpen } from "@/lib/access";
 import { useUserAccess } from "@/lib/roles";
@@ -20,15 +21,18 @@ export function CashExpensesSwitch({ show }: { show: "cash" | "expenses" }) {
   const canOpen = useCanOpenExpenses();
   if (!canOpen) return null;
   return (
-    <Segmented
-      label="Staff cash or expenses"
-      className="mb-4 w-full max-w-[360px]"
-      value={show}
-      onChange={(v) => router.push(v === "expenses" ? "/money/expenses" : "/money/cash")}
-      options={[
-        { value: "cash", label: "Staff cash" },
-        { value: "expenses", label: "Expenses" },
-      ]}
-    />
+    <div className="mb-4 flex items-center justify-between gap-2">
+      <Segmented
+        label="Staff cash or expenses"
+        className="w-full max-w-[360px]"
+        value={show}
+        onChange={(v) => router.push(v === "expenses" ? "/money/expenses" : "/money/cash")}
+        options={[
+          { value: "cash", label: "Staff cash" },
+          { value: "expenses", label: "Expenses" },
+        ]}
+      />
+      <SettingsSlot />
+    </div>
   );
 }

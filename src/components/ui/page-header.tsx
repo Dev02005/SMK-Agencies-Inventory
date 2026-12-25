@@ -11,7 +11,7 @@ export function PageHeader({
   subtitle?: ReactNode;
   back?: ReactNode;
   actions?: ReactNode;
-  /** The ⋯ with this page's own settings (PageSettings), at the top right after the page's own buttons. */
+  /** The ⋯ with this page's own settings (PageSettings). It moves to the right end of the page's tab row when there is one; else it stays here, after the page's own buttons. */
   settings?: ReactNode;
 }) {
   return (
